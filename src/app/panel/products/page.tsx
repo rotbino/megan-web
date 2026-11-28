@@ -30,6 +30,7 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
+  Tags,
   Trash2,
   TrendingUp,
   Users,
@@ -73,21 +74,18 @@ function isTabKey(v: string | null): v is TabKey {
 }
 
 /** دکمهٔ سه‌نقطهٔ ردیف آگهی (خواسته مالک ۳-۱۱) — «حذف» زندگی‌اش اینجاست،
- *  نه دکمهٔ مستقیم؛ «ویرایش» هم زیر همین منو رفت (خواسته مالک ۴-۱۱ —
- *  ردیف شلوغ بود و ویرایش به‌ندرت لازم می‌شود). «عدم نمایش» موقت هم اینجاست
- *  (۱۹-۱۱) — بازگشت‌پذیر، برخلاف حذف. کلیک بیرون یا Escape منو
- *  را می‌بندد (الگوی book-record-card).
- *  ۱۹-۱۱: ms-auto حذف شد — سه‌نقطه کنار بقیهٔ دکمه‌های ردیف می‌نشیند تا
- *  کاربر متوجه مسیر ویرایش/حذف/عدم‌نمایش شود (خواستهٔ مالک). */
+ *  نه دکمهٔ مستقیم. «عدم نمایش» موقت هم اینجاست (۱۹-۱۱) — بازگشت‌پذیر،
+ *  برخلاف حذف. کلیک بیرون یا Escape منو را می‌بندد (الگوی book-record-card).
+ *  ۱۹-۱۱: ms-auto حذف شد — سه‌نقطه کنار بقیهٔ دکمه‌های ردیف می‌نشیند.
+ *  ۲۸-۱۱ دور ۶ (خواستهٔ مالک): «ویرایش» از منو بیرون آمد — دکمهٔ مستقیم
+ *  بعد از «آپدیت قیمت»، چون دکمهٔ بسیار مهمی است و زیر منو گم می‌شد. */
 function RowMenu({
-  editHref,
   canDelete,
   onDelete,
   paused,
   canPause,
   onToggleVisibility,
 }: {
-  editHref: string;
   canDelete: boolean;
   onDelete: () => void;
   paused: boolean;
@@ -131,15 +129,6 @@ function RowMenu({
           role="menu"
           className="absolute end-0 top-[calc(100%+6px)] z-30 block w-40 rounded-md border bg-card p-1 shadow-lg"
         >
-          <Link
-            href={editHref}
-            role="menuitem"
-            onClick={() => setMenuOpen(false)}
-            className="flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-xs font-medium transition-colors hover:bg-secondary"
-          >
-            <Pencil size={14} />
-            ویرایش آگهی
-          </Link>
           {canPause && (
             <button
               type="button"
@@ -199,6 +188,24 @@ function MyProductsPageInner() {
   };
 
   const tabParam = searchParams.get('tab');
+  // فیلتر لینک تسک‌های «کارهای مهم من» (دور ۶ — خواستهٔ مالک):
+  // ?filter=expired → فقط کالاهای قیمت‌منقضی؛ ?filter=attrs → فقط کالاهای
+  // ویژگی/شرایط-ناقص؛ خروج با دکمهٔ ✕ نوار بالای لیست (پارامتر URL هم می‌رود)
+  const filterParam = searchParams.get('filter');
+  const taskFilter: 'expired' | 'attrs' | null =
+    filterParam === 'expired' || filterParam === 'attrs' ? filterParam : null;
+  // ?import=1 (دور ۶ — تسک «ایمپورت یک‌دقیقه‌ای»): مودال ایمپورت خودکار باز
+  // می‌شود — فقط برای کاربر واجد شرایط و وقتی مودال از قبل باز نیست
+  const importParam = searchParams.get('import') === '1';
+  const [importAutoDone, setImportAutoDone] = useState(false);
+  useEffect(() => {
+    if (!importParam || !importEligible || importAutoDone || webImportOpen) return;
+    setImportAutoDone(true);
+    openImport();
+    // پارامتر را از URL پاک می‌کنیم تا refresh دوباره مودال را باز نکند
+    router.replace('/panel/products', { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importParam, importEligible, importAutoDone, webImportOpen]);
   const [tab, setTab] = useState<TabKey>(isTabKey(tabParam) ? tabParam : 'confirmed');
   // لینک عمقی ?tab=pending (دکمه موفقیت ثبت) — الگوی «تنظیم state هنگام رندر»
   // برای همگام‌سازی با URL بدون effect (مثل فرم‌های دیگر ایمچ)
@@ -260,6 +267,14 @@ function MyProductsPageInner() {
     activeTab === 'paused'
       ? data.items.filter((p) => p.ownerPaused && p.status !== 'deleted')
       : data.items.filter((p) => p.status === activeTab && !p.ownerPaused);
+  // اعمال فیلتر تسک (دور ۶) روی تب فعال — همان تعریف بک‌اند برای شمارش
+  const attrsEmpty = (p: Product) =>
+    (!p.features || p.features.length === 0 || p.features.every((f) => !f.key && !f.value)) &&
+    (!p.sellerType || p.sellerType === '') &&
+    (!p.paymentTypes || p.paymentTypes.length === 0);
+  const shown = taskFilter
+    ? items.filter((p) => (taskFilter === 'expired' ? p.priceExpired === true : attrsEmpty(p)))
+    : items;
   const balance = profile?.userInfo.walletBalance ?? 0;
   // دکمهٔ «تغییر قیمت گروهی» فقط با بیش از یک آگهی (خواسته مالک ۴-۱۱) —
   // با یک آگهی ویرایش تکی خودش کفایت می‌کند
@@ -368,8 +383,34 @@ function MyProductsPageInner() {
         </PanelCard>
       )}
 
+      {/* نوار فیلتر تسک (دور ۶) — وقتی از «کارهای مهم من» با ?filter وارد
+          شده‌ایم: اعلام حالت + شمارش + خروج با ✕ (پارامتر URL هم پاک می‌شود) */}
+      {taskFilter && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2">
+          {taskFilter === 'expired' ? (
+            <RefreshCw size={14} className="shrink-0 text-amber-600" />
+          ) : (
+            <Tags size={14} className="shrink-0 text-amber-600" />
+          )}
+          <p className="min-w-0 flex-1 text-xs font-bold text-amber-800">
+            {taskFilter === 'expired'
+              ? `نمایش فقط کالاهای قیمت‌منقضی (${toFa(shown.length)} کالا) — قیمتشان را آپدیت کنید`
+              : `نمایش فقط کالاهای ویژگی/شرایط-ناقص (${toFa(shown.length)} کالا) — ویژگی‌ها را کامل کنید`}
+          </p>
+          <button
+            type="button"
+            aria-label="حذف فیلتر"
+            title="نمایش همهٔ کالاها"
+            onClick={() => router.replace('/panel/products', { scroll: false })}
+            className="grid size-6 shrink-0 place-items-center rounded-md text-amber-700 transition-colors hover:bg-amber-100"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* لیست آگهی‌ها */}
-      {items.length === 0 ? (
+      {shown.length === 0 ? (
         showImportCta ? (
           /* کاربر واجد شرایط با پنل خالی — طعم‌دهی به «ایمپورت از وب» (۱۸-۱۱):
              انگار ایمچ کل وب را برایش می‌گرداند؛ بدون نام هیچ منبعی */
@@ -411,7 +452,7 @@ function MyProductsPageInner() {
         )
       ) : (
         <div className="space-y-3">
-          {items.map((p) => {
+          {shown.map((p) => {
             /* آگهی تاییدشده — لینک عمومی روی عکس/عنوان (خواسته مالک ۴-۱۱):
                فروشنده محصولش را از دید بقیه کاربران ببیند */
             const publicHref =
@@ -526,6 +567,15 @@ function MyProductsPageInner() {
                 >
                   <RefreshCw size={13} /> آپدیت قیمت
                 </button>
+                {/* ویرایش (خواستهٔ مالک ۲۸-۱۱ دور ۶) — دکمهٔ مستقیم و مهم،
+                    بلافاصله بعد از «آپدیت قیمت»؛ زیر سه‌نقطه گم می‌شد */}
+                <Link
+                  href={`/panel/products/edit/${p.id}`}
+                  title={`ویرایش کامل «${p.productName}» — قیمت، موجودی، تصاویر، ویژگی‌ها`}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <Pencil size={13} /> ویرایش
+                </Link>
                 <Link
                   href={`/panel/products/stats/${p.id}`}
                   title={`آمار «${p.productName}» — چه کسانی دیدند، تماس زدند و ذخیره کردند`}
@@ -562,9 +612,9 @@ function MyProductsPageInner() {
                     <TrendingUp size={13} /> نردبان
                   </button>
                 )}
-                {/* ویرایش + حذف + عدم نمایش زیر سه‌نقطه (خواسته مالک ۴-۱۱ + ۱۹-۱۱) */}
+                {/* حذف + عدم نمایش زیر سه‌نقطه (خواسته مالک ۴-۱۱ + ۱۹-۱۱) —
+                    ویرایش (دور ۶) بیرون است: بعد از آپدیت قیمت */}
                 <RowMenu
-                  editHref={`/panel/products/edit/${p.id}`}
                   canDelete={p.status !== 'deleted'}
                   paused={p.ownerPaused === true}
                   canPause={p.status !== 'deleted'}

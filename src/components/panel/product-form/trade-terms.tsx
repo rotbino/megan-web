@@ -51,9 +51,6 @@ export function TradeTermsCard({
           <Handshake size={14} />
         </span>
         شرایط معامله
-        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-          اختیاری
-        </span>
       </h2>
       <p className="text-[11px] leading-5 text-muted-foreground">
         خریدارهای عمده با همین فیلترها جستجو می‌کنند (نوع فروشنده، نحوهٔ پرداخت،

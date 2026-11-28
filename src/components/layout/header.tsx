@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {ArrowRight, ChevronDown, LayoutGrid, Plus, Search, Sparkles} from 'lucide-react';
+import {ArrowRight, ChevronDown, LayoutGrid, Plus, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
 import { BrandLogo } from '@/components/shared/brand';
 import { TaxonomyIcon } from '@/lib/category-icons';
 import { HeaderUserMenu } from '@/components/layout/header-user-menu';
@@ -58,6 +58,13 @@ import type { Category } from '@/lib/types';
  *  • hideNavRow — نوار ردیف ۲ (دسته بندی + فروشنده شوید) در این صفحه حذف
  *    می‌شود؛ جای آن را زیر-هدر چسبانِ خودِ صفحه (نوار فیلتر + فیلترهای
  *    منتخب) می‌گیرد که با اسکرول هرگز غیب نمی‌شود.
+ *
+ * (۲۸-۱۱ دور ۶ — خواستهٔ مالک): در صفحات دستهٔ /product-list/category/* دکمهٔ
+ * «دسته بندی» (مگامنو) جایش را «فیلتر پیشرفته» می‌گیرد — لینک مستقیم به
+ * /product-filter?node=<slug> یعنی همان دسته در فیلتر پیشرفتهٔ عمده. در آن
+ * صفحات درخت دسته سایدبار خود صفحه هست و مگامنو لازم نیست؛ «فروشنده شوید»
+ * سر جایش می‌ماند. موبایل چنین نواری ندارد (nav-desktop) و پیمایش دسته از
+ * سایدبار/شیت خود صفحه انجام می‌شود.
  */
 export function Header({
   backButton = false,
@@ -203,6 +210,20 @@ export function Header({
       /* حالت خصوصی مرورگر — بازگشت به صفحه اول بی‌خطر است */
     }
   }, []);
+
+  // ── (دور ۶) صفحهٔ دستهٔ لیست محصولات؟ ← دکمهٔ «دسته بندی» به «فیلتر پیشرفته»
+  //    تغییر می‌کند و به همان دسته در /product-filter لینک می‌دهد (خواستهٔ مالک:
+  //    «در زیر هدر به جای اون دسته بندی که کنار فروشنده شوید هست، بذار فیلتر
+  //    پیشرفته. و لینک بده به صفحه فیلتر پیشرفته»).
+  const categorySlug = useMemo(() => {
+    if (!pathname?.startsWith('/product-list/category/')) return null;
+    const seg = pathname.slice('/product-list/category/'.length).split('?')[0]?.split('/')[0] ?? '';
+    try {
+      return decodeURIComponent(seg) || null;
+    } catch {
+      return seg || null;
+    }
+  }, [pathname]);
 
   const goBack = () => {
     let internal = false;
@@ -496,21 +517,34 @@ export function Header({
             inert={barHidden ? true : undefined}
             className="relative  items-center gap-2.5 border-t border-border/60 nav-desktop:flex nav-desktop:gap-3 nav-desktop:px-6"
           >
-            {/* دسته بندی — مگامنوی قبلی برگشت (خواستهٔ مالک ۲۳-۱۱): باز شدن با
-                هاور/کلیک، شِورون چرخان؛ «سرویس‌ها» از این نوار حذف شد */}
-            <button
-              type="button"
-              onClick={openMega}
-              onMouseEnter={openMega}
-              aria-expanded={megaOpen}
-              aria-haspopup="true"
-              aria-label="باز کردن دسته‌بندی‌ها"
-              className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-            >
-              <LayoutGrid size={17} className="text-primary" />
-              دسته بندی
-              <ChevronDown size={14} className={cn('transition-transform', megaOpen && 'rotate-180')} />
-            </button>
+            {/* دسته بندی — در صفحات دستهٔ /product-list/category/* خودش را «فیلتر
+                پیشرفته» نشان می‌دهد و به همان دسته در فیلتر پیشرفتهٔ عمده لینک
+                می‌دهد (خواستهٔ مالک ۲۸-۱۱ دور ۶)؛ بقیهٔ صفحات: مگامنوی قبلی */}
+            {categorySlug ? (
+              <Link
+                href={`/product-filter?node=${encodeURIComponent(categorySlug)}`}
+                onClick={() => setMegaOpen(false)}
+                title="فیلتر پیشرفتهٔ عمده این دسته — ویژگی‌های تخصصی، قیمت، حجم خرید و شرایط معامله"
+                className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+              >
+                <SlidersHorizontal size={17} className="text-primary" />
+                فیلتر پیشرفته
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={openMega}
+                onMouseEnter={openMega}
+                aria-expanded={megaOpen}
+                aria-haspopup="true"
+                aria-label="باز کردن دسته‌بندی‌ها"
+                className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+              >
+                <LayoutGrid size={17} className="text-primary" />
+                دسته بندی
+                <ChevronDown size={14} className={cn('transition-transform', megaOpen && 'rotate-180')} />
+              </button>
+            )}
 
             <span className="h-5 w-px shrink-0 bg-border" aria-hidden />
 

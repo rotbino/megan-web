@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * ویژگی‌های کالا — بخش جدید فرم ویرایش/ثبت آگهی (خواستهٔ مالک ۲۸-۱۱ دور ۴).
+ * ویژگی‌های کالا — بخش فرم ویرایش/ثبت آگهی (خواستهٔ مالک ۲۸-۱۱ دور ۴).
  *
  * منبع = اتریبیوت‌های تاکسونومی v2 همان دستهٔ برگ (به‌ارث‌بری خانواده)؛
  * فروشنده هر ویژگی را با چیپ تک‌انتخابی ست می‌کند — مینیمال، دسته‌بندی‌شده
@@ -10,15 +10,22 @@
  *
  *  • گزینه‌های وابسته (دور ۴): کشور تولیدکننده ← نوع/برند؛ انتخاب فرزند
  *    والدش را خودکار می‌نشاند و والد عوض‌شده فرزند ناهمخوان را می‌پاکد؛
+ *  • «سایر» (دور ۶ — خواستهٔ مالک): اگر برند/مشخصهٔ مورد نظر کاربر در
+ *    لیست نیست، چیپ «سایر» یک ورودی آزاد باز می‌کند و کاربر خودش می‌نویسد؛
+ *    مقدار آزاد همان جای گزینه در features ذخیره می‌شود (key = کلید ویژگی)؛
  *  • ذخیره = features آگهی با key = کلید ویژگی (ctype/country/brand/…) و
- *    value = برچسب گزینه؛ سمت سرور با resolveProductAttrs خوانده می‌شود؛
+ *    value = برچسب گزینه یا متن آزاد؛ سمت سرور با resolveProductAttrs
+ *    خوانده می‌شود؛
  *  • ویژگی‌های آزاد قدیمی (کلید/مقدار بیرون از تعریف دسته) دست‌نخورده
- *    می‌مانند — فقط همان‌هایی که به گزینهٔ معتبر می‌خورند مدیریت می‌شوند.
+ *    می‌مانند — فقط همان‌هایی که به تعریف دسته می‌خورند مدیریت می‌شوند.
+ *
+ * (دور ۶): بج «اختیاری» حذف شد و متن سربرگ صریح شد — «رقیبان شما به جای
+ * شما دیده می‌شوند» (خواستهٔ مالک: کاربر جدی‌تر پر کند).
  */
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ListChecks } from 'lucide-react';
+import { ListChecks, PenLine } from 'lucide-react';
 import {
   chainOf,
   fetchCatalogV2Tree,
@@ -55,19 +62,37 @@ export function ProductAttrsCard({
   onChange: (features: ProductFeature[]) => void;
 }) {
   const attrs = useLeafAttrs(leafKey);
+  /** ورودی «سایر» باز — برای ویژگی‌هایی که کاربر روی سایر کلیک کرده ولی
+   *  هنوز متنی ننوشته (مقدار آزادی ذخیره نشده) */
+  const [otherOpen, setOtherOpen] = useState<Record<string, boolean>>({});
 
-  /** ویژگیِ دستیِ یک اتریبیوت — key = کلید یا برچسب ویژگی؛ مقدار معتبر مقدم */
-  const featureOf = (attr: CatalogV2Attr) => {
-    const list = features.filter((x) => x.key === attr.key || x.key === attr.label);
-    return list.find((x) => attr.options.some((o) => o.label === x.value)) ?? list[0];
+  /** گزینهٔ «سایر» قدیمیِ تاکسونومی — چیپ اختصاصی «سایر» با اینپوت آزاد جای
+   *  آن را می‌گیرد (دور ۶): دوباره‌رندر نشود و حالتِ مقدارِ قدمی هم با
+   *  دکمهٔ سایر مدیریت شود */
+  const LEGACY_OTHER = 'سایر';
+
+  /** مقدار فعلی ویژگی — هرچه در features باشد (برچسب گزینه یا متن آزاد) */
+  const rawOf = (attr: CatalogV2Attr) =>
+    features.find((x) => (x.key === attr.key || x.key === attr.label) && x.value?.trim())?.value;
+
+  /** مقدار آزادِ «سایر» — مقداری که جزو گزینه‌های تعریف‌شدهٔ دسته نیست؛
+   *  مقدار قدمی «سایر» (گزینهٔ تاکسونومی) هم همین حالت را فعال می‌کند */
+  const otherOf = (attr: CatalogV2Attr) => {
+    const raw = rawOf(attr);
+    if (raw == null) return undefined;
+    if (attr.options.some((o) => o.label === raw)) {
+      return raw === LEGACY_OTHER ? '' : undefined;
+    }
+    return raw;
   };
 
-  /** انتخاب فعلی به شکل attrKey → [label] — همان منطق فیلتر عمومی */
+  /** انتخاب فعلی به شکل attrKey → [مقدار] — مقدار آزاد هم می‌نشیند تا
+   *  وابستگی گزینه‌های بقیهٔ ویژگی‌ها (کشور ← نوع/برند) درست کار کند */
   const selection = useMemo(() => {
     const out: Record<string, string[]> = {};
     for (const attr of attrs) {
-      const fv = featureOf(attr)?.value;
-      if (fv && attr.options.some((o) => o.label === fv)) out[attr.key] = [fv];
+      const raw = rawOf(attr);
+      if (raw) out[attr.key] = [raw];
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,14 +100,21 @@ export function ProductAttrsCard({
 
   if (!attrs.length) return null;
 
+  /** جایگزینی مقدار یک ویژگی — مقدار قبلی همان ویژگی (گزینه یا آزاد) می‌رود */
+  const setAttrValue = (attr: CatalogV2Attr, value: string | null) => {
+    const rest = features.filter((x) => x.key !== attr.key && x.key !== attr.label);
+    onChange(value?.trim() ? [...rest, { key: attr.key, value: value.trim() }] : rest);
+  };
+
   /** انتخاب/برداشتن یک گزینه — تک‌انتخابی؛ کلیک دوباره = حذف */
   const pick = (attr: CatalogV2Attr, label: string) => {
-    const current = selection[attr.key]?.[0];
+    const current = rawOf(attr);
     if (current === label) {
       // برداشتن انتخاب — فقط همین ویژگی پاک می‌شود
       onChange(features.filter((x) => x.key !== attr.key && x.key !== attr.label));
       return;
     }
+    setOtherOpen((o) => ({ ...o, [attr.key]: false }));
     // بقیهٔ ویژگی‌ها دست‌نخورده می‌مانند — فقط همین ویژگی عوض می‌شود
     let next: ProductFeature[] = features.filter(
       (x) => x.key !== attr.key && x.key !== attr.label,
@@ -120,6 +152,18 @@ export function ProductAttrsCard({
     onChange(rebuilt);
   };
 
+  /** کلیک چیپ «سایر» — باز/بستن ورودی آزاد (مقدار آزاد هم پاک می‌شود) */
+  const toggleOther = (attr: CatalogV2Attr) => {
+    const active = otherOf(attr) !== undefined;
+    if (active) {
+      // بستن: مقدار آزاد حذف می‌شود
+      setOtherOpen((o) => ({ ...o, [attr.key]: false }));
+      onChange(features.filter((x) => x.key !== attr.key && x.key !== attr.label));
+      return;
+    }
+    setOtherOpen((o) => ({ ...o, [attr.key]: !o[attr.key] }));
+  };
+
   return (
     <div className="space-y-4">
       <h2 className="flex items-center gap-2 text-sm font-extrabold">
@@ -127,18 +171,18 @@ export function ProductAttrsCard({
           <ListChecks size={14} />
         </span>
         ویژگی‌های کالا
-        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-          اختیاری
-        </span>
       </h2>
       <p className="text-[11px] leading-5 text-muted-foreground">
-        همین گزینه‌ها فیلتر صفحهٔ «فیلتر پیشرفتهٔ عمده» است — هرچه کامل‌تر پر
-        کنید، کالای شما در نتایج دقیق‌تر دیده می‌شود.
+        اگر می‌خواهید کاربران در فیلترهای پیشرفته شما را پیدا کنند، حتماً
+        ویژگی‌های محصول خود را کامل کنید وگرنه رقیبان شما به جای شما دیده
+        می‌شوند.
       </p>
 
       {attrs.map((attr) => {
-        const current = selection[attr.key]?.[0];
-        const vis = visibleAttrOptions(attr, selection);
+        const current = rawOf(attr);
+        const other = otherOf(attr);
+        const otherActive = other !== undefined || otherOpen[attr.key] === true;
+        const vis = visibleAttrOptions(attr, selection).filter((o) => o.label !== LEGACY_OTHER);
         return (
           <div key={attr.key} className="space-y-1.5">
             <p className="text-[12.5px] font-bold">
@@ -168,7 +212,35 @@ export function ProductAttrsCard({
                   </button>
                 );
               })}
+              {/* سایر (دور ۶ — خواستهٔ مالک): گزینه‌ای که در لیست نیست را خود
+                  کاربر بنویسد — چیپ باز/بسته می‌شود و ورودی متن می‌آورد */}
+              <button
+                type="button"
+                onClick={() => toggleOther(attr)}
+                aria-pressed={otherActive}
+                title="در لیست نیست؟ خودتان بنویسید"
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-[11.5px] font-bold transition-colors',
+                  otherActive
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'bg-background text-muted-foreground hover:bg-secondary/60',
+                )}
+              >
+                <PenLine size={11} className="shrink-0" />
+                سایر
+              </button>
             </div>
+            {/* ورودی آزاد «سایر» — متن خودِ کاربر جای مقدار همین ویژگی ذخیره
+                می‌شود؛ خالی کردن = حذف مقدار */}
+            {otherActive && (
+              <input
+                type="text"
+                value={other ?? ''}
+                onChange={(e) => setAttrValue(attr, e.target.value)}
+                placeholder={`اگر در لیست نیست، ${attr.label} مورد نظر خود را بنویسید…`}
+                className="w-full max-w-sm rounded-md border bg-background px-3 py-2 text-xs font-medium outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
+              />
+            )}
           </div>
         );
       })}
