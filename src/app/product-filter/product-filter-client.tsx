@@ -1,22 +1,15 @@
 'use client';
 
 /**
- * صفحهٔ فیلتر پیشرفتهٔ عمده — دور ۷ (بازخورد مالک ۲۸-۱۱ دور ۷):
+ * صفحهٔ فیلتر پیشرفتهٔ عمده — دور ۸ (بازخورد مالک ۲۸-۱۱ دور ۸):
  *
- *  ۱) «استان و شهر» دیگر به‌صورت باز نشان داده نمی‌شود — کادر جمع‌شدهٔ
- *     پیش‌فرض-بسته؛ باز شود همان دریل دو-مرحله‌ای مشترک (خواستهٔ مالک:
- *     «خیلی شلوغ شده و کلی از سایدبار را می‌گیرد»)؛
- *  ۲) پرداخت = یک سوییچ «پرداخت چکی» (نه سه گزینه) — پیش‌فرضِ آگهی نقد است؛
- *  ۳) سوییچ «فروش حق‌العمل‌کاری» — فقط وقتی دستهٔ فعال زیر کشاورزی است؛
- *  ۴) حجم خرید فقط وقتی دیده می‌شود که واحد مشخص باشد (کالا/دستهٔ انتخابی)؛
- *     بدون کالای انتخاب‌شده فقط کادرهای عمومی می‌مانند؛
- *  ۵) نوار فیلترهای انتخاب‌شده بدون شمارش‌ها (نه N آگهی نه شمار چیپ‌ها)؛
- *  ۶) دیتای الکی پاک شد — شمارش‌ها فقط دیتای واقعی؛ شمار صفر پنهان؛
- *     بنر «فیلتر پیشرفته در مرحلهٔ آزمایش» توضیح می‌دهد (خواستهٔ مالک)؛
- *  ۷) نوع فروشنده: بسته‌بندی حذف؛ «نمایندگی پخش رسمی» + «نمایندگی فروش
- *     رسمی»؛ تولیدکننده (کارخانه)؛
- *  ۸) بقیهٔ دورهای قبل (سایدبار چسبان/اسکرول نامرئی، بی‌نهایت + پیش‌واکش،
- *     سرچ هدر، وابستگی گزینه‌ها) دست‌نخورده.
+ *  ۱) استان/شهر سایدبار دسکتاپ = دو دراپ‌داون سادهٔ سرچ‌دار (نه دریل
+ *     دو-مرحله‌ای و نه لیست‌کردن شهرها) — شهر تا انتخاب استان خاموش؛
+ *  ۲) نوار فیلترهای منتخب: سورت داخل همان ردیف اسکرول‌افقی است و
+ *     «انتهای لیست» — با زیاد شدن چیپ‌ها کل ردیف اسکرول می‌گیرد؛ سورت
+ *     دیگر بیرون ردیف نمی‌چسبد تا روی فیلترها نیفتد؛
+ *  ۳) بقیهٔ دور ۷ (سوییچ چکی/حق‌العمل‌کاری، حجم فقط-با-واحد، بنر
+ *     آزمایش، بدون شمارش‌های الکی) و دورهای قبل دست‌نخورده.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -70,6 +63,7 @@ import {
   PER_PAGE,
   RangeInputs,
   RangeSheetBody,
+  SearchDropdown,
   SellerCtaCard,
   SideCategories,
   SideFilterBox,
@@ -462,11 +456,12 @@ export function ProductFilterClient() {
   const cityCount = (id: number): number | undefined =>
     facets?.cities?.find((c) => c.id === id)?.count;
 
+  const provinceName = f.provinceId
+    ? (provinces ?? []).find((p) => p.id === f.provinceId)?.name
+    : undefined;
   const cityLabel = f.cityId
     ? (cities ?? []).find((c) => c.id === f.cityId)?.name
-    : provinceId
-      ? (provinces ?? []).find((p) => p.id === provinceId)?.name
-      : undefined;
+    : provinceName;
   const activeCount =
     (q ? 1 : 0) +
     (f.nodeKey !== 'all' ? 1 : 0) +
@@ -594,26 +589,33 @@ export function ProductFilterClient() {
         />
       </SideFilterBox>
 
-      {/* استان و شهر — (دور ۷) دیگر به‌صورت باز/اشغال‌کننده نمایش داده نمی‌شود:
-          کادر پیش‌فرض بسته؛ باز شود همان دریل دو-مرحله‌ای مشترک (خواستهٔ مالک:
-          «بصورت باز نشون نده — خیلی شلوغ شده و کلی از سایدبار می‌گیره») */}
+      {/* استان و شهر — (دور ۸) دو دراپ‌داون سادهٔ سرچ‌دار به‌جای دریل
+          دو-مرحله‌ای/لیست شهرها (خواستهٔ مالک: «خیلی ساده یک دراپ‌داون استان و
+          یک دراپ‌داون شهر — نه اینکه شهرها را لیست کنی؛ دراپ‌داون‌ها سرچ
+          داشته باشند»)؛ شهر تا انتخاب استان خاموش؛ کوچک است، باز می‌ماند */}
       <SideFilterBox
         title="استان و شهر"
         icon={MapPin}
-        defaultOpen={false}
         activeCount={f.provinceId || f.cityId ? 1 : 0}
       >
-        <LocationPickerBody
-          variant="inline"
-          provinces={provinces ?? []}
-          provinceId={provinceId}
-          cityId={f.cityId}
-          provinceCount={provinceCount}
-          cityCount={cityCount}
-          onAll={() => patch({ provinceId: undefined, cityId: undefined })}
-          onProvince={(id) => patch({ provinceId: id, cityId: undefined })}
-          onCity={(pid, id) => patch({ provinceId: pid, cityId: id })}
-        />
+        <div className="space-y-2 p-1">
+          <SearchDropdown
+            placeholder="همهٔ استان‌ها"
+            allLabel="همهٔ ایران"
+            options={(provinces ?? []).map((p) => ({ id: p.id, name: p.name, count: provinceCount(p.id) }))}
+            selectedId={f.provinceId ?? null}
+            onPick={(id) => patch({ provinceId: id ?? undefined, cityId: undefined })}
+          />
+          <SearchDropdown
+            placeholder={f.provinceId ? `همهٔ شهرهای ${provinceName ?? 'استان'}` : 'اول استان را انتخاب کنید'}
+            allLabel={provinceName ? `همهٔ شهرهای ${provinceName}` : 'همهٔ شهرها'}
+            options={(cities ?? []).map((c) => ({ id: c.id, name: c.name, count: cityCount(c.id) }))}
+            selectedId={f.cityId ?? null}
+            disabled={!f.provinceId}
+            emptyText={cities == null ? 'در حال دریافت شهرها…' : 'شهری پیدا نشد'}
+            onPick={(id) => patch({ cityId: id ?? undefined })}
+          />
+        </div>
       </SideFilterBox>
 
       {/* (دور ۵/۷) نوع فروشنده — فیلتر مهم خریدار عمده؛ گزینه‌های دور ۷ */}
@@ -1056,34 +1058,34 @@ export function ProductFilterClient() {
     </div>
   );
 
-  // ─── نوار نتیجه — چیپ‌های فیلتر فعال (رنگی، حذف‌پذیر تکی) + شمار آگهی،
-  //      و مرتب‌سازی «تهِ نوار» (space-between — خواستهٔ مالک دور ۴)؛
-  //      در دسکتاپ تنها نوار افقی بالای لیست است (دور ۵ — فیلترهای
-  //      منتخب + سورت)؛ متغیر JSX نه کامپوننت داخلی — هویت پایدار
+  // ─── نوار نتیجه — (دور ۸) یک ردیف تختِ اسکرول‌افقی: چیپ‌های فیلتر فعال +
+  //      «حذف همه» + مرتب‌سازی، همه shrink-0 داخل همان کانتینر اسکرولی.
+  //      قبلاً سورت با justify-between بیرون ردیف می‌ماند و با زیاد شدن چیپ‌ها
+  //      روی فیلترها می‌افتاد (خواستهٔ مالک: سورت باید انتهای لیست افقی
+  //      باشد و با زیاد شدن فیلترها اسکرول بخورد)؛ متغیر JSX نه کامپوننت
+  //      داخلی — هویت پایدار
   const resultsBar = (
     <div
-      className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] lg:flex-wrap lg:justify-between lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden"
+      className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       aria-label="نتیجه‌ها و فیلترهای فعال"
     >
-      {/* گروه اول: چیپ‌ها + حذف همه — (دور ۷) بدون شمارش‌ها: نه «N آگهی» و نه
-          شمار گزینه‌ها (خواستهٔ مالک: «لازم نیست تعداد آگهی‌ها را نشان بدهی») */}
-      <div className="flex min-w-0 items-center gap-1.5 lg:flex-wrap">
-        {chips.map((c, i) => (
-          <ActiveChip key={`${i}:${c.label}`} label={c.label} onClear={c.onClear} />
-        ))}
+      {/* چیپ‌ها + حذف همه — (دور ۷) بدون شمارش‌ها: نه «N آگهی» و نه شمار
+          گزینه‌ها (خواستهٔ مالک: «لازم نیست تعداد آگهی‌ها را نشان بدهی») */}
+      {chips.map((c, i) => (
+        <ActiveChip key={`${i}:${c.label}`} label={c.label} onClear={c.onClear} />
+      ))}
 
-        {chips.length > 0 && (
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="shrink-0 rounded-full text-[11px] font-bold text-primary hover:underline"
-          >
-            حذف همه
-          </button>
-        )}
-      </div>
+      {chips.length > 0 && (
+        <button
+          type="button"
+          onClick={resetFilters}
+          className="shrink-0 rounded-full text-[11px] font-bold text-primary hover:underline"
+        >
+          حذف همه
+        </button>
+      )}
 
-      {/* مرتب‌سازی — تهِ نوار، درآپ‌داون (دور ۳) و انتهای نوار (دور ۴)؛
+      {/* مرتب‌سازی — (دور ۸) داخل همان ردیف اسکرولی، انتهای لیست افقی؛
           پیش‌فرض «مرتبط‌ترین» = امتیاز تطابق؛ خود امتیاز نمایش نمی‌یابد */}
       <DualChip
         label="مرتب‌سازی"

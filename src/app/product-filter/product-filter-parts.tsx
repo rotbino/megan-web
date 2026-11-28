@@ -27,6 +27,7 @@ import {
   Layers,
   MapPin,
   Package,
+  Search,
   Store,
   TrendingUp,
   X,
@@ -768,6 +769,159 @@ export function CategorySheetBody({
         )}
       </div>
     </div>
+  );
+}
+
+// ─── (دور ۸) دراپ‌داون سادهٔ سرچ‌دار — استان/شهر سایدبار دسکتاپ ─────────────
+
+/** دراپ‌داون جمع با فیلتر متنی — جایگزینِ دریل دو-مرحله‌ای در سایدبار دسکتاپ
+ *  (خواستهٔ مالک ۲۸-۱۱ دور ۸: «خیلی ساده یک دراپ‌داون استان و یک دراپ‌داون
+ *  شهر — نه اینکه شهرها را لیست کنی؛ دراپ‌داون‌ها بهتره سرچ داشته باشند»).
+ *  یک دکمهٔ مقدار + پاپ‌اورِ لیست با اینپوت جستجو؛ گزینهٔ اول «همه» = پاک‌کردن
+ *  انتخاب. شهر تا پیش از انتخاب استان خاموش می‌ماند (disabled). جستجو فارسی
+ *  را نرمال می‌کند (ی/ک عربی، نیم‌فاصله، فاصله‌های تکراری). */
+export function SearchDropdown({
+  placeholder,
+  options,
+  selectedId,
+  onPick,
+  allLabel,
+  disabled = false,
+  emptyText = 'موردی پیدا نشد',
+}: {
+  /** متن دکمه وقتی چیزی انتخاب نشده */
+  placeholder: string;
+  options: { id: number; name: string; count?: number }[];
+  selectedId?: number | null;
+  /** انتخاب گزینه؛ null = «همه» (پاک‌کردن) */
+  onPick: (id: number | null) => void;
+  /** برچسب گزینهٔ اول — پاک‌کردن انتخاب */
+  allLabel: string;
+  /** خاموش تا پیش‌نیاز انتخاب نشده باشد (شهر بدون استان) */
+  disabled?: boolean;
+  /** متن حالت خالی/بارگذاری لیست */
+  emptyText?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [term, setTerm] = useState('');
+  /** بسته‌شدن = پاک‌شدن جستجو (بدون افکت — همون لحظه در هندلر) */
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) setTerm('');
+  };
+
+  /** نرمال‌سازی متن فارسی جستجو — ی/ک عربی→فارسی، نیم‌فاصله→فاصله، فاصله‌های تکراری */
+  const norm = (s: string) =>
+    s
+      .replace(/[يى]/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .replace(/\u200c/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  const q = norm(term);
+  const list = q ? options.filter((o) => norm(o.name).includes(q)) : options;
+
+  const selected = options.find((o) => o.id === selectedId) ?? null;
+
+  const btn = (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-expanded={disabled ? undefined : open}
+      className={cn(
+        'flex h-10 w-full items-center gap-1.5 rounded-xl border bg-card px-3 text-[12px] transition-colors',
+        disabled ? 'cursor-not-allowed text-muted-foreground/60' : 'text-foreground/85 hover:bg-secondary/60',
+      )}
+    >
+      <MapPin size={13} className="shrink-0 text-primary/70" aria-hidden />
+      <span
+        className={cn(
+          'min-w-0 flex-1 truncate text-start',
+          selected ? 'font-bold' : 'font-normal text-muted-foreground/70',
+        )}
+      >
+        {selected ? selected.name : placeholder}
+      </span>
+      {!disabled && (
+        <ChevronDown size={13} className={cn('shrink-0 opacity-60 transition-transform', open && 'rotate-180')} />
+      )}
+    </button>
+  );
+
+  if (disabled) return <div>{btn}</div>;
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>{btn}</PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} className="w-64 p-0">
+        {/* اینپوت جستجو — سرچ داخل دراپ‌داون (خواستهٔ مالک دور ۸) */}
+        <div className="border-b p-2">
+          <div className="flex h-9 items-center gap-1.5 rounded-lg bg-muted px-2.5">
+            <Search size={13} className="shrink-0 text-muted-foreground/70" aria-hidden />
+            <input
+              autoFocus
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              placeholder="جستجو…"
+              aria-label={`جستجو در ${allLabel}`}
+              className="w-full bg-transparent text-[12px] outline-none placeholder:text-muted-foreground/60"
+            />
+            {!!term && (
+              <button
+                type="button"
+                onClick={() => setTerm('')}
+                aria-label="پاک‌کردن جستجو"
+                className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
+              >
+                <X size={11} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* لیست گزینه‌ها — اسکرول عمودی مستقل */}
+        <div className="max-h-64 overflow-y-auto p-1">
+          <button
+            type="button"
+            onClick={() => {
+              onPick(null);
+              setOpen(false);
+            }}
+            className={cn(
+              'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-[12px] transition-colors',
+              !selected ? 'bg-primary/10 font-bold text-primary' : 'hover:bg-secondary/60',
+            )}
+          >
+            <span className="truncate">{allLabel}</span>
+            {!selected && <BadgeCheck size={14} className="shrink-0 text-primary" />}
+          </button>
+          {list.map((o) => {
+            const on = o.id === selectedId;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => {
+                  onPick(o.id);
+                  setOpen(false);
+                }}
+                className={cn(
+                  'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-[12px] transition-colors',
+                  on ? 'bg-primary/10 font-bold text-primary' : 'hover:bg-secondary/60',
+                )}
+              >
+                <span className="min-w-0 truncate">{o.name}</span>
+                <CountLabel n={o.count} />
+              </button>
+            );
+          })}
+          {list.length === 0 && (
+            <p className="px-3 py-4 text-center text-[11px] leading-5 text-muted-foreground">{emptyText}</p>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
