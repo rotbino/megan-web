@@ -18,7 +18,9 @@ import { apiFetch } from '@/lib/api/client';
 
 export interface CatalogV2AttrOption {
   label: string;
-  match: string[];
+  /** مترادف‌های نام — از (۲۹-۱۱) در پاسخ عمومی getTree حذف می‌شود (فقط
+   *  سرور برای تطبیق نام آزاد لازم دارد)؛ برای سازگاری تایپ، اختیاری */
+  match?: string[];
   /** گزینهٔ وابسته — فقط وقتی معتبر/مرئی است که ویژگیِ `key` یکی از `any`
    *  را داشته باشد؛ مثلاً «صدری (پاکستانی)» فقط وقتی کشور=پاکستان (خواستهٔ مالک
    *  ۲۸-۱۱ دور ۴ — فیلترهای مرتبط مثل کشور ← نوع/برند برنج) */
@@ -29,6 +31,11 @@ export interface CatalogV2Attr {
   key: string;
   label: string;
   hint?: string;
+  /** (۲۹-۱۱) وابستگی سطح ویژگی — خودِ ویژگی فقط با انتخابِ ویژگیِ `key`
+   *  از مقادیر `any` معنا دارد (وضعیت آبستنی فقط جنسیت=ماده؛ سایز باند فقط
+   *  نوع=باند)؛ تا پیش از برقراری شرط نمایش داده نمی‌شود و انتخابش والد را
+   *  خودکار می‌نشاند */
+  when?: { key: string; any: string[] };
   options: CatalogV2AttrOption[];
 }
 
@@ -294,6 +301,31 @@ function optionVisible(
   return opt.when.any.some((v) => parent.includes(v));
 }
 
+/** (۲۹-۱۱) ویژگی فعال است؟ — وابستگی سطح ویژگی: والد باز = فعال (همه می‌آیند)؛
+ *  والد انتخاب‌شدهٔ ناهمخانواده = غیرفعال (نه نمایش، نه فیلتر) */
+export function attrActive(
+  attr: CatalogV2Attr,
+  selection: Record<string, string[]>,
+): boolean {
+  if (!attr.when) return true;
+  const parent = selection[attr.when.key] ?? [];
+  if (parent.length === 0) return true;
+  return attr.when.any.some((v) => parent.includes(v));
+}
+
+/** (۲۹-۱۱) والدِ لازمِ ویژگیِ وابسته — انتخاب گزینه‌ای از ویژگیِ وابسته،
+ *  والدش را خودکار می‌نشاند (آبستن → جنسیت=ماده) */
+export function attrImpliedParent(
+  attr: CatalogV2Attr,
+  selection: Record<string, string[]>,
+): { key: string; value: string } | undefined {
+  if (!attr.when) return undefined;
+  const parent = selection[attr.when.key] ?? [];
+  if (attr.when.any.some((v) => parent.includes(v))) return undefined;
+  const value = attr.when.any.find((v) => !parent.includes(v));
+  return value ? { key: attr.when.key, value } : undefined;
+}
+
 /** گزینه‌های مرئیِ یک ویژگی با توجه به انتخاب فعلی بقیهٔ ویژگی‌ها */
 export function visibleAttrOptions(
   attr: CatalogV2Attr,
@@ -316,7 +348,8 @@ export function impliedParent(
 }
 
 /** ناسازگاری را پاک می‌کند: گزینه‌ای که با انتخاب فعلی والدش دیگر مرئی نیست
- *  از انتخاب حذف می‌شود (والد عوض شد، فرزند کهن باید برود) */
+ *  از انتخاب حذف می‌شود (والد عوض شد، فرزند کهن باید برود)؛ (۲۹-۱۱) ویژگیِ
+ *  وابسته‌ای که والدش ناهمخانواده شد هم کلش می‌رود */
 export function pruneAttrSelection(
   attrs: CatalogV2Attr[],
   selection: Record<string, string[]>,
@@ -328,6 +361,7 @@ export function pruneAttrSelection(
       if (labels.length) next[key] = labels;
       continue;
     }
+    if (!attrActive(attr, selection)) continue; // ویژگی وابستهٔ یتیم‌شده
     const kept = labels.filter((l) => {
       const opt = attr.options.find((o) => o.label === l);
       return opt ? optionVisible(opt, selection) : false;

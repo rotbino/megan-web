@@ -30,6 +30,8 @@ import {
   Truck,
 } from 'lucide-react';
 import {
+  attrActive,
+  attrImpliedParent,
   chainAttrs,
   chainOf,
   impliedParent,
@@ -386,6 +388,12 @@ export function ProductFilterClient() {
     () => chainAttrs(nodeChain),
     [nodeChain],
   );
+  /** (۲۹-۱۱) ویژگی‌های فعال — وابستهٔ سطح‌ویژگی (وضعیت آبستنی فقط جنسیت=
+   *  ماده) تا پیش از برقراری شرط والد، نمایش داده نمی‌شود؛ منطق با لیست کامل */
+  const visibleAttrList = useMemo(
+    () => attrList.filter((a) => attrActive(a, f.attrs)),
+    [attrList, f.attrs],
+  );
 
   const uShort = unitShort(unit);
 
@@ -426,6 +434,9 @@ export function ProductFilterClient() {
       attrs[key] = [...cur, label];
       const imp = opt ? impliedParent(opt, attrs) : undefined;
       if (imp) attrs[imp.key] = [...(attrs[imp.key] ?? []), imp.value];
+      // (۲۹-۱۱) ویژگیِ خودش وابسته است — والدش را خودکار می‌نشاند (آبستن → جنسیت=ماده)
+      const aimp = attr ? attrImpliedParent(attr, attrs) : undefined;
+      if (aimp) attrs[aimp.key] = [...(attrs[aimp.key] ?? []), aimp.value];
     }
     attrs = pruneAttrSelection(attrList, attrs);
     patch({ attrs });
@@ -733,7 +744,7 @@ export function ProductFilterClient() {
       )}
 
       {/* ویژگی‌های تخصصی دستهٔ فعال — گزینه‌های وابسته فقط مرئی‌ها */}
-      {attrList.map((attr) => {
+      {visibleAttrList.map((attr) => {
         const vis = visibleAttrOptions(attr, f.attrs);
         return (
           <SideFilterBox
@@ -994,7 +1005,7 @@ export function ProductFilterClient() {
 
       {/* ویژگی‌های تخصصی دستهٔ فعال — چیپ خودشان، بدون عنوان‌بندیِ بخش؛
           گزینه‌های وابسته فقط مرئی‌هایشان لیست می‌شوند (کشور ← نوع/برند) */}
-      {attrList.map((attr) => {
+      {visibleAttrList.map((attr) => {
         const vis = visibleAttrOptions(attr, f.attrs);
         return (
           <DualChip
@@ -1045,6 +1056,9 @@ export function ProductFilterClient() {
                       const imp = opt ? impliedParent(opt, attrs) : undefined;
                       if (imp) attrs[imp.key] = [...(attrs[imp.key] ?? []), imp.value];
                     }
+                    // (۲۹-۱۱) خودِ ویژگیِ وابسته → والدش (آبستن → جنسیت=ماده)
+                    const aimp = attrImpliedParent(attr, attrs);
+                    if (aimp) attrs[aimp.key] = [...(attrs[aimp.key] ?? []), aimp.value];
                   } else delete attrs[attr.key];
                   attrs = pruneAttrSelection(attrList, attrs);
                   patch({ attrs });

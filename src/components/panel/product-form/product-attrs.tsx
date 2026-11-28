@@ -27,6 +27,8 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ListChecks, PenLine } from 'lucide-react';
 import {
+  attrActive,
+  attrImpliedParent,
   chainAttrs,
   chainOf,
   fetchCatalogV2Tree,
@@ -102,6 +104,10 @@ export function ProductAttrsCard({
 
   if (!attrs.length) return null;
 
+  /** (۲۹-۱۱) فقط ویژگی‌های فعال — وابستهٔ سطح‌ویژگی (وضعیت آبستنی فقط
+   *  جنسیت=ماده) تا پیش از انتخاب والد نمایش داده نمی‌شود */
+  const activeAttrs = attrs.filter((a) => attrActive(a, selection));
+
   /** جایگزینی مقدار یک ویژگی — مقدار قبلی همان ویژگی (گزینه یا آزاد) می‌رود */
   const setAttrValue = (attr: CatalogV2Attr, value: string | null) => {
     const rest = features.filter((x) => x.key !== attr.key && x.key !== attr.label);
@@ -129,6 +135,12 @@ export function ProductAttrsCard({
     if (imp) {
       next = next.filter((x) => x.key !== imp.key);
       next.push({ key: imp.key, value: imp.value });
+    }
+    // (۲۹-۱۱) خودِ ویژگیِ وابسته → والدش (آبستن → جنسیت=ماده)
+    const aimp = attrImpliedParent(attr, selection);
+    if (aimp) {
+      next = next.filter((x) => x.key !== aimp.key);
+      next.push({ key: aimp.key, value: aimp.value });
     }
 
     // والد عوض شد → فرزند ناهمخوان پاک شود (کشور=ایران، نوع=صدری پاکستانی ✗)
@@ -180,7 +192,7 @@ export function ProductAttrsCard({
         می‌شوند.
       </p>
 
-      {attrs.map((attr) => {
+      {activeAttrs.map((attr) => {
         const current = rawOf(attr);
         const other = otherOf(attr);
         const otherActive = other !== undefined || otherOpen[attr.key] === true;
