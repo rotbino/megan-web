@@ -202,12 +202,12 @@ export default function RegisterProductPage() {
     const err = stepError(step);
     setAttempted(true);
     if (err) return;
-    if (step < 5) goTo(step + 1);
+    if (step < 6) goTo(step + 1);
     else void finalize();
   };
 
   const finalize = async () => {
-    const err = stepError(5);
+    const err = stepError(6);
     setAttempted(true);
     if (err) return;
     // برند اختیاری به آخر عنوان می‌چسبد (خواسته مالک ۲-۱۱ دور ۱۸):
@@ -688,8 +688,29 @@ export default function RegisterProductPage() {
         </PanelCard>
       )}
 
-      {/* ─── مرحله ۶: تایید نهایی ─── */}
+      {/* ─── مرحله ۶ (۲۹-۱۱): ویژگی‌های کالا + شرایط معامله — مرحلهٔ مستقل
+          (خواستهٔ مالک: «یه مرحله به اسم ویژگی‌ها به ادد کردن کالا هم اضافه کن»)؛
+          اتریبیوت‌های کامل تاکسونومی (یونیورسال ریشه + خانواده + تخصصی برگ) —
+          همین‌ها فیلتر پیشرفته می‌شوند؛ بدون ست‌کردن = مقدار پیشفرض/نامشخص ─── */}
       {step === 5 && (
+        <PanelCard className="space-y-6">
+          <TradeTermsCard
+            value={draft.trade}
+            onChange={(trade) => patch({ trade })}
+            showCommission={Boolean(draft.leaf?.key?.startsWith('agri'))}
+          />
+          {draft.leaf && (
+            <ProductAttrsCard
+              leafKey={draft.leaf.key ?? draft.leaf.slug}
+              features={draft.features}
+              onChange={(features) => patch({ features })}
+            />
+          )}
+        </PanelCard>
+      )}
+
+      {/* ─── مرحله ۷: تایید نهایی ─── */}
+      {step === 6 && (
         <PanelCard className="space-y-4">
           {/* عنوان نهایی آگهی — برند به انتهایش چسبیده (خواسته مالک ۲-۱۱ دور ۱۸) */}
           <div className="rounded-md border border-dashed bg-secondary/50 px-4 py-3">
@@ -794,25 +815,24 @@ export default function RegisterProductPage() {
             </>
           )}
 
-          {/* ── (دور ۵/۷) شرایط معاملهٔ عمده — نوع فروشنده/سوییچ چکی/گواهی/باربری
-              (+ حق‌العمل‌کاری فقط برای دسته‌های کشاورزی)؛ همان چیزی که فیلتر
-              پیشرفته فیلتر می‌کند؛ قبل از ویژگی‌های کالا ── */}
-          <TradeTermsCard
-            value={draft.trade}
-            onChange={(trade) => patch({ trade })}
-            showCommission={Boolean(draft.leaf?.key?.startsWith('agri'))}
-          />
-
-          {/* ── ویژگی‌های کالا (دور ۴) — چیپ‌های تک‌انتخابی اتریبیوت‌های همین
-              دسته (تاکسونومی v2)؛ آخرین بخش فرم؛ گزینه‌های وابسته (کشور ←
-              نوع/برند) هم‌خانواده می‌آیند؛ همین داده‌ها فیلتر پیشرفته می‌شوند ── */}
-          {draft.leaf && (
-            <ProductAttrsCard
-              leafKey={draft.leaf.key ?? draft.leaf.slug}
-              features={draft.features}
-              onChange={(features) => patch({ features })}
-            />
-          )}
+          {/* ── (دور ۵/۷) شرایط معامله و ویژگی‌های کالا (دور ۴) — حالا مرحلهٔ مستقل
+              «ویژگی‌ها» (مرحلهٔ ۶) قبل از تأیید نهایی است؛ اینجا فقط خلاصه نشان
+              داده می‌شود — تعداد ویژگی‌های ست‌شده و شرایط معامله ── */}
+          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+            <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">
+              ویژگی‌های ست‌شده: <b className="font-num">{toFa(draft.features.length)}</b>
+            </span>
+            {draft.trade.sellerType && (
+              <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">
+                {draft.trade.sellerType}
+              </span>
+            )}
+            {(draft.trade.paymentTypes?.length ?? 0) > 0 && (
+              <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">
+                {draft.trade.paymentTypes?.join('، ')}
+              </span>
+            )}
+          </div>
         </PanelCard>
       )}
 
@@ -833,7 +853,7 @@ export default function RegisterProductPage() {
           >
             <ArrowRight size={15} /> مرحله قبل
           </Button>
-          {step < 5 ? (
+          {step < 6 ? (
             /* ادامه — بزرگ‌تر + فلش رو‌به‌بیرون/چپ = جهت پیشرفت RTL (خواسته مالک ۳-۱۱) */
             <Button
               type="button"
