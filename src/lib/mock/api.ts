@@ -120,6 +120,8 @@ interface RawProduct {
   paymentTypes?: string[];
   hasAnalysis?: boolean;
   shipping?: boolean;
+  /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
+  commissionSale?: boolean;
 }
 
 const toProduct = (p: RawProduct): Product => {
@@ -955,6 +957,8 @@ export async function submitProduct(input: {
   paymentTypes?: string[];
   hasAnalysis?: boolean;
   shipping?: boolean;
+  /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
+  commissionSale?: boolean;
   photos?: File[];
 }): Promise<{ ok: true; id: number; status: 'pending'; failedPhotos: File[] }> {
   const created = await apiFetch<{ id: number; status: string }>('/products/createProduct', {
@@ -972,6 +976,7 @@ export async function submitProduct(input: {
     ...(input.paymentTypes?.length ? { paymentTypes: input.paymentTypes } : {}),
     ...(input.hasAnalysis != null ? { hasAnalysis: input.hasAnalysis } : {}),
     ...(input.shipping != null ? { shipping: input.shipping } : {}),
+    ...(input.commissionSale != null ? { commissionSale: input.commissionSale } : {}),
   });
 
   // آپلود عکس‌ها به گالری همین آگهی — ناموفق‌ها برای «تلاش دوباره» برمی‌گردند
@@ -1056,6 +1061,8 @@ export async function updateMyProduct(input: {
   paymentTypes?: string[];
   hasAnalysis?: boolean;
   shipping?: boolean;
+  /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
+  commissionSale?: boolean;
   /** اعتبار قیمت به روز (۷-۱۱ دور هفدهم) — پیش‌فرض ۳ روز */
   priceValidityDays?: number;
   newPhotos?: File[];
@@ -1077,6 +1084,7 @@ export async function updateMyProduct(input: {
     ...(input.paymentTypes?.length ? { paymentTypes: input.paymentTypes } : {}),
     ...(input.hasAnalysis != null ? { hasAnalysis: input.hasAnalysis } : {}),
     ...(input.shipping != null ? { shipping: input.shipping } : {}),
+    ...(input.commissionSale != null ? { commissionSale: input.commissionSale } : {}),
     priceValidityDays: input.priceValidityDays,
   });
 

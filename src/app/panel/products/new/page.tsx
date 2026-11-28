@@ -91,7 +91,7 @@ const EMPTY_DRAFT: Draft = {
   photos: [],
   description: '',
   features: [],
-  trade: { sellerType: null, paymentTypes: [], hasAnalysis: false, shipping: false },
+  trade: { sellerType: null, paymentTypes: [], hasAnalysis: false, shipping: false, commissionSale: false },
 };
 
 const IMAGE_RULES = [
@@ -233,11 +233,12 @@ export default function RegisterProductPage() {
           ...(brand ? [{ key: 'برند', value: brand }] : []),
         ],
         photos: draft.photos.map((p) => p.file),
-        // (دور ۵) شرایط معاملهٔ عمده — فیلتر پیشرفته همین‌ها را فیلتر می‌کند
+        // (دور ۵/۷) شرایط معاملهٔ عمده — فیلتر پیشرفته همین‌ها را فیلتر می‌کند
         sellerType: draft.trade.sellerType ?? undefined,
         paymentTypes: draft.trade.paymentTypes,
         hasAnalysis: draft.trade.hasAnalysis === true,
         shipping: draft.trade.shipping === true,
+        commissionSale: draft.trade.commissionSale === true,
       });
       setFailedPhotos(result.failedPhotos);
       setCreatedId(result.id);
@@ -793,11 +794,13 @@ export default function RegisterProductPage() {
             </>
           )}
 
-          {/* ── (دور ۵) شرایط معاملهٔ عمده — نوع فروشنده/نحوهٔ پرداخت/گواهی/باربری؛
-              همان چیزی که فیلتر پیشرفته فیلتر می‌کند؛ قبل از ویژگی‌های کالا ── */}
+          {/* ── (دور ۵/۷) شرایط معاملهٔ عمده — نوع فروشنده/سوییچ چکی/گواهی/باربری
+              (+ حق‌العمل‌کاری فقط برای دسته‌های کشاورزی)؛ همان چیزی که فیلتر
+              پیشرفته فیلتر می‌کند؛ قبل از ویژگی‌های کالا ── */}
           <TradeTermsCard
             value={draft.trade}
             onChange={(trade) => patch({ trade })}
+            showCommission={Boolean(draft.leaf?.key?.startsWith('agri'))}
           />
 
           {/* ── ویژگی‌های کالا (دور ۴) — چیپ‌های تک‌انتخابی اتریبیوت‌های همین

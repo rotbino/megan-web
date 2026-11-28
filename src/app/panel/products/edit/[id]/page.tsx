@@ -178,6 +178,7 @@ export default function EditProductPage() {
         paymentTypes: p.paymentTypes ?? [],
         hasAnalysis: p.hasAnalysis ?? false,
         shipping: p.shipping ?? false,
+        commissionSale: p.commissionSale ?? false,
       },
     });
     setExistingPhotos(detail.photoFiles.map((f) => ({ id: f.id, url: f.thumbUrl ?? f.url })));
@@ -252,11 +253,12 @@ export default function EditProductPage() {
         ],
         newPhotos: newPhotos.map((p) => p.file),
         removedPhotoIds,
-        // (دور ۵) شرایط معاملهٔ عمده — فرم مقدار واقعی می‌فرستد (خالی = پاک‌شدن)
+        // (دور ۵/۷) شرایط معاملهٔ عمده — فرم مقدار واقعی می‌فرستد (خالی = پاک‌شدن)
         sellerType: draft.trade.sellerType ?? undefined,
         paymentTypes: draft.trade.paymentTypes,
         hasAnalysis: draft.trade.hasAnalysis === true,
         shipping: draft.trade.shipping === true,
+        commissionSale: draft.trade.commissionSale === true,
       });
       setFailedPhotos(result.failedPhotos);
       setDoneStatus(result.status ?? 'pending');
@@ -791,6 +793,7 @@ export default function EditProductPage() {
         <TradeTermsCard
           value={draft.trade}
           onChange={(trade) => patch({ trade })}
+          showCommission={Boolean(draft.leaf?.key?.startsWith('agri'))}
         />
       </PanelCard>
 

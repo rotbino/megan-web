@@ -1,20 +1,22 @@
 'use client';
 
 /**
- * صفحهٔ فیلتر پیشرفتهٔ عمده — دور ۵ (بازخورد مالک ۲۸-۱۱ دور ۵):
+ * صفحهٔ فیلتر پیشرفتهٔ عمده — دور ۷ (بازخورد مالک ۲۸-۱۱ دور ۷):
  *
- *  ۱) فیلترهای هم‌مقیاس خریدار عمده (عین باسکول): نوع فروشنده (کشاورز/
- *     تولیدکننده/…)، نوع پرداخت (نقد/چک سررسید/اعتباری)، سوییچ «فقط بارهای
- *     دارای گواهی/آنالیز» و سوییچ «فقط ارسال‌دار (باربری)» — با شمارش زنده؛
- *  ۲) دسکتاپ: فیلترها مثل دیجی‌کالا/دیوار در سایدبار زیر دسته‌بندی‌ها —
- *     کادرهای بازِ جمع‌شونده (SideFilterBox)؛ سایدبار به زیر-هدر می‌چسبد و
- *     اسکرول عمودی مستقل با نوار نامرئی دارد (عرض اسکرول صفر — خواستهٔ مالک)؛
- *     فقط «فیلترهای منتخب + شمار + مرتب‌سازی» در نوار افقی بالای لیست می‌ماند؛
- *  ۳) موبایل: همان نوار فیلتر افقی قبلی + چیپ‌های جدید — دست‌نخورده؛
- *  ۴) دسته‌بندی‌های سایدبار بدون بولد؛ دکمهٔ بازگشت فلش راست‌گرد (قانون RTL؛
- *     خواستهٔ مالک: جهت قبلی برعکس بود)؛
- *  ۵) اسکرول بی‌نهایت + پیش‌واکش بافر ۲ صفحه + دکمهٔ سئو — عین دورهای قبل؛
- *  ۶) سرچ‌باکس فقط در هدر (دور ۴)؛ گزینه‌های وابستهٔ برنج (دور ۴) سالم.
+ *  ۱) «استان و شهر» دیگر به‌صورت باز نشان داده نمی‌شود — کادر جمع‌شدهٔ
+ *     پیش‌فرض-بسته؛ باز شود همان دریل دو-مرحله‌ای مشترک (خواستهٔ مالک:
+ *     «خیلی شلوغ شده و کلی از سایدبار را می‌گیرد»)؛
+ *  ۲) پرداخت = یک سوییچ «پرداخت چکی» (نه سه گزینه) — پیش‌فرضِ آگهی نقد است؛
+ *  ۳) سوییچ «فروش حق‌العمل‌کاری» — فقط وقتی دستهٔ فعال زیر کشاورزی است؛
+ *  ۴) حجم خرید فقط وقتی دیده می‌شود که واحد مشخص باشد (کالا/دستهٔ انتخابی)؛
+ *     بدون کالای انتخاب‌شده فقط کادرهای عمومی می‌مانند؛
+ *  ۵) نوار فیلترهای انتخاب‌شده بدون شمارش‌ها (نه N آگهی نه شمار چیپ‌ها)؛
+ *  ۶) دیتای الکی پاک شد — شمارش‌ها فقط دیتای واقعی؛ شمار صفر پنهان؛
+ *     بنر «فیلتر پیشرفته در مرحلهٔ آزمایش» توضیح می‌دهد (خواستهٔ مالک)؛
+ *  ۷) نوع فروشنده: بسته‌بندی حذف؛ «نمایندگی پخش رسمی» + «نمایندگی فروش
+ *     رسمی»؛ تولیدکننده (کارخانه)؛
+ *  ۸) بقیهٔ دورهای قبل (سایدبار چسبان/اسکرول نامرئی، بی‌نهایت + پیش‌واکش،
+ *     سرچ هدر، وابستگی گزینه‌ها) دست‌نخورده.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,6 +27,7 @@ import {
   BadgeCheck,
   Banknote,
   ChevronDown,
+  FlaskConical,
   ImageOff,
   Layers,
   Loader2,
@@ -34,13 +37,13 @@ import {
   Truck,
 } from 'lucide-react';
 import {
+  chainAttrs,
   chainOf,
   impliedParent,
   pruneAttrSelection,
   visibleAttrOptions,
   fetchCatalogV2List,
   fetchCatalogV2Tree,
-  PAYMENT_OPTIONS,
   SELLER_TYPE_OPTIONS,
   type CatalogV2Attr,
   type CatalogV2Row,
@@ -79,18 +82,12 @@ import {
 
 // ─── کامپوننت اصلی ─────────────────────────────────────────────────────────
 
-/** شبه-اتریبیوت برای شیت موبایل شرایط معامله — OptionsSheetBody همان کار را می‌کند */
+/** شبه-اتریبیوت برای شیت موبایل نوع فروشنده — OptionsSheetBody همان کار را می‌کند */
 const sellerTypeAttr = {
   key: 'seller_type',
   label: 'نوع فروشنده',
-  hint: 'از نگاه چه کسی می‌خری؟ — شمار آگهی کنار هر گزینه است.',
+  hint: 'از نگاه چه کسی می‌خری؟ (شمار آگهی هر گزینه — دیتای واقعی واردشده)',
   options: SELLER_TYPE_OPTIONS.map((label) => ({ label, match: [] as string[] })),
-};
-const paymentAttr = {
-  key: 'payment',
-  label: 'نوع پرداخت',
-  hint: 'آگهی باید حداقل یکی از نحوه‌های انتخابی را بپذیرد.',
-  options: PAYMENT_OPTIONS.map((label) => ({ label, match: [] as string[] })),
 };
 
 export function ProductFilterClient() {
@@ -127,9 +124,10 @@ export function ProductFilterClient() {
     priceMax: sp.get('pmax') ? Number(sp.get('pmax')) : undefined,
     moqMin: sp.get('mmin') ? Number(sp.get('mmin')) : undefined,
     moqMax: sp.get('mmax') ? Number(sp.get('mmax')) : undefined,
-    // (دور ۵) شرایط معاملهٔ عمده — st=کشاورز|واردکننده / pay=نقد|چک سررسید
+    // (دور ۷) شرایط معامله — st=کشاورز|واردکننده / cheque=1 / comm=1 / cert=1 / ship=1
     sellerTypes: parseListParam(sp.get('st')),
-    payments: parseListParam(sp.get('pay')),
+    chequeOnly: sp.get('cheque') === '1',
+    commissionOnly: sp.get('comm') === '1',
     analysisOnly: sp.get('cert') === '1',
     shippingOnly: sp.get('ship') === '1',
     // مرتبط‌ترین = پیش‌فرض (امتیاز تطابق سمت سرور — شهر کاربر + ویژگی‌ها + تازگی)
@@ -196,7 +194,8 @@ export function ProductFilterClient() {
       moqMin: f.moqMin,
       moqMax: f.moqMax,
       sellerTypes: f.sellerTypes,
-      payments: f.payments,
+      chequeOnly: f.chequeOnly,
+      commissionOnly: f.commissionOnly,
       analysisOnly: f.analysisOnly,
       shippingOnly: f.shippingOnly,
       sort: f.sort,
@@ -239,7 +238,7 @@ export function ProductFilterClient() {
   const facets = lastMeta?.facets;
   const tradeFacets = facets?.trade;
   const unit = lastMeta?.unit?.top;
-  const bounds = facets ?? { price: { min: null, max: null }, moq: { min: null, max: null }, trade: { sellerTypes: {}, payments: {}, analysis: 0, shipping: 0 } };
+  const bounds = facets ?? { price: { min: null, max: null }, moq: { min: null, max: null }, trade: { sellerTypes: {}, cheque: 0, commission: 0, analysis: 0, shipping: 0 } };
 
   /** ورود عمیق ?page=N: صفحه‌های ۲..N بی‌صدا لود شوند تا کاربر همان عمق را ببیند */
   useEffect(() => {
@@ -361,7 +360,8 @@ export function ProductFilterClient() {
       if (f.moqMin) qp.set('mmin', String(f.moqMin));
       if (f.moqMax) qp.set('mmax', String(f.moqMax));
       if (f.sellerTypes.length) qp.set('st', f.sellerTypes.join('|'));
-      if (f.payments.length) qp.set('pay', f.payments.join('|'));
+      if (f.chequeOnly) qp.set('cheque', '1');
+      if (f.commissionOnly) qp.set('comm', '1');
       if (f.analysisOnly) qp.set('cert', '1');
       if (f.shippingOnly) qp.set('ship', '1');
       if (f.sort !== 'related') qp.set('sort', f.sort);
@@ -382,10 +382,14 @@ export function ProductFilterClient() {
   // ─── زنجیرهٔ گره + اتریبیوت‌های مؤثر (خانواده + خود دسته) ────────────
   const nodeChain = useMemo(() => chainOf(tree?.roots, f.nodeKey), [tree, f.nodeKey]);
   const selectedNode = nodeChain.length ? nodeChain[nodeChain.length - 1] : null;
+  /** (دور ۷) دستهٔ فعال زیر «کشاورزی و باغبانی» است؟ — سوییچ «فروش
+   *  حق‌العمل‌کاری» فقط همان‌جا معنا دارد (خواستهٔ مالک) */
+  const isAgri = nodeChain.length > 0 && nodeChain[0].key === 'agri';
 
-  /** ویژگی‌های سایدبار دسکتاپ + چیپ‌های نوار موبایل — زنجیرهٔ خانواده */
+  /** ویژگی‌های سایدبار دسکتاپ + چیپ‌های نوار موبایل — زنجیرهٔ خانواده،
+   *  بی‌تکرار (برگ بر خانواده مقدم — دور ۷: کادر «درجه کیفیت» دوبار نمی‌آید) */
   const attrList = useMemo(
-    () => nodeChain.flatMap((n) => n.attrs ?? []),
+    () => chainAttrs(nodeChain),
     [nodeChain],
   );
 
@@ -402,7 +406,8 @@ export function ProductFilterClient() {
       moqMin: undefined,
       moqMax: undefined,
       sellerTypes: [],
-      payments: [],
+      chequeOnly: false,
+      commissionOnly: false,
       analysisOnly: false,
       shippingOnly: false,
     });
@@ -437,16 +442,11 @@ export function ProductFilterClient() {
     patch({ attrs });
   };
 
-  // ─── (دور ۵) شرایط معاملهٔ عمده — toggle ها ───────────────────────────
+  // ─── (دور ۵/۷) شرایط معاملهٔ عمده ─────────────────────────────────────
   const toggleSellerType = (label: string) => {
     const cur = f.sellerTypes;
     const next = cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label];
     patch({ sellerTypes: next });
-  };
-  const togglePayment = (label: string) => {
-    const cur = f.payments;
-    const next = cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label];
-    patch({ payments: next });
   };
 
   /** شمارش زندهٔ یک گزینه — «چند آگهی با این گزینه می‌ماند» */
@@ -454,8 +454,9 @@ export function ProductFilterClient() {
     facets?.attrs?.[key]?.[label];
   const sellerTypeCount = (label: string): number | undefined =>
     tradeFacets?.sellerTypes?.[label];
-  const paymentCount = (label: string): number | undefined =>
-    tradeFacets?.payments?.[label];
+  /** (دور ۷) شمارش‌ها فقط دیتای واقعی — صفر در UI پنهان می‌شود */
+  const chequeCount = tradeFacets?.cheque;
+  const commissionCount = tradeFacets?.commission;
   const provinceCount = (id: number): number | undefined =>
     facets?.provinces?.find((p) => p.id === id)?.count;
   const cityCount = (id: number): number | undefined =>
@@ -473,7 +474,8 @@ export function ProductFilterClient() {
     (f.priceMin || f.priceMax ? 1 : 0) +
     (f.moqMin || f.moqMax ? 1 : 0) +
     f.sellerTypes.length +
-    f.payments.length +
+    (f.chequeOnly ? 1 : 0) +
+    (f.commissionOnly ? 1 : 0) +
     (f.analysisOnly ? 1 : 0) +
     (f.shippingOnly ? 1 : 0) +
     Object.values(f.attrs).reduce((a, v) => a + v.length, 0);
@@ -499,12 +501,7 @@ export function ProductFilterClient() {
       : f.sellerTypes.length > 1
         ? `${toFa(f.sellerTypes.length)} گزینه`
         : undefined;
-  const paymentValue =
-    f.payments.length === 1
-      ? f.payments[0]
-      : f.payments.length > 1
-        ? `${toFa(f.payments.length)} گزینه`
-        : undefined;
+
   const sortValue = SORTS.find((s) => s.key === f.sort)?.label;
   const attrValue = (attr: CatalogV2Attr): string | undefined => {
     const sel = f.attrs[attr.key] ?? [];
@@ -530,12 +527,15 @@ export function ProductFilterClient() {
   if (f.priceMax) chips.push({ label: `قیمت تا ${priceFa(f.priceMax)}`, onClear: () => patch({ priceMax: undefined }) });
   if (f.moqMin) chips.push({ label: `حجم از ${toFa(f.moqMin)} ${uShort}`.trim(), onClear: () => patch({ moqMin: undefined }) });
   if (f.moqMax) chips.push({ label: `حجم تا ${toFa(f.moqMax)} ${uShort}`.trim(), onClear: () => patch({ moqMax: undefined }) });
-  // (دور ۵) شرایط معامله
+  // (دور ۵/۷) شرایط معامله
   for (const st of f.sellerTypes) {
     chips.push({ label: st, onClear: () => toggleSellerType(st) });
   }
-  for (const pay of f.payments) {
-    chips.push({ label: pay, onClear: () => togglePayment(pay) });
+  if (f.chequeOnly) {
+    chips.push({ label: 'پرداخت چکی', onClear: () => patch({ chequeOnly: false }) });
+  }
+  if (f.commissionOnly) {
+    chips.push({ label: 'فروش حق‌العمل‌کاری', onClear: () => patch({ commissionOnly: false }) });
   }
   if (f.analysisOnly) {
     chips.push({ label: 'فقط گواهی/آنالیز‌دار', onClear: () => patch({ analysisOnly: false }) });
@@ -594,10 +594,13 @@ export function ProductFilterClient() {
         />
       </SideFilterBox>
 
-      {/* موقعیت — دریل استان←شهر همان انتخابگر مشترک */}
+      {/* استان و شهر — (دور ۷) دیگر به‌صورت باز/اشغال‌کننده نمایش داده نمی‌شود:
+          کادر پیش‌فرض بسته؛ باز شود همان دریل دو-مرحله‌ای مشترک (خواستهٔ مالک:
+          «بصورت باز نشون نده — خیلی شلوغ شده و کلی از سایدبار می‌گیره») */}
       <SideFilterBox
-        title="موقعیت فروشنده"
+        title="استان و شهر"
         icon={MapPin}
+        defaultOpen={false}
         activeCount={f.provinceId || f.cityId ? 1 : 0}
       >
         <LocationPickerBody
@@ -613,7 +616,7 @@ export function ProductFilterClient() {
         />
       </SideFilterBox>
 
-      {/* (دور ۵) نوع فروشنده — فیلتر مهم خریدار عمده */}
+      {/* (دور ۵/۷) نوع فروشنده — فیلتر مهم خریدار عمده؛ گزینه‌های دور ۷ */}
       <SideFilterBox title="نوع فروشنده" icon={Store} activeCount={f.sellerTypes.length}>
         {SELLER_TYPE_OPTIONS.map((label) => (
           <AttrCheckboxRow
@@ -626,25 +629,33 @@ export function ProductFilterClient() {
         ))}
       </SideFilterBox>
 
-      {/* (دور ۵) نوع پرداخت */}
-      <SideFilterBox title="نوع پرداخت" icon={Banknote} activeCount={f.payments.length}>
-        {PAYMENT_OPTIONS.map((label) => (
-          <AttrCheckboxRow
-            key={label}
-            label={label}
-            count={paymentCount(label)}
-            on={f.payments.includes(label)}
-            onClick={() => togglePayment(label)}
-          />
-        ))}
-      </SideFilterBox>
-
-      {/* (دور ۵) سوییچ‌های بار — گواهی/آنالیز و ارسال باربری */}
+      {/* (دور ۷) پرداخت و تحویل بار — سوییچ «پرداخت چکی» (نه سه گزینه — خواستهٔ
+          مالک؛ پیش‌فرض هر آگهی نقد است) + گواهی/آنالیز + ارسال‌دار + (زیر
+          کشاورزی) فروش حق‌العمل‌کاری */}
       <SideFilterBox
-        title="گواهی و تحویل بار"
+        title="پرداخت و تحویل بار"
         icon={Truck}
-        activeCount={(f.analysisOnly ? 1 : 0) + (f.shippingOnly ? 1 : 0)}
+        activeCount={
+          (f.chequeOnly ? 1 : 0) +
+          (f.commissionOnly ? 1 : 0) +
+          (f.analysisOnly ? 1 : 0) +
+          (f.shippingOnly ? 1 : 0)
+        }
       >
+        <SwitchRow
+          label="پرداخت چکی (چک سررسید)"
+          on={f.chequeOnly}
+          onToggle={() => patch({ chequeOnly: !f.chequeOnly })}
+          count={chequeCount}
+        />
+        {isAgri && (
+          <SwitchRow
+            label="فروش حق‌العمل‌کاری"
+            on={f.commissionOnly}
+            onToggle={() => patch({ commissionOnly: !f.commissionOnly })}
+            count={commissionCount}
+          />
+        )}
         <SwitchRow
           label="فقط بارهای دارای گواهی / آنالیز کیفیت"
           on={f.analysisOnly}
@@ -691,9 +702,11 @@ export function ProductFilterClient() {
         )}
       </SideFilterBox>
 
-      {/* حجم خرید — بازه + چیپ‌های سریع */}
+      {/* حجم خرید — (دور ۷) فقط وقتی واحد مشخص است نمایش می‌یابد (کالا/دستهٔ
+          انتخابی) — بدون واحد، فیلتر حجم بی‌معناست (خواستهٔ مالک) */}
+      {unit && (
       <SideFilterBox
-        title="حجم خرید (حداقل سفارش)"
+        title={`حجم خرید (حداقل سفارش — ${unitShort(unit)})`}
         icon={Package}
         activeCount={f.moqMin || f.moqMax ? 1 : 0}
       >
@@ -715,6 +728,7 @@ export function ProductFilterClient() {
           </button>
         )}
       </SideFilterBox>
+      )}
 
       {/* ویژگی‌های تخصصی دستهٔ فعال — گزینه‌های وابسته فقط مرئی‌ها */}
       {attrList.map((attr) => {
@@ -846,25 +860,21 @@ export function ProductFilterClient() {
         )}
       />
 
-      {/* (دور ۵) نوع پرداخت */}
-      <DualChip
-        fixedSheet
-        label="نوع پرداخت"
-        value={paymentValue}
-        active={f.payments.length > 0}
-        icon={Banknote}
-        sheet={(close) => (
-          <OptionsSheetBody
-            attr={paymentAttr}
-            selected={f.payments}
-            counts={tradeFacets?.payments}
-            onApply={(vals) => {
-              patch({ payments: vals });
-              close();
-            }}
-          />
-        )}
+      {/* (دور ۷) پرداخت چکی — سوییچ یک‌کلیکی (خواستهٔ مالک: سه‌گزینه‌ای نباش) */}
+      <ToggleChip
+        label="پرداخت چکی"
+        on={f.chequeOnly}
+        onToggle={() => patch({ chequeOnly: !f.chequeOnly })}
+        count={chequeCount}
       />
+      {isAgri && (
+        <ToggleChip
+          label="فروش حق‌العمل‌کاری"
+          on={f.commissionOnly}
+          onToggle={() => patch({ commissionOnly: !f.commissionOnly })}
+          count={commissionCount}
+        />
+      )}
 
       {/* قیمت */}
       <DualChip
@@ -917,7 +927,8 @@ export function ProductFilterClient() {
         )}
       />
 
-      {/* حجم خرید */}
+      {/* حجم خرید — (دور ۷) فقط وقتی واحد مشخص است (کالای انتخابی) */}
+      {unit && (
       <DualChip
         label="حجم خرید"
         value={moqValue}
@@ -961,6 +972,7 @@ export function ProductFilterClient() {
           />
         )}
       />
+      )}
 
       {/* مرتب‌سازی اینجا نیست — «تهِ» نوار نتیجه است (خواستهٔ مالک دور ۴) */}
 
@@ -1053,13 +1065,9 @@ export function ProductFilterClient() {
       className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] lg:flex-wrap lg:justify-between lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden"
       aria-label="نتیجه‌ها و فیلترهای فعال"
     >
-      {/* گروه اول: شمار + چیپ‌ها + حذف همه — در دسکتاپ می‌پیچد */}
+      {/* گروه اول: چیپ‌ها + حذف همه — (دور ۷) بدون شمارش‌ها: نه «N آگهی» و نه
+          شمار گزینه‌ها (خواستهٔ مالک: «لازم نیست تعداد آگهی‌ها را نشان بدهی») */}
       <div className="flex min-w-0 items-center gap-1.5 lg:flex-wrap">
-        {/* شمار آگهی — سربرگِ حذف‌شدهٔ دور ۳ حالا همین‌جاست، کنار فیلترها */}
-        <span className="shrink-0 text-[11px] text-muted-foreground">
-          {isLoading ? '…' : `${toFa(total)} آگهی`}
-        </span>
-
         {chips.map((c, i) => (
           <ActiveChip key={`${i}:${c.label}`} label={c.label} onClear={c.onClear} />
         ))}
@@ -1070,7 +1078,7 @@ export function ProductFilterClient() {
             onClick={resetFilters}
             className="shrink-0 rounded-full text-[11px] font-bold text-primary hover:underline"
           >
-            حذف همه ({toFa(activeCount)})
+            حذف همه
           </button>
         )}
       </div>
@@ -1152,6 +1160,42 @@ export function ProductFilterClient() {
 
         {/* ═══ محتوای اصلی ═══ */}
         <main className="min-w-0 space-y-3">
+          {/* (دور ۷) بنر «مرحلهٔ آزمایش» — خواستهٔ مالک: «به کاربرها بگیم فیلتر
+              پیشرفته در مرحله آزمایش است و به تدریج کامل می‌شود؛ تنها کالاهای
+              فروشندگانی که ویژگی‌های محصولات خود را وارد کرده‌اند در این بخش
+              می‌آید؛ اگر فروشنده هستید هر چه زودتر ویژگی‌های کالای خود را از
+              بخش ویرایش کالا کامل کنید» */}
+          <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/[0.04] px-3 py-2.5">
+            <FlaskConical size={15} className="mt-0.5 shrink-0 text-primary" />
+            <p className="text-[11px] leading-5 text-foreground/80">
+              فیلتر پیشرفته در <b className="font-bold text-primary">مرحلهٔ آزمایش</b> است و
+              به‌تدریج کامل می‌شود — تنها کالاهای فروشندگانی که ویژگی‌های محصولات خود را
+              وارد کرده‌اند در این بخش می‌آیند.
+              {user ? (
+                <>
+                  {' '}
+                  اگر فروشنده هستید، هر چه زودتر{' '}
+                  <a
+                    href="/panel/products"
+                    className="font-bold text-primary hover:underline"
+                  >
+                    ویژگی‌های کالای خود را از بخش ویرایش کالا
+                  </a>{' '}
+                  کامل کنید.
+                </>
+              ) : (
+                <>
+                  {' '}
+                  اگر فروشنده هستید، هر چه زودتر{' '}
+                  <a href="/register" className="font-bold text-primary hover:underline">
+                    ویترین خود را بسازید
+                  </a>{' '}
+                  و ویژگی‌های کالای خود را کامل کنید.
+                </>
+              )}
+            </p>
+          </div>
+
           {/* کارت‌ها — اسکرول بی‌نهایت */}
           {isLoading && !data ? (
             <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

@@ -131,6 +131,8 @@ export interface Product {
   paymentTypes?: string[];
   hasAnalysis?: boolean;
   shipping?: boolean;
+  /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
+  commissionSale?: boolean;
 }
 
 export interface BuyRequest {

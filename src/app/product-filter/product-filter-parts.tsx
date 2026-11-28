@@ -45,7 +45,7 @@ import { cn } from '@/lib/utils';
 import { priceFa, stockFa, timeAgoFa, toFa } from '@/lib/format';
 import { useAuth } from '@/lib/mock/auth';
 import { getCities } from '@/lib/mock/api';
-import { chainOf, PAYMENT_OPTIONS, SELLER_TYPE_OPTIONS } from '@/lib/catalog-v2';
+import { chainOf, SELLER_TYPE_OPTIONS } from '@/lib/catalog-v2';
 import type { City, Province } from '@/lib/types';
 import type { CatalogV2Attr, CatalogV2AttrOption, CatalogV2Row, CatalogV2Sort, CatalogV2TreeNode } from '@/lib/catalog-v2';
 
@@ -91,9 +91,11 @@ export interface FilterState {
   priceMax?: number;
   moqMin?: number;
   moqMax?: number;
-  /** (۲۸-۱۱ دور ۵) شرایط معاملهٔ عمده */
+  /** (۲۸-۱۱ دور ۵/۷) شرایط معاملهٔ عمده — (دور ۷) پرداخت = سوییچ چکی؛
+   *  حق‌العمل‌کاری فقط محصولات کشاورزی */
   sellerTypes: string[];
-  payments: string[];
+  chequeOnly: boolean;
+  commissionOnly: boolean;
   analysisOnly: boolean;
   shippingOnly: boolean;
   sort: CatalogV2Sort;
@@ -336,13 +338,11 @@ export function ToggleChip({
         {on && <BadgeCheck size={9} />}
       </span>
       {label}
-      {count != null && (
+      {count != null && count > 0 && (
         <span
           className={cn(
             'text-[10px] font-bold',
-            count === 0 && !on && 'text-muted-foreground/50',
-            on && count > 0 && 'text-primary/70',
-            !on && count > 0 && 'text-muted-foreground',
+            on ? 'text-primary/70' : 'text-muted-foreground',
           )}
         >
           {toFa(count)}
@@ -370,11 +370,13 @@ export function ActiveChip({ label, onClear }: { label: string; onClear: () => v
   );
 }
 
-/** شمارش زندهٔ یک گزینه — صفر = خاموش */
+/** شمارش زندهٔ یک گزینه — (دور ۷) صفر/نامعلوم پنهان: شمارش فقط از دیتای
+ *  واقعی می‌آید (دیتای الکی پاک شد)؛ صفرِ بزرگ را نمایش نمی‌دهیم تا صفحهٔ
+ *  آزمایشی مرده به‌نظر نرسد — بنر «مرحلهٔ آزمایش» توضیح می‌دهد */
 export function CountLabel({ n }: { n: number | undefined }) {
-  if (n == null) return null;
+  if (n == null || n === 0) return null;
   return (
-    <span className={cn('text-[10px] font-bold', n === 0 ? 'text-muted-foreground/50' : 'text-muted-foreground')}>
+    <span className={cn('text-[10px] font-bold', 'text-muted-foreground')}>
       {toFa(n)}
     </span>
   );
@@ -399,7 +401,6 @@ export function AttrCheckboxRow({
       className={cn(
         'flex min-h-9 w-full items-center gap-2 rounded-lg px-3 py-1 text-start text-[12px] transition-colors',
         on ? 'bg-primary/10 font-bold text-primary' : 'hover:bg-secondary/60',
-        count === 0 && !on && 'opacity-45',
       )}
     >
       <span
@@ -970,7 +971,6 @@ export function OptionsSheetBody({
               className={cn(
                 'flex w-full items-center gap-3 px-4 py-3 text-start text-[13px] transition-colors hover:bg-secondary/40',
                 on && 'bg-primary/10 font-bold text-primary',
-                n === 0 && !on && 'opacity-45',
               )}
             >
               <span
@@ -1195,11 +1195,16 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
         )}
 
         {/* (۲۸-۱۱ دور ۵) بج شرایط معامله — نوع فروشنده/گواهی/باربری؛ خالی = هیچ */}
-        {(row.seller_type || row.has_analysis || row.shipping) && (
+        {(row.seller_type || row.has_analysis || row.shipping || row.commission_sale) && (
           <p className="flex flex-wrap items-center gap-1">
             {row.seller_type && (
               <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-foreground/70">
                 {row.seller_type}
+              </span>
+            )}
+            {row.commission_sale && (
+              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-foreground/70">
+                فروش حق‌العمل‌کاری
               </span>
             )}
             {row.has_analysis && (
@@ -1212,6 +1217,21 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
                 ارسال باربری
               </span>
             )}
+          </p>
+        )}
+
+        {/* (دور ۷) ویژگی‌های آزادِ واقعیِ آگهی (ایمپورت باسکول: «تعداد در بسته»…)
+            با برچسب خودشان — دادهٔ واقعیِ آماده، نه ساختگی */}
+        {Object.entries(row.extra_attrs ?? {}).length > 0 && (
+          <p className="truncate text-[10.5px] text-muted-foreground">
+            {Object.entries(row.extra_attrs ?? {})
+              .slice(0, 3)
+              .map(([k, v]) => (
+                <span key={k}>
+                  <b className="font-bold text-foreground/70">{k}:</b> {v}
+                </span>
+              ))
+              .reduce<ReactNode[]>((acc, el, i) => (i === 0 ? [el] : [...acc, ' · ', el]), [])}
           </p>
         )}
 

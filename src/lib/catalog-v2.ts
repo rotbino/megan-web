@@ -56,15 +56,18 @@ export interface CatalogV2Tree {
 
 export const SELLER_TYPE_OPTIONS = [
   'کشاورز',
-  'تولیدکننده',
-  'بسته‌بندی‌کننده',
-  'پخش رسمی',
+  'تولیدکننده (کارخانه)',
+  'نمایندگی پخش رسمی',
+  'نمایندگی فروش رسمی',
   'عمده‌فروش بازار',
   'صادرکننده',
   'واردکننده',
 ] as const;
 
-export const PAYMENT_OPTIONS = ['نقد', 'چک سررسید', 'اعتباری'] as const;
+/** (دور ۷ — بازخورد مالک ۲۸-۱۱) پرداخت = سوییچ «پرداخت چکی» — نه سه گزینه.
+ *  پیش‌فرض هر آگهی نقد است مگر فروشنده چک سررسید را فعال کرده باشد؛ پس
+ *  فیلتر فقط «چک‌پذیرها» را می‌گیرد و نقدِ پیش‌فرض نیازی به فیلتر ندارد. */
+export const CHEQUE_LABEL = 'چک سررسید';
 
 export interface CatalogV2Row {
   id: number;
@@ -87,11 +90,15 @@ export interface CatalogV2Row {
   photo: string | null;
   updated_at: string;
   resolved_attrs?: Record<string, string>;
-  /** (دور ۵) شرایط معامله — بج کارت */
+  /** (دور ۵/۷) شرایط معامله — بج کارت */
   seller_type?: string | null;
   payment_types?: string[];
   has_analysis?: boolean;
   shipping?: boolean;
+  /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
+  commission_sale?: boolean;
+  /** (دور ۷) ویژگی‌های آزادِ واقعیِ آگهی (مثل «تعداد در بسته»ی باسکولی) — برچسب→مقدار */
+  extra_attrs?: Record<string, string>;
 }
 
 /** related = مرتبط‌ترین (پیش‌فرض): امتیاز تطابق سمت سرور — آگهی‌های شهر/استان
@@ -121,8 +128,10 @@ export interface CatalogV2Facets {
 export interface CatalogV2TradeFacets {
   /** نوع فروشنده → شمار آگهی (بقیهٔ فیلترها به‌جز خودش) */
   sellerTypes: Record<string, number>;
-  /** نحوهٔ پرداخت → شمار آگهی که آن را می‌پذیرد */
-  payments: Record<string, number>;
+  /** (دور ۷) شمار آگهی‌های چک‌پذیر — سوییچ «پرداخت چکی» */
+  cheque: number;
+  /** (دور ۷) شمار فروش‌های حق‌العمل‌کاری — سوییچ کشاورزی */
+  commission: number;
   /** شمار آگهی‌های دارای گواهی/آنالیز کیفیت */
   analysis: number;
   /** شمار آگهی‌های ارسال‌دار (باربری) */
@@ -139,9 +148,12 @@ export interface CatalogV2Filters {
   priceMax?: number;
   moqMin?: number;
   moqMax?: number;
-  /** (۲۸-۱۱ دور ۵) شرایط معامله — چندانتخابی؛ آگهی باید یکی از مقادیر را داشته باشد */
+  /** (۲۸-۱۱ دور ۵/۷) شرایط معامله — چندانتخابی؛ آگهی باید یکی از مقادیر را داشته باشد */
   sellerTypes?: string[];
-  payments?: string[];
+  /** (دور ۷) فقط آگهی‌های چک‌پذیر — سوییچ «پرداخت چکی» */
+  chequeOnly?: boolean;
+  /** (دور ۷) فقط فروش‌های حق‌العمل‌کاری — سوییچ محصولات کشاورزی */
+  commissionOnly?: boolean;
   /** فقط بارهای دارای گواهی/آنالیز کیفیت */
   analysisOnly?: boolean;
   /** فقط آگهی‌های ارسال‌دار (باربری) */
@@ -180,7 +192,8 @@ export async function fetchCatalogV2List(filters: CatalogV2Filters = {}): Promis
       ...filters,
       attrs: filters.attrs && Object.keys(filters.attrs).length ? filters.attrs : undefined,
       sellerTypes: filters.sellerTypes?.length ? filters.sellerTypes : undefined,
-      payments: filters.payments?.length ? filters.payments : undefined,
+      chequeOnly: filters.chequeOnly || undefined,
+      commissionOnly: filters.commissionOnly || undefined,
       analysisOnly: filters.analysisOnly || undefined,
       shippingOnly: filters.shippingOnly || undefined,
     },
@@ -222,6 +235,24 @@ export function catalogFindNode(
     return null;
   };
   return walk(tree);
+}
+
+/** (دور ۷) اتریبیوت‌های مؤثرِ یک زنجیره — بی‌تکرار: تعریفِ برگ بر خانواده
+ *  مقدم است (مثل درجه کیفیتِ agri.fruit و درجه کیفیتِ agri.fruit.apple)؛
+ *  ترتیب نهایی خانواده-اول (عمومی‌ها اول) — الگوی effectiveAttrs بک‌اند */
+export function chainAttrs(
+  nodes: CatalogV2TreeNode[],
+): CatalogV2Attr[] {
+  const out: CatalogV2Attr[] = [];
+  const seen = new Set<string>();
+  for (const n of [...nodes].reverse()) {
+    for (const a of n.attrs ?? []) {
+      if (seen.has(a.key)) continue;
+      seen.add(a.key);
+      out.push(a);
+    }
+  }
+  return out.reverse();
 }
 
 /** زنجیرهٔ گره از ریشه تا کلید — [] برای «همه» (به‌ارث‌بری اتریبیوت‌ها از خانواده) */

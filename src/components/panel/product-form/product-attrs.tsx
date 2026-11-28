@@ -27,6 +27,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ListChecks, PenLine } from 'lucide-react';
 import {
+  chainAttrs,
   chainOf,
   fetchCatalogV2Tree,
   impliedParent,
@@ -47,7 +48,8 @@ export function useLeafAttrs(leafKey?: string | null): CatalogV2Attr[] {
   });
   return useMemo(() => {
     if (!tree || !leafKey) return [];
-    return chainOf(tree.roots, leafKey).flatMap((n) => n.attrs ?? []);
+    // (دور ۷) بی‌تکرار — تعریف برگ بر خانواده مقدم (مثل درجه کیفیت سیب)
+    return chainAttrs(chainOf(tree.roots, leafKey));
   }, [tree, leafKey]);
 }
 
