@@ -149,7 +149,7 @@ export function CrmReports() {
                       <td className="py-2 text-center text-indigo-700">{toFa(s.imported)}</td>
                       <td className="py-2 text-center font-bold text-emerald-700">{toFa(s.active)}</td>
                       <td className="py-2 text-center">
-                        <span className={cn('font-bold', s.callsToday >= 30 ? 'text-emerald-600' : 'text-amber-600')}>{toFa(s.callsToday)}</span>
+                        <span className="font-bold">{toFa(s.callsToday)}</span>
                         <span className="text-muted-foreground"> / {toFa(s.callsTotal)}</span>
                       </td>
                       <td className="py-2 text-center">{toFa(s.openTasks)}</td>

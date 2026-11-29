@@ -3,10 +3,11 @@
 /**
  * مدیریت پشتیبان‌ها — فقط مدیر ارشد.
  * ساخت پشتیبان: نام + شماره + رمز اولیه + دسته‌های سپرده‌شده (ترکیبی از
- * گروه‌های اصلی و زیرگروه‌ها — بدون محدودیت تعداد) + سهمیهٔ تماس.
+ * گروه‌های اصلی و زیرگروه‌ها — بدون محدودیت تعداد). بدون سهمیهٔ روزانه —
+ * پشتیبان آزاد است هر روز هر تعداد که برسد تماس بگیرد (خواستهٔ مالک ۳۰-۱۱).
  * روی هر گرهٔ درخت، شمار کاربرانِ همان گروه (زیردرخت) نمایش داده می‌شود تا
  * بار دعوت هر دسته پیش‌ از سپردن مشخص باشد؛ با انتخاب دسته‌ها، مجموع دقیق
- * کاربران دامنه + روزهای لازم با سهمیهٔ جاری به‌صورت زنده محاسبه می‌شود
+ * کاربران/آگهی‌های دامنه به‌صورت زنده محاسبه می‌شود
  * (خواستهٔ مالک ۳۰-۱۱: «برای هر پشتیبان به میزان تواناییش تعداد تعیین کنم»).
  */
 
@@ -181,7 +182,6 @@ function SupporterForm({
   const [phone, setPhone] = useState(editing?.phone ?? '');
   const [password, setPassword] = useState('');
   const [cats, setCats] = useState<Set<number>>(new Set(editing?.categoryIds ?? []));
-  const [target, setTarget] = useState(editing?.dailyTarget ?? 30);
   const [note, setNote] = useState(editing?.note ?? '');
   const [active, setActive] = useState(editing?.isActive ?? true);
 
@@ -200,7 +200,7 @@ function SupporterForm({
 
   const save = useMutation({
     mutationFn: async () => {
-      const body = { name, phone, ...(password ? { password } : {}), categoryIds: [...cats], dailyTarget: target, note, isActive: active };
+      const body = { name, phone, ...(password ? { password } : {}), categoryIds: [...cats], note, isActive: active };
       if (editing) return crmApi.updateSupporter(editing.id, body);
       return crmApi.createSupporter(body);
     },
@@ -212,7 +212,6 @@ function SupporterForm({
     onError: (e: Error) => toast({ title: 'خطا در ذخیره', description: e.message, variant: 'destructive' }),
   });
 
-  const days = scope.data ? Math.ceil(scope.data.users / Math.max(1, target)) : 0;
   return (
     <>
         <div className="space-y-3">
@@ -230,10 +229,6 @@ function SupporterForm({
             <div>
               <Label className="text-xs">{editing ? 'رمز جدید (خالی = دست‌نخورده)' : 'رمز اولیهٔ ورود'}</Label>
               <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-8 text-xs" dir="ltr" placeholder="حداقل ۶ نویسه" />
-            </div>
-            <div>
-              <Label className="text-xs">سهمیهٔ تماس روزانه</Label>
-              <Input type="number" min={1} max={200} value={target} onChange={(e) => setTarget(Number(e.target.value) || 30)} className="mt-1 h-8 text-xs" />
             </div>
           </div>
           <div>
@@ -260,11 +255,11 @@ function SupporterForm({
                     <span>{toFa(scope.data.ads)} آگهی در این دسته‌ها</span>
                     <span className="text-emerald-300">|</span>
                     <span className="flex items-center gap-1">
-                      <Phone size={11} /> با {toFa(target)} تماس در روز، فعال‌سازی کامل ≈ <b>{toFa(days)} روز کاری</b>
+                      <Phone size={11} /> پشتیبان آزادانه هر روز هر تعداد که برسد تماس می‌گیرد — سهمیه/سقفی نیست
                     </span>
                   </p>
                   <p className="text-[9px] leading-4 text-emerald-600/80">
-                    کاربرِ یکتا شمرده می‌شود حتی اگر در چند زیرگروه آگهی داشته باشد؛ سهمیه را به‌تناسب توان همین‌جا تنظیم کنید.
+                    کاربرِ یکتا شمرده می‌شود حتی اگر در چند زیرگروه آگهی داشته باشد.
                   </p>
                 </>
               ) : (
@@ -335,7 +330,7 @@ export function SupportersManager() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-extrabold">پشتیبان‌ها</h1>
-          <p className="text-xs text-muted-foreground">تیم دعوت — دامنهٔ دسته‌ها، سهمیهٔ تماس و کد رفرال هر کدام</p>
+          <p className="text-xs text-muted-foreground">تیم دعوت — دامنهٔ دسته‌ها و کد رفرال هر کدام</p>
           {counts.data && (
             <p className="mt-0.5 text-[10px] text-muted-foreground">
               کل استخر دعوت: <b className="text-emerald-700">{toFa(counts.data.total.users)} کاربر</b> فعالِ دارای آگهی در {toFa(counts.data.total.ads)} آگهی — تقسیمش را بین پشتیبان‌ها زیر می‌بینید
@@ -361,7 +356,6 @@ export function SupportersManager() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {(supporters.data ?? []).map((s) => {
             const sc = scopes.data?.[s.id];
-            const days = sc ? Math.ceil(sc.users / Math.max(1, s.dailyTarget)) : null;
             return (
               <Card key={s.id} className={!s.isActive ? 'opacity-60' : ''}>
                 <CardContent className="space-y-2.5 p-4">
@@ -401,7 +395,6 @@ export function SupportersManager() {
                     {sc ? (
                       <span className="flex flex-wrap items-center justify-end gap-x-2 font-bold text-emerald-800">
                         <span>{toFa(sc.users)} کاربر · {toFa(sc.ads)} آگهی</span>
-                        {days != null && <span className="font-normal text-emerald-600/90">· پوشش ≈ {toFa(days)} روز</span>}
                       </span>
                     ) : (
                       <span className="flex items-center gap-1 text-muted-foreground">
@@ -431,9 +424,7 @@ export function SupportersManager() {
                       <p className="text-muted-foreground">فعال‌شده</p>
                     </div>
                     <div className="rounded-md bg-secondary/50 p-1.5">
-                      <p className={cn('font-extrabold', s.stats.callsToday >= s.dailyTarget ? 'text-emerald-600' : 'text-amber-600')}>
-                        {toFa(s.stats.callsToday)}/{toFa(s.dailyTarget)}
-                      </p>
+                      <p className="font-extrabold">{toFa(s.stats.callsToday)}</p>
                       <p className="text-muted-foreground">تماس امروز</p>
                     </div>
                     <div className="rounded-md bg-secondary/50 p-1.5">

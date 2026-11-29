@@ -156,6 +156,45 @@ export interface TaskRow {
   leadName: string;
   leadStage: string;
   leadStageLabel: string;
+  leadProvinceName: string | null;
+  leadCityName: string | null;
+}
+
+/** ردیف «کاربران منتظر دعوت» — کاربر دعوت‌نشده یا سرنخِ جواب‌نداده */
+export interface WaitingRow {
+  id: string;
+  leadId: string | null;
+  phone: string;
+  name: string;
+  provinceName: string | null;
+  cityName: string | null;
+  adsCount: number;
+  score: number;
+  isPremium: boolean;
+  stage: 'WAITING' | 'NO_ANSWER';
+}
+
+export interface WaitingResult {
+  rows: WaitingRow[];
+  total: number;
+  scoped: boolean;
+  filtered: { provinceId: number | null; cityId: number | null };
+}
+
+export interface CatalogResult {
+  user: { name: string; provinceName: string | null; cityName: string | null; adsCount: number; isPremium: boolean; bUserName: string | null };
+  products: { id: number; name: string; price: number; unit: string; stock: number; minSale: number; categoryName: string | null; priceUpdatedAt: string | null; status: string }[];
+  total: number;
+}
+
+/** نتیجهٔ ثبت تماس — برای توست/هدایت فرم */
+export interface RecordCallResult {
+  ok: true;
+  leadId: string;
+  followUpDue: string | null;
+  stage: string;
+  referralLink?: string;
+  smsText?: string;
 }
 
 export interface NotificationRow {
@@ -189,7 +228,7 @@ export interface LeadDetail {
 export interface CrmOverview {
   funnel: Record<string, number>;
   tasks: { overdue: number; today: number; upcoming: number };
-  quota: { done: number; target: number };
+  callsToday: number;
   notifications: { unread: number };
   recentActivity: { at: string; text: string; leadPhone: string; leadStage: string }[];
   team?: { id: string; name: string; phone: string; leads: number; active: number; callsToday: number; openTasks: number }[];
@@ -200,8 +239,15 @@ export interface TasksResult {
   overdue: TaskRow[];
   today: TaskRow[];
   upcoming: TaskRow[];
-  quota: { done: number; target: number };
-  suggestions: PoolRow[];
+  callsToday: number;
+  suggestions: WaitingRow[];
+}
+
+export interface TaskCounts {
+  open: number;
+  overdue: number;
+  today: number;
+  upcoming: number;
 }
 
 export interface SupporterRow {
@@ -294,17 +340,25 @@ export const crmApi = {
 
   note: (id: string, text: string) => crmFetch(`/leads/${id}/note`, { text }).then((r) => json<{ ok: true }>(r)),
 
-  call: (id: string, body: { outcome: string; text?: string; followUpDays?: number; taskId?: string }) =>
-    crmFetch(`/leads/${id}/call`, body).then((r) => json<{ ok: true; followUpDue: string | null }>(r)),
+  /** کاربران منتظر دعوت — حداکثر ۱۰ نفر با بالاترین امتیاز؛ فیلتر استان/شهر */
+  waiting: (f: { provinceId?: number; cityId?: number } = {}) =>
+    crmFetch(`/waiting${qs(f as Record<string, unknown>)}`).then((r) => json<WaitingResult>(r)),
+
+  /** ثبت نتیجهٔ تماس — جریان ساده: جواب نداد / جواب داد (+زمان بعدی) / موافقت (لینک) */
+  recordCall: (body: { leadId?: string; userId?: string; outcome: 'NO_ANSWER' | 'ANSWERED' | 'AGREED' | 'REFUSED' | 'CALL_LATER' | 'OPT_OUT'; text?: string; days?: number }) =>
+    crmFetch('/call', body).then((r) => json<RecordCallResult>(r)),
+
+  /** کاتالوگ فروشنده — پیش از تماس */
+  catalog: (userId: string) => crmFetch(`/catalog/${userId}`).then((r) => json<CatalogResult>(r)),
 
   smsLink: (id: string) => crmFetch(`/leads/${id}/sms-link`).then((r) => json<{ ok: true; text: string }>(r)),
-
-  schedule: (id: string, body: { type?: string; title?: string; dueAt: string }) =>
-    crmFetch(`/leads/${id}/schedule`, body).then((r) => json<{ ok: true }>(r)),
 
   account: (id: string, active: boolean) => crmFetch(`/leads/${id}/account`, { active }).then((r) => json<{ ok: true; isActive: boolean }>(r)),
 
   tasks: (includeSuggestions = false) => crmFetch(`/tasks${qs({ includeSuggestions })}`).then((r) => json<TasksResult>(r)),
+
+  /** شمارش کارتابل — برای نشان قرمز منو */
+  taskCounts: () => crmFetch('/tasks/count').then((r) => json<TaskCounts>(r)),
 
   taskDone: (id: string, result?: string) => crmFetch(`/tasks/${id}/done`, { result }).then((r) => json<{ ok: true }>(r)),
 
@@ -339,10 +393,11 @@ export const crmApi = {
 
 /* ─────────────────── ثابت‌های مشترک UI ─────────────────── */
 
-export const STAGES = ['NEW', 'CALLED', 'AGREED', 'LINK_SENT', 'LOGGED_IN', 'IMPORTED', 'ACTIVE', 'OPTED_OUT'] as const;
+export const STAGES = ['NEW', 'NO_ANSWER', 'CALLED', 'AGREED', 'LINK_SENT', 'LOGGED_IN', 'IMPORTED', 'ACTIVE', 'OPTED_OUT'] as const;
 
 export const STAGE_LABEL: Record<string, string> = {
   NEW: 'شروع دعوت',
+  NO_ANSWER: 'جواب نداد',
   CALLED: 'تماس اول',
   AGREED: 'موافق',
   LINK_SENT: 'لینک ارسال‌شده',
@@ -354,6 +409,7 @@ export const STAGE_LABEL: Record<string, string> = {
 
 export const STAGE_COLOR: Record<string, string> = {
   NEW: 'bg-slate-100 text-slate-600 border-slate-200',
+  NO_ANSWER: 'bg-orange-50 text-orange-600 border-orange-200',
   CALLED: 'bg-amber-50 text-amber-700 border-amber-200',
   AGREED: 'bg-teal-50 text-teal-700 border-teal-200',
   LINK_SENT: 'bg-cyan-50 text-cyan-700 border-cyan-200',
@@ -362,6 +418,22 @@ export const STAGE_COLOR: Record<string, string> = {
   ACTIVE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   OPTED_OUT: 'bg-rose-50 text-rose-700 border-rose-200',
 };
+
+export const TASK_TYPE_LABEL: Record<string, string> = {
+  FIRST_CALL: 'تماس اول',
+  FOLLOWUP: 'پیگیری',
+  TRAINING: 'آموزش ایمپورت',
+  PRICE: 'پیگیری قیمت',
+  OTHER: 'سایر',
+};
+
+/** زمان‌های تماس بعدی — انتخاب سادهٔ پشتیبان (خواستهٔ مالک ۳۰-۱۱) */
+export const NEXT_CALL_OPTIONS = [
+  { v: 0, label: 'امروز' },
+  { v: 1, label: 'فردا' },
+  { v: 2, label: 'پس‌فردا' },
+  { v: -1, label: 'چند روز دیگر' },
+] as const;
 
 export function scoreColor(score: number): string {
   if (score >= 70) return 'text-emerald-600';

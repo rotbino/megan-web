@@ -1,17 +1,19 @@
 'use client';
 
 /**
- * سرنخ‌ها و استخر دعوت — دو نما:
+ * سرنخ‌ها و استخر دعوت — نمای مدیر (خواستهٔ مالک ۳۰-۱۱: استخر کامل فقط
+ * برای ادمین تا داده‌های کاربران حریم داشته باشد):
  *  · استخر (پول): کاربران داغِ هنوز دعوت‌نشده با امتیاز اهمیت + فیلترهای
  *    غنی (جستجو/استان/شهر/تازگی آپدیت باسکول/تعداد آگهی/پرمیوم/ورود) —
  *    انتخاب دسته‌جمعی و «شروع دعوت».
- *  · سرنخ‌های من (یا همه برای مدیر): قیف با چیپ‌های مرحله + تماس بعدی.
+ *  · سرنخ‌های در جریان: قیف با چیپ‌های مرحله + تماس بعدی.
+ * پشتیبان‌ها به «کاربران منتظر دعوت» هدایت می‌شوند.
  *
  * فیلترها همه در URL می‌مانند (خواستهٔ مالک: «با رفرش از بین نرود تا طبق
  * همان فیلتر اولیه جلو برم») — همین الان bookmark/share هم می‌شود.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -80,6 +82,12 @@ export function LeadsBrowser() {
   const qc = useQueryClient();
   const { toast } = useToast();
 
+  const me = useQuery({ queryKey: ['crm', 'me'], queryFn: crmApi.me });
+  /* استخر و سرنخ‌ها فقط مدیر — پشتیبان به «کاربران منتظر دعوت» می‌رود (حریم داده‌ها) */
+  useEffect(() => {
+    if (me.data?.role === 'SUPPORTER') router.replace('/crm/waiting');
+  }, [me.data?.role, router]);
+
   const view = (sp.get('view') === 'mine' ? 'mine' : 'pool') as View;
   const stage = sp.get('stage') ?? (view === 'mine' ? 'OPEN' : 'ALL');
   const q = sp.get('q') ?? '';
@@ -143,14 +151,14 @@ export function LeadsBrowser() {
         page,
         pageSize: 20,
       }),
-    enabled: view === 'pool',
+    enabled: view === 'pool' && me.data?.role === 'MANAGER',
     placeholderData: (prev) => prev,
   });
 
   const leads = useQuery({
     queryKey: ['crm', 'leads', stage, page, sort],
     queryFn: () => crmApi.leads({ stage, page, pageSize: 20, sort: sort === 'recency' ? 'ads' : sort }),
-    enabled: view === 'mine',
+    enabled: view === 'mine' && me.data?.role === 'MANAGER',
     placeholderData: (prev) => prev,
   });
 
@@ -181,8 +189,6 @@ export function LeadsBrowser() {
     },
     onError: (e: Error) => toast({ title: 'شروع دعوت ناموفق', description: e.message, variant: 'destructive' }),
   });
-
-  const me = useQuery({ queryKey: ['crm', 'me'], queryFn: crmApi.me });
 
   const activeFilters = !!(recency || adsMin || premium || login || provinceId || cityId);
   const total = view === 'pool' ? pool.data?.total : leads.data?.total;

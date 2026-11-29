@@ -1,18 +1,19 @@
 'use client';
 
 /**
- * نمای کلی CRM — قیف دعوت، کارتابل امروز، سهمیهٔ تماس، آخرین رویدادهای
- * کاربران دعوت‌شده و (برای مدیر) عملکرد تیم پشتیبان‌ها.
+ * نمای کلی CRM — دید مدیر: قیف دعوت، کارتابل امروز، تماس‌های امروز، آخرین
+ * رویدادهای کاربران دعوت‌شده و عملکرد تیم پشتیبان‌ها.
+ * پشتیبان‌ها به کارتابلشان هدایت می‌شوند (خواستهٔ مالک ۳۰-۱۱ — گزارش برای آن‌ها کافی است).
  */
 
-import { useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
-  Flame,
   Gauge,
   Loader2,
   Phone,
@@ -22,8 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
-import { crmApi, STAGES, STAGE_COLOR, STAGE_LABEL, scoreColor, type TaskRow } from '@/lib/crm/client';
+import { crmApi, STAGES, STAGE_COLOR, STAGE_LABEL, type TaskRow } from '@/lib/crm/client';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +32,7 @@ function FunnelStrip({ funnel, total }: { funnel: Record<string, number>; total:
   const stages = STAGES.filter((s) => s !== 'OPTED_OUT');
   const max = Math.max(1, ...stages.map((s) => funnel[s] ?? 0));
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
       {stages.map((s) => (
         <Link
           key={s}
@@ -89,7 +89,7 @@ function TaskLine({ t, onDone, busy }: { t: TaskRow; onDone: (t: TaskRow) => voi
 
 export function CrmDashboard() {
   const qc = useQueryClient();
-  const [acting, setActing] = useState(false);
+  const router = useRouter();
 
   const me = useQuery({ queryKey: ['crm', 'me'], queryFn: crmApi.me });
   const overview = useQuery({
@@ -97,6 +97,11 @@ export function CrmDashboard() {
     queryFn: crmApi.overview,
     refetchInterval: 60_000,
   });
+
+  /* پشتیبان‌ها داشبورد نمی‌بینند — خانه‌شان کارتابل است */
+  useEffect(() => {
+    if (me.data?.role === 'SUPPORTER') router.replace('/crm/tasks');
+  }, [me.data?.role, router]);
 
   const tasks = useQuery({ queryKey: ['crm', 'tasks', true], queryFn: () => crmApi.tasks(true) });
 
@@ -120,7 +125,6 @@ export function CrmDashboard() {
   }
   const o = overview.data;
   const funnelTotal = Object.entries(o.funnel).reduce((a, [, v]) => a + v, 0);
-  const quotaPct = Math.min(100, Math.round((o.quota.done / Math.max(1, o.quota.target)) * 100));
 
   return (
     <div className="space-y-4">
@@ -153,17 +157,13 @@ export function CrmDashboard() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm font-bold">
-              <Phone size={16} className="text-emerald-600" /> سهمیهٔ تماس امروز
+              <Phone size={16} className="text-emerald-600" /> تماس‌های امروز
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-extrabold">
-              {toFa(o.quota.done)}
-              <span className="text-sm font-normal text-muted-foreground"> / {toFa(o.quota.target)}</span>
-            </p>
-            <Progress value={quotaPct} className="mt-2 h-2" />
+            <p className="text-2xl font-extrabold">{toFa(o.callsToday)}</p>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {quotaPct >= 100 ? 'سهمیهٔ امروز کامل شد — آفرین!' : `${toFa(o.quota.target - o.quota.done)} تماس باقی‌مانده تا سهمیه`}
+              بدون سقف — هر تعداد که پشتیبان‌ها بتوانند؛ محدودیتی نیست.
             </p>
           </CardContent>
         </Card>
@@ -238,7 +238,7 @@ export function CrmDashboard() {
               <div className="grid place-items-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
             ) : tasks.data.overdue.length + tasks.data.today.length === 0 ? (
               <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
-                کاری برای امروز نیست — از «سرنخ‌ها و استخر دعوت» سرنخ داغ بردارید.
+                کاری برای امروز نیست — سرِ استخر دعوت را از «سرنخ‌ها و استخر دعوت» بردارید.
               </div>
             ) : (
               <>
@@ -282,41 +282,6 @@ export function CrmDashboard() {
         </Card>
       </div>
 
-      {/* پیشنهاد شروع دعوت */}
-      {tasks.data && tasks.data.suggestions.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-bold">
-              <Flame size={16} className="text-orange-500" /> پیشنهاد شروع دعوت — داغ‌ترین‌های استخر (امتیاز اهمیت)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-              {tasks.data.suggestions.map((s) => (
-                <Link
-                  key={s.id}
-                  href="/crm/leads?view=pool"
-                  className="rounded-lg border p-2.5 text-xs transition-shadow hover:shadow-md"
-                >
-                  <p className="truncate font-bold">{s.name || s.phone}</p>
-                  <p className="mt-1 flex items-center gap-2 text-muted-foreground">
-                    <span className={cn('font-extrabold', scoreColor(s.score))}>{toFa(s.score)}</span>
-                    <span>· {toFa(s.adsCount)} آگهی</span>
-                    {s.isPremium && <Badge variant="outline" className="h-4 px-1 text-[9px]">پرمیوم</Badge>}
-                  </p>
-                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                    {s.provinceName ?? '—'} · {s.cityName ?? '—'}
-                  </p>
-                </Link>
-              ))}
-            </div>
-            <Link href="/crm/leads?view=pool" className="mt-2 flex items-center justify-center gap-1 rounded-md py-1.5 text-xs font-bold text-primary hover:underline">
-              رفتن به استخر دعوت <ArrowLeft size={14} />
-            </Link>
-          </CardContent>
-        </Card>
-      )}
-
       {/* عملکرد تیم — فقط مدیر */}
       {o.team && o.team.length > 0 && (
         <Card>
@@ -343,9 +308,7 @@ export function CrmDashboard() {
                       <td className="py-2 pr-2 font-bold">{s.name}</td>
                       <td className="py-2 text-center">{toFa(s.leads)}</td>
                       <td className="py-2 text-center text-emerald-700">{toFa(s.active)}</td>
-                      <td className="py-2 text-center">
-                        <span className={cn('font-bold', s.callsToday >= 30 ? 'text-emerald-600' : 'text-amber-600')}>{toFa(s.callsToday)}</span>
-                      </td>
+                      <td className="py-2 text-center font-bold">{toFa(s.callsToday)}</td>
                       <td className="py-2 text-center">{toFa(s.openTasks)}</td>
                     </tr>
                   ))}

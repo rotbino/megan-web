@@ -7,6 +7,8 @@
  * بازیگر: مدیر ارشد (دید کل + انتخاب «بازی به‌جای پشتیبان») یا پشتیبان
  * (AdminUser با role=SUPPORTER — دسته‌های سپرده‌شده و سرنخ‌های خودش).
  * زنگولهٔ اطلاع‌رسانی: رویدادهای خودکار کاربران دعوت‌شده (ورود/ایمپورت/قیمت).
+ * منوی پشتیبان مینیمال است (خواستهٔ مالک ۳۰-۱۱): کارتابل (با شمار قرمز)،
+ * کاربران منتظر دعوت و گزارش‌ها — استخر کامل و سرنخ‌ها فقط برای مدیر.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -23,6 +25,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Phone,
+  PhoneForwarded,
   UserCog,
   Users,
   X,
@@ -34,14 +37,21 @@ import { crmApi, setActingSupporterId, type CrmMe } from '@/lib/crm/client';
 import { cn } from '@/lib/utils';
 import { toFa } from '@/lib/format';
 
-const NAV_ITEMS = [
-  { href: '/crm', label: 'نمای کلی', Icon: LayoutDashboard },
-  { href: '/crm/leads', label: 'سرنخ‌ها و استخر دعوت', Icon: Users },
-  { href: '/crm/tasks', label: 'کارتابل روزانه', Icon: ClipboardList },
+const LS_SIDEBAR_KEY = 'crm:sidebar-collapsed';
+
+/** ناوبری بر حسب نقش — پشتیبان: مینیمال؛ مدیر: کامل (خواستهٔ مالک ۳۰-۱۱) */
+const SUPPORTER_NAV = [
+  { href: '/crm/tasks', label: 'کارتابل', Icon: ClipboardList },
+  { href: '/crm/waiting', label: 'کاربران منتظر دعوت', Icon: PhoneForwarded },
   { href: '/crm/reports', label: 'گزارش‌ها', Icon: Phone },
 ];
 
-const LS_SIDEBAR_KEY = 'crm:sidebar-collapsed';
+const MANAGER_HEAD = [
+  { href: '/crm', label: 'نمای کلی', Icon: LayoutDashboard },
+  { href: '/crm/leads', label: 'سرنخ‌ها و استخر دعوت', Icon: Users },
+];
+
+const MANAGER_TAIL = [{ href: '/crm/supporters', label: 'پشتیبان‌ها', Icon: UserCog }];
 
 /** اطلاع‌رسانی‌ها — دراپ‌داون زنگوله (نوبهٔ نیم‌دقیقه‌ای با react-query) */
 function NotificationsBell({ actor }: { actor: CrmMe }) {
@@ -182,6 +192,13 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
     };
   }, [drawerOpen]);
 
+  /** شمار قرمز کارتابل — تا وقتی حتی یک تسک هست عددش را نشان می‌دهد (خواستهٔ مالک ۳۰-۱۱) */
+  const taskCounts = useQuery({
+    queryKey: ['crm', 'task-counts'],
+    queryFn: () => crmApi.taskCounts(),
+    refetchInterval: 60_000,
+  });
+
   if (state !== 'ready') {
     return (
       <div className="grid min-h-screen place-items-center bg-background">
@@ -214,8 +231,12 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const nav = [...NAV_ITEMS];
-  if (actor?.role === 'MANAGER') nav.push({ href: '/crm/supporters', label: 'پشتیبان‌ها', Icon: UserCog });
+  const nav = actor?.role === 'MANAGER' ? [...MANAGER_HEAD, ...SUPPORTER_NAV, ...MANAGER_TAIL] : SUPPORTER_NAV;
+  const navBadge = (href: string): number | null => {
+    if (href !== '/crm/tasks') return null;
+    const open = taskCounts.data?.open ?? 0;
+    return open > 0 ? open : null;
+  };
 
   const isActive = (href: string) => (href === '/crm' ? pathname === '/crm' : pathname === href || pathname.startsWith(`${href}/`));
 
@@ -245,6 +266,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
         <nav className="flex flex-1 flex-col gap-0.5 px-2 py-2" aria-label="منوی CRM">
           {nav.map(({ href, label, Icon }) => {
             const active = isActive(href);
+            const badge = navBadge(href);
             return (
               <Link
                 key={href}
@@ -259,7 +281,14 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
                 )}
                 title={collapsed ? label : undefined}
               >
-                <Icon size={18} className={cn('shrink-0', active ? 'text-emerald-600' : 'text-muted-foreground/70')} />
+                <span className="relative shrink-0">
+                  <Icon size={18} className={cn(active ? 'text-emerald-600' : 'text-muted-foreground/70')} />
+                  {badge != null && (
+                    <span className="absolute -left-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">
+                      {toFa(badge > 99 ? '99+' : badge)}
+                    </span>
+                  )}
+                </span>
                 {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
               </Link>
             );
@@ -361,7 +390,14 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
                     isActive(href) ? 'bg-emerald-50 font-bold text-emerald-700' : 'text-muted-foreground',
                   )}
                 >
-                  <Icon size={18} />
+                  <span className="relative shrink-0">
+                    <Icon size={18} />
+                    {navBadge(href) != null && (
+                      <span className="absolute -left-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">
+                        {toFa(navBadge(href)! > 99 ? '99+' : navBadge(href)!)}
+                      </span>
+                    )}
+                  </span>
                   <span>{label}</span>
                 </Link>
               ))}

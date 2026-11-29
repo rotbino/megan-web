@@ -3,8 +3,8 @@
 /**
  * پروندهٔ سرنخ — تمام فرایند دعوت یک کاربر در یک صفحه:
  *  · سرتیتر: پروفایل، امتیاز اهمیت، نوار پیشرفت مراحل قیف
- *  · اقدام‌ها: ثبت تماس (نتیجه + پیگیری)، ارسال لینک دعوت، یاداشت آزاد،
- *    زمان‌بندی، فعال/غیرفعال کردن اکانت (درخواست کاربر: «آگهی‌هایم را
+ *  · اقدام‌ها: ثبت نتیجهٔ تماس (جریان سادهٔ ۳۰-۱۱)، ارسال لینک دعوت،
+ *    یاداشت آزاد، فعال/غیرفعال کردن اکانت (درخواست کاربر: «آگهی‌هایم را
  *    نشان ندهید»)
  *  · تایم‌لاین: یاداشت‌های پشتیبان + رویدادهای خودکار سیستم (ورود/ایمپورت/
  *    آپدیت قیمت) — «دعوت هر کاربر مجموعه‌ای از یاداشت‌ها و اقدام‌هاست»
@@ -17,7 +17,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Ban,
-  CalendarPlus,
   CheckCircle2,
   Loader2,
   MessageSquarePlus,
@@ -29,21 +28,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { crmApi, STAGES, STAGE_COLOR, STAGE_LABEL, scoreColor } from '@/lib/crm/client';
+import { RecordCallDialog } from '@/components/crm/call-flow';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
-
-const OUTCOMES = [
-  { v: 'AGREED', label: 'موافقت کرد — لینک می‌فرستم', days: 2 },
-  { v: 'CALL_LATER', label: 'بعداً تماس بگیرم', days: 3 },
-  { v: 'NO_ANSWER', label: 'پاسخ نداد', days: 2 },
-  { v: 'REFUSED', label: 'مخالفت کرد', days: null },
-  { v: 'OPT_OUT', label: 'خواست اکانتش غیرفعال شود', days: null },
-] as const;
 
 export function LeadDetail() {
   const { id } = useParams<{ id: string }>();
@@ -62,27 +52,7 @@ export function LeadDetail() {
   /* ─── دیالوگ‌های اقدام ─── */
   const [callOpen, setCallOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
-  const [schedOpen, setSchedOpen] = useState(false);
-  const [outcome, setOutcome] = useState<string>('AGREED');
-  const [callText, setCallText] = useState('');
-  const [followDays, setFollowDays] = useState<number>(2);
   const [noteText, setNoteText] = useState('');
-  const [schedDate, setSchedDate] = useState('');
-  const [schedTitle, setSchedTitle] = useState('');
-
-  const call = useMutation({
-    mutationFn: (body: { outcome: string; text?: string; followUpDays?: number }) => crmApi.call(id, body),
-    onSuccess: (d) => {
-      invalidate();
-      setCallOpen(false);
-      setCallText('');
-      toast({
-        title: 'تماس ثبت شد',
-        description: d.followUpDue ? `پیگیری بعدی: ${new Date(d.followUpDue).toLocaleString('fa-IR')}` : undefined,
-      });
-    },
-    onError: (e: Error) => toast({ title: 'خطا', description: e.message, variant: 'destructive' }),
-  });
 
   const sms = useMutation({
     mutationFn: () => crmApi.smsLink(id),
@@ -99,16 +69,6 @@ export function LeadDetail() {
       invalidate();
       setNoteOpen(false);
       setNoteText('');
-    },
-    onError: (e: Error) => toast({ title: 'خطا', description: e.message, variant: 'destructive' }),
-  });
-
-  const schedule = useMutation({
-    mutationFn: (body: { title?: string; dueAt: string }) => crmApi.schedule(id, { ...body, type: 'FOLLOWUP' }),
-    onSuccess: () => {
-      invalidate();
-      setSchedOpen(false);
-      toast({ title: 'موعد ثبت شد', description: 'تا انجام نشود در کارتابل می‌ماند' });
     },
     onError: (e: Error) => toast({ title: 'خطا', description: e.message, variant: 'destructive' }),
   });
@@ -175,9 +135,6 @@ export function LeadDetail() {
           </Button>
           <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setNoteOpen(true)}>
             <StickyNote size={14} /> یاداشت
-          </Button>
-          <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setSchedOpen(true)}>
-            <CalendarPlus size={14} /> زمان‌بندی پیگیری
           </Button>
           <Button size="sm" variant={l.userIsActive ? 'destructive' : 'default'} className="h-8 gap-1.5" onClick={() => account.mutate(!l.userIsActive)}>
             <Ban size={14} /> {l.userIsActive ? 'غیرفعال کردن اکانت' : 'فعال کردن اکانت'}
@@ -324,59 +281,13 @@ export function LeadDetail() {
         </div>
       </div>
 
-      {/* دیالوگ ثبت تماس */}
-      <Dialog open={callOpen} onOpenChange={setCallOpen}>
-        <DialogContent dir="rtl" className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <Phone size={16} className="text-emerald-600" /> ثبت تماس با {l.name || l.phone}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <Label className="text-xs">نتیجهٔ تماس</Label>
-              <div className="mt-1.5 grid gap-1.5">
-                {OUTCOMES.map((o) => (
-                  <button
-                    key={o.v}
-                    className={cn(
-                      'flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-bold transition-colors',
-                      outcome === o.v ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'hover:bg-secondary/60',
-                    )}
-                    onClick={() => {
-                      setOutcome(o.v);
-                      setFollowDays(o.days ?? 0);
-                    }}
-                  >
-                    <span>{o.label}</span>
-                    {o.days != null && <span className="text-[10px] font-normal text-muted-foreground">پیگیری {toFa(o.days)} روز بعد</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <Label className="text-xs">یاداشت گفتگو (چه گفت، چه جوابی داد)</Label>
-              <Textarea
-                value={callText}
-                onChange={(e) => setCallText(e.target.value)}
-                placeholder="مثلاً: معرفی ایمچ؛ کالاهایش از قبل آماده است؛ فقط قیمت‌ها را آپدیت کند…"
-                className="mt-1.5 min-h-20 text-xs"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <Label className="whitespace-nowrap text-xs">پیگیری بعدی (روز):</Label>
-              <Input type="number" min={0} max={60} value={followDays} onChange={(e) => setFollowDays(Number(e.target.value) || 0)} className="h-8 w-20 text-xs" />
-              <span className="text-[10px] text-muted-foreground">۰ = بدون تسک پیگیری</span>
-            </div>
-          </div>
-          <DialogFooter dir="rtl">
-            <Button variant="outline" onClick={() => setCallOpen(false)}>انصراف</Button>
-            <Button className="bg-emerald-600 hover:bg-emerald-700" disabled={call.isPending} onClick={() => call.mutate({ outcome, text: callText || undefined, followUpDays: followDays })}>
-              {call.isPending && <Loader2 size={14} className="animate-spin" />} ثبت و ادامه
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* دیالوگ ثبت نتیجهٔ تماس — جریان سادهٔ ۳۰-۱۱ */}
+      <RecordCallDialog
+        open={callOpen}
+        onOpenChange={setCallOpen}
+        target={{ leadId: id, name: l.name || l.phone, phone: l.phone, stage: l.stage }}
+        onDone={invalidate}
+      />
 
       {/* دیالوگ یاداشت */}
       <Dialog open={noteOpen} onOpenChange={setNoteOpen}>
@@ -396,33 +307,6 @@ export function LeadDetail() {
         </DialogContent>
       </Dialog>
 
-      {/* دیالوگ زمان‌بندی */}
-      <Dialog open={schedOpen} onOpenChange={setSchedOpen}>
-        <DialogContent dir="rtl" className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <CalendarPlus size={16} /> زمان‌بندی پیگیری
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <Label className="text-xs">عنوان کار</Label>
-              <Input value={schedTitle} onChange={(e) => setSchedTitle(e.target.value)} placeholder="مثلاً: آموزش ایمپورت کالاها" className="mt-1.5 h-8 text-xs" />
-            </div>
-            <div>
-              <Label className="text-xs">موعد</Label>
-              <Input type="datetime-local" value={schedDate} onChange={(e) => setSchedDate(e.target.value)} className="mt-1.5 h-8 text-xs" />
-            </div>
-            <p className="text-[10px] text-muted-foreground">تا انجامش ثبت نشود، در کارتابل روز موعد می‌ماند و بعدش هم (سر‌رسی).</p>
-          </div>
-          <DialogFooter dir="rtl">
-            <Button variant="outline" onClick={() => setSchedOpen(false)}>انصراف</Button>
-            <Button disabled={!schedDate || schedule.isPending} onClick={() => schedule.mutate({ title: schedTitle || undefined, dueAt: new Date(schedDate).toISOString() })}>
-              {schedule.isPending && <Loader2 size={14} className="animate-spin" />} ثبت موعد
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
