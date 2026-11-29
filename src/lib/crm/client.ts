@@ -239,6 +239,19 @@ export interface TaxonomyNode {
   children: { id: number; name: string; children?: { id: number; name: string }[] }[];
 }
 
+/** شمارش کاربر/آگهی زیردرخت هر گره — برای برنامه‌ریزی بار دعوت */
+export interface TaxonomyCounts {
+  nodes: { id: number; users: number; ads: number }[];
+  total: { users: number; ads: number };
+}
+
+/** مجموع دقیق دامنهٔ انتخابی — اجتماع زیردرخت‌ها بدون دو-شمارش */
+export interface ScopeSize {
+  users: number;
+  ads: number;
+  nodes: number;
+}
+
 export interface PoolFilters {
   q?: string;
   page?: number;
@@ -306,6 +319,12 @@ export const crmApi = {
   reports: () => crmFetch('/reports/overview').then((r) => json<CrmReport>(r)),
 
   taxonomy: () => crmFetch('/taxonomy').then((r) => json<TaxonomyNode[]>(r)),
+
+  taxonomyCounts: () => crmFetch('/taxonomy/counts').then((r) => json<TaxonomyCounts>(r)),
+
+  scopeSize: (categoryIds: number[]) => crmFetch('/taxonomy/scope-size', { categoryIds }).then((r) => json<ScopeSize>(r)),
+
+  supporterScopes: () => crmFetch('/supporters/scope-sizes').then((r) => json<Record<string, { users: number; ads: number }>>(r)),
 
   supporters: () => crmFetch('/supporters').then((r) => json<SupporterRow[]>(r)),
 
