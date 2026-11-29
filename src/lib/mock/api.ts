@@ -120,6 +120,8 @@ interface RawProduct {
   paymentTypes?: string[];
   hasAnalysis?: boolean;
   shipping?: boolean;
+  /** (۲۹-۱۱) هزینهٔ ارسال با چه کسی است؟ — فقط با shipping */
+  shippingPayer?: 'خریدار' | 'فروشنده' | null;
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
 }
@@ -957,6 +959,8 @@ export async function submitProduct(input: {
   paymentTypes?: string[];
   hasAnalysis?: boolean;
   shipping?: boolean;
+  /** (۲۹-۱۱) هزینهٔ ارسال با چه کسی است؟ — فقط با shipping */
+  shippingPayer?: 'خریدار' | 'فروشنده';
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
   photos?: File[];
@@ -976,6 +980,7 @@ export async function submitProduct(input: {
     ...(input.paymentTypes?.length ? { paymentTypes: input.paymentTypes } : {}),
     ...(input.hasAnalysis != null ? { hasAnalysis: input.hasAnalysis } : {}),
     ...(input.shipping != null ? { shipping: input.shipping } : {}),
+    ...(input.shipping && input.shippingPayer ? { shippingPayer: input.shippingPayer } : {}),
     ...(input.commissionSale != null ? { commissionSale: input.commissionSale } : {}),
   });
 
@@ -1061,6 +1066,8 @@ export async function updateMyProduct(input: {
   paymentTypes?: string[];
   hasAnalysis?: boolean;
   shipping?: boolean;
+  /** (۲۹-۱۱) هزینهٔ ارسال با چه کسی است؟ — فقط با shipping */
+  shippingPayer?: 'خریدار' | 'فروشنده';
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
   /** اعتبار قیمت به روز (۷-۱۱ دور هفدهم) — پیش‌فرض ۳ روز */
@@ -1084,6 +1091,7 @@ export async function updateMyProduct(input: {
     ...(input.paymentTypes?.length ? { paymentTypes: input.paymentTypes } : {}),
     ...(input.hasAnalysis != null ? { hasAnalysis: input.hasAnalysis } : {}),
     ...(input.shipping != null ? { shipping: input.shipping } : {}),
+    ...(input.shipping && input.shippingPayer ? { shippingPayer: input.shippingPayer } : {}),
     ...(input.commissionSale != null ? { commissionSale: input.commissionSale } : {}),
     priceValidityDays: input.priceValidityDays,
   });

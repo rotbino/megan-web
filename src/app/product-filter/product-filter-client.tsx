@@ -39,11 +39,12 @@ import {
   visibleAttrOptions,
   fetchCatalogV2List,
   fetchCatalogV2Tree,
-  SELLER_TYPE_OPTIONS,
+  sellerTypeOptionsOf,
   type CatalogV2Attr,
   type CatalogV2Row,
   type CatalogV2Sort,
   type CatalogV2TreeNode,
+  type ShippingPayer,
 } from '@/lib/catalog-v2';
 import { FILTER_SEARCH_SUBMIT, dispatchFilterSearchSync } from '@/lib/filter-search';
 import { getCities, getProvinces } from '@/lib/mock/api';
@@ -57,6 +58,7 @@ import {
   ActiveChip,
   AttrCheckboxRow,
   CatalogCard,
+  CountLabel,
   CategorySheetBody,
   DualChip,
   LocationPickerBody,
@@ -78,13 +80,17 @@ import {
 
 // ─── کامپوننت اصلی ─────────────────────────────────────────────────────────
 
-/** شبه-اتریبیوت برای شیت موبایل نوع فروشنده — OptionsSheetBody همان کار را می‌کند */
-const sellerTypeAttr = {
+/** شبه-اتریبیوت برای شیت موبایل نوع فروشنده — OptionsSheetBody همان کار را
+ *  می‌کند؛ (۲۹-۱۱ بازخورد مالک) گزینه‌ها متناسب با شاخهٔ فعال‌اند */
+const sellerTypeAttrOf = (nodeKey: string) => ({
   key: 'seller_type',
   label: 'نوع فروشنده',
   hint: 'از نگاه چه کسی می‌خری؟ (شمار آگهی هر گزینه — دیتای واقعی واردشده)',
-  options: SELLER_TYPE_OPTIONS.map((label) => ({ label, match: [] as string[] })),
-};
+  options: sellerTypeOptionsOf(nodeKey === 'all' ? undefined : nodeKey).map((label) => ({
+    label,
+    match: [] as string[],
+  })),
+});
 
 export function ProductFilterClient() {
   const sp = useSearchParams();
@@ -126,6 +132,8 @@ export function ProductFilterClient() {
     commissionOnly: sp.get('comm') === '1',
     analysisOnly: sp.get('cert') === '1',
     shippingOnly: sp.get('ship') === '1',
+    // (۲۹-۱۱) هزینهٔ ارسال با خریدار/فروشنده — spay=buyer|seller (با ship=1)
+    shippingPayer: sp.get('spay') === 'buyer' ? 'خریدار' : sp.get('spay') === 'seller' ? 'فروشنده' : undefined,
     // مرتبط‌ترین = پیش‌فرض (امتیاز تطابق سمت سرور — شهر کاربر + ویژگی‌ها + تازگی)
     sort: (sp.get('sort') as CatalogV2Sort) || 'related',
   }));
@@ -194,6 +202,7 @@ export function ProductFilterClient() {
       commissionOnly: f.commissionOnly,
       analysisOnly: f.analysisOnly,
       shippingOnly: f.shippingOnly,
+      shippingPayer: f.shippingOnly ? f.shippingPayer : undefined,
       sort: f.sort,
       perPage: PER_PAGE,
     }),
@@ -234,7 +243,11 @@ export function ProductFilterClient() {
   const facets = lastMeta?.facets;
   const tradeFacets = facets?.trade;
   const unit = lastMeta?.unit?.top;
-  const bounds = facets ?? { price: { min: null, max: null }, moq: { min: null, max: null }, trade: { sellerTypes: {}, cheque: 0, commission: 0, analysis: 0, shipping: 0 } };
+  const bounds = facets ?? {
+    price: { min: null, max: null },
+    moq: { min: null, max: null },
+    trade: { sellerTypes: {}, cheque: 0, commission: 0, analysis: 0, shipping: 0, shippingBuyer: 0, shippingSeller: 0 },
+  };
 
   /** ورود عمیق ?page=N: صفحه‌های ۲..N بی‌صدا لود شوند تا کاربر همان عمق را ببیند */
   useEffect(() => {
@@ -360,6 +373,7 @@ export function ProductFilterClient() {
       if (f.commissionOnly) qp.set('comm', '1');
       if (f.analysisOnly) qp.set('cert', '1');
       if (f.shippingOnly) qp.set('ship', '1');
+      if (f.shippingOnly && f.shippingPayer) qp.set('spay', f.shippingPayer === 'خریدار' ? 'buyer' : 'seller');
       if (f.sort !== 'related') qp.set('sort', f.sort);
       if (q) qp.set('q', q);
       const attrEntries = Object.entries(f.attrs).filter(([, v]) => v.length > 0);
@@ -412,6 +426,7 @@ export function ProductFilterClient() {
       commissionOnly: false,
       analysisOnly: false,
       shippingOnly: false,
+      shippingPayer: undefined,
     });
     setQ('');
   };
@@ -447,12 +462,17 @@ export function ProductFilterClient() {
     patch({ attrs });
   };
 
-  // ─── (دور ۵/۷) شرایط معاملهٔ عمده ─────────────────────────────────────
+  // ─── (دور ۵/۷؛ ۲۹-۱۱) شرایط معاملهٔ عمده ─────────────────────────────
   const toggleSellerType = (label: string) => {
     const cur = f.sellerTypes;
     const next = cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label];
     patch({ sellerTypes: next });
   };
+  /** رادیوی هزینهٔ ارسال — تک‌انتخابی؛ کلیک دوباره = برداشتن انتخاب */
+  const pickPayer = (payer: ShippingPayer) =>
+    patch({ shippingPayer: f.shippingPayer === payer ? undefined : payer });
+  /** گزینه‌های «نوع فروشنده» متناسب با شاخهٔ فعال (۲۹-۱۱) */
+  const sellerOptions = useMemo(() => sellerTypeOptionsOf(f.nodeKey === 'all' ? undefined : f.nodeKey), [f.nodeKey]);
 
   /** شمارش زندهٔ یک گزینه — «چند آگهی با این گزینه می‌ماند» */
   const attrCount = (key: string, label: string): number | undefined =>
@@ -547,7 +567,16 @@ export function ProductFilterClient() {
     chips.push({ label: 'فقط گواهی/آنالیز‌دار', onClear: () => patch({ analysisOnly: false }) });
   }
   if (f.shippingOnly) {
-    chips.push({ label: 'فقط ارسال‌دار', onClear: () => patch({ shippingOnly: false }) });
+    chips.push({
+      label: 'ارسال بار به محل فروشنده',
+      onClear: () => patch({ shippingOnly: false, shippingPayer: undefined }),
+    });
+    if (f.shippingPayer) {
+      chips.push({
+        label: `هزینه ارسال با ${f.shippingPayer}`,
+        onClear: () => patch({ shippingPayer: undefined }),
+      });
+    }
   }
   for (const [key, labels] of Object.entries(f.attrs)) {
     for (const l of labels) {
@@ -629,9 +658,10 @@ export function ProductFilterClient() {
         </div>
       </SideFilterBox>
 
-      {/* (دور ۵/۷) نوع فروشنده — فیلتر مهم خریدار عمده؛ گزینه‌های دور ۷ */}
+      {/* (دور ۵/۷؛ ۲۹-۱۱) نوع فروشنده — متناسب با شاخهٔ فعال (بدون گزینه‌های
+          بی‌معنای همان رشته)؛ فیلتر مهم خریدار عمده */}
       <SideFilterBox title="نوع فروشنده" icon={Store} activeCount={f.sellerTypes.length}>
-        {SELLER_TYPE_OPTIONS.map((label) => (
+        {sellerOptions.map((label) => (
           <AttrCheckboxRow
             key={label}
             label={label}
@@ -652,11 +682,12 @@ export function ProductFilterClient() {
           (f.chequeOnly ? 1 : 0) +
           (f.commissionOnly ? 1 : 0) +
           (f.analysisOnly ? 1 : 0) +
-          (f.shippingOnly ? 1 : 0)
+          (f.shippingOnly ? 1 : 0) +
+          (f.shippingPayer ? 1 : 0)
         }
       >
         <SwitchRow
-          label="پرداخت چکی (چک سررسید)"
+          label="پرداخت چکی"
           on={f.chequeOnly}
           onToggle={() => patch({ chequeOnly: !f.chequeOnly })}
           count={chequeCount}
@@ -676,11 +707,36 @@ export function ProductFilterClient() {
           count={tradeFacets?.analysis}
         />
         <SwitchRow
-          label="فقط ارسال‌دار (باربری)"
+          label="ارسال بار به محل فروشنده"
           on={f.shippingOnly}
-          onToggle={() => patch({ shippingOnly: !f.shippingOnly })}
+          onToggle={() => patch({ shippingOnly: !f.shippingOnly, shippingPayer: undefined })}
           count={tradeFacets?.shipping}
         />
+        {/* (۲۹-۱۱) هزینهٔ ارسال با کیست؟ — فقط با ارسال‌دار؛ تک‌انتخابی */}
+        {f.shippingOnly && (
+          <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2" role="radiogroup" aria-label="هزینه ارسال با کیست؟">
+            {(['خریدار', 'فروشنده'] as const).map((payer) => {
+              const on = f.shippingPayer === payer;
+              const n = payer === 'خریدار' ? tradeFacets?.shippingBuyer : tradeFacets?.shippingSeller;
+              return (
+                <button
+                  key={payer}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => pickPayer(payer)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-[11px] font-bold transition-colors',
+                    on ? 'border-primary bg-primary/10 text-primary' : 'text-foreground/70 hover:bg-secondary/60',
+                  )}
+                >
+                  هزینه ارسال با {payer}
+                  <CountLabel n={n} className="ms-1" />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </SideFilterBox>
 
       {/* قیمت — بازهٔ دو-ورودی + بازهٔ واقعی دسته */}
@@ -853,7 +909,8 @@ export function ProductFilterClient() {
         )}
       />
 
-      {/* (دور ۵) نوع فروشنده — شیت چندانتخابی با شمارش زنده */}
+      {/* (دور ۵؛ ۲۹-۱۱) نوع فروشنده — شیت چندانتخابی با شمارش زنده؛ گزینه‌ها
+          متناسب با شاخهٔ فعال */}
       <DualChip
         fixedSheet
         label="نوع فروشنده"
@@ -862,7 +919,7 @@ export function ProductFilterClient() {
         icon={Store}
         sheet={(close) => (
           <OptionsSheetBody
-            attr={sellerTypeAttr}
+            attr={sellerTypeAttrOf(f.nodeKey)}
             selected={f.sellerTypes}
             counts={tradeFacets?.sellerTypes}
             onApply={(vals) => {
@@ -997,11 +1054,22 @@ export function ProductFilterClient() {
         count={tradeFacets?.analysis}
       />
       <ToggleChip
-        label="فقط ارسال‌دار"
+        label="ارسال بار"
         on={f.shippingOnly}
-        onToggle={() => patch({ shippingOnly: !f.shippingOnly })}
+        onToggle={() => patch({ shippingOnly: !f.shippingOnly, shippingPayer: undefined })}
         count={tradeFacets?.shipping}
       />
+      {/* (۲۹-۱۱) هزینهٔ ارسال — فقط با ارسال‌دار؛ دو چیپ منحصربه‌فرد */}
+      {f.shippingOnly &&
+        (['خریدار', 'فروشنده'] as const).map((payer) => (
+          <ToggleChip
+            key={payer}
+            label={`هزینه با ${payer}`}
+            on={f.shippingPayer === payer}
+            onToggle={() => pickPayer(payer)}
+            count={payer === 'خریدار' ? tradeFacets?.shippingBuyer : tradeFacets?.shippingSeller}
+          />
+        ))}
 
       {/* ویژگی‌های تخصصی دستهٔ فعال — چیپ خودشان، بدون عنوان‌بندیِ بخش؛
           گزینه‌های وابسته فقط مرئی‌هایشان لیست می‌شوند (کشور ← نوع/برند) */}

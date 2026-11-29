@@ -91,7 +91,7 @@ const EMPTY_DRAFT: Draft = {
   photos: [],
   description: '',
   features: [],
-  trade: { sellerType: null, paymentTypes: [], hasAnalysis: false, shipping: false, commissionSale: false },
+  trade: { sellerType: null, paymentTypes: [], hasAnalysis: false, shipping: false, shippingPayer: null, commissionSale: false },
 };
 
 const IMAGE_RULES = [
@@ -148,6 +148,8 @@ export default function RegisterProductPage() {
   const [failedPhotos, setFailedPhotos] = useState<File[]>([]);
   const [retryingPhotos, setRetryingPhotos] = useState(false);
   const [createdId, setCreatedId] = useState<number | null>(null);
+  /** کشیدن‌ورهاختن تصویر روی کادر تصاویر — بازخورد بصری کادر */
+  const [dragOn, setDragOn] = useState(false);
 
   const { data: cities } = useCities(num(draft.provinceId) || undefined);
 
@@ -233,11 +235,12 @@ export default function RegisterProductPage() {
           ...(brand ? [{ key: 'برند', value: brand }] : []),
         ],
         photos: draft.photos.map((p) => p.file),
-        // (دور ۵/۷) شرایط معاملهٔ عمده — فیلتر پیشرفته همین‌ها را فیلتر می‌کند
+        // (دور ۵/۷؛ ۲۹-۱۱) شرایط معاملهٔ عمده — فیلتر پیشرفته همین‌ها را فیلتر می‌کند
         sellerType: draft.trade.sellerType ?? undefined,
         paymentTypes: draft.trade.paymentTypes,
         hasAnalysis: draft.trade.hasAnalysis === true,
         shipping: draft.trade.shipping === true,
+        shippingPayer: draft.trade.shipping ? (draft.trade.shippingPayer ?? undefined) : undefined,
         commissionSale: draft.trade.commissionSale === true,
       });
       setFailedPhotos(result.failedPhotos);
@@ -473,31 +476,12 @@ export default function RegisterProductPage() {
             </p>
           </div>
 
-          {/* برند اختیاری (خواسته مالک ۲-۱۱ دور ۱۸) — به آخر عنوان اضافه می‌شود؛
-              پلیس‌هولدر نمونه حذف شد (خواسته مالک ۳-۱۱: «اپل» به پفک ربطی ندارد)؛
-              دسته‌های برند-اتریبیوتی (مثل برنج — دور ۴): برند در مرحلهٔ آخر از
-              گزینه‌های «ویژگی‌های کالا» انتخاب می‌شود */}
-          {!hasBrandAttr ? (
-            <div className="space-y-2">
-              <Label htmlFor="product-brand">اگر محصول شما برند دارد وارد کنید</Label>
-              <Input
-                id="product-brand"
-                value={draft.brand}
-                onChange={(e) => patch({ brand: e.target.value })}
-                onBlur={() => {
-                  // «برند چیتوز» → «چیتوز» (خواسته مالک ۳-۱۱)
-                  const cleaned = stripBrandWord(draft.brand);
-                  if (cleaned !== draft.brand) patch({ brand: cleaned });
-                }}
-                maxLength={40}
-              />
-            </div>
-          ) : (
-            <p className="rounded-lg bg-secondary/60 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
-              برند این دسته در مرحلهٔ آخر از گزینه‌های <b className="font-bold text-foreground/70">«ویژگی‌های کالا»</b>
-              انتخاب می‌شود — بدون برند / برندهای ایرانی / خارجی.
-            </p>
-          )}
+          {/* برند — (۲۹-۱۱ بازخورد مالک) همیشه جزو ویژگی‌های کالا (مرحلهٔ
+              «ویژگی‌ها»): بدون برند / دارای برند (نام) یا لیست برندهای همین دسته؛
+              بدون تقسیم ایرانی/خارجی */}
+          <p className="rounded-lg bg-secondary/60 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
+            برند این کالا در مرحلهٔ «ویژگی‌ها» انتخاب می‌شود — بدون برند / دارای برند / برندهای همین دسته.
+          </p>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
@@ -587,27 +571,63 @@ export default function RegisterProductPage() {
         </PanelCard>
       )}
 
-      {/* ─── مرحله ۴: بارگذاری تصویر ─── */}
+      {/* ─── مرحله ۴: بارگذاری تصویر — (۲۹-۱۱ بازخورد مالک) دکتهٔ هم‌اندازهٔ
+          خودِ تصاویر («تصویر جدید») کنار بقیه؛ کل کادر ناحیهٔ رهاسازی است ─── */}
       {step === 3 && (
-        <PanelCard>
+        <PanelCard className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold">
+              <span className="grid size-7 place-items-center rounded-md bg-primary/10 text-primary">
+                <ImageIcon size={14} />
+              </span>
+              تصاویر محصول
+            </h2>
+            <span className="shrink-0 text-[10.5px] text-muted-foreground">
+              حداکثر {toFa(4)} تصویر — {toFa(draft.photos.length)} فعلی
+            </span>
+          </div>
           <div
-            role="button"
-            tabIndex={0}
-            aria-label="افزودن تصویر"
-            onClick={() => fileRef.current?.click()}
-            onKeyDown={(e) => e.key === 'Enter' && fileRef.current?.click()}
-            onDragOver={(e) => e.preventDefault()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOn(true);
+            }}
+            onDragLeave={() => setDragOn(false)}
             onDrop={(e) => {
               e.preventDefault();
+              setDragOn(false);
               addFiles(e.dataTransfer.files);
             }}
-            className="grid cursor-pointer place-items-center rounded-lg border-2 border-dashed border-border bg-secondary/40 p-8 text-center transition-colors hover:border-primary/50 hover:bg-secondary/70"
+            className={cn(
+              'flex flex-wrap gap-3 rounded-lg p-1 transition-colors',
+              dragOn && 'bg-primary/5 ring-1 ring-primary/30',
+            )}
           >
-            <span className="grid size-12 place-items-center rounded-full bg-card text-primary shadow-sm">
-              <ImagePlus size={22} />
-            </span>
-            <p className="mt-3 text-sm font-bold">انتخاب تصویر</p>
-            <p className="mt-1 text-xs text-muted-foreground">کلیک کنید — یا تصویر را همین‌جا رها کنید</p>
+            {draft.photos.map((ph) => (
+              <div key={ph.id} className="relative size-24 overflow-hidden rounded-md border bg-secondary">
+                {/* پیش‌نمایش محلی آپلود */}
+                <img src={ph.url} alt="تصویر محصول" className="size-full object-cover" />
+                <button
+                  type="button"
+                  aria-label="حذف تصویر"
+                  onClick={() => patch({ photos: draft.photos.filter((x) => x.id !== ph.id) })}
+                  className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+            {/* «تصویر جدید» — مربع دقیقاً هم‌اندازهٔ بقیهٔ تصاویر */}
+            {draft.photos.length < 4 && (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                aria-label="افزودن تصویر جدید"
+                className="grid size-24 cursor-pointer place-items-center gap-0.5 rounded-md border-2 border-dashed border-border bg-secondary/40 text-center transition-colors hover:border-primary/50 hover:bg-secondary/70"
+              >
+                <ImagePlus size={18} className="text-primary" aria-hidden />
+                <span className="text-[10px] font-bold text-muted-foreground">تصویر جدید</span>
+              </button>
+            )}
           </div>
           <input
             ref={fileRef}
@@ -620,25 +640,6 @@ export default function RegisterProductPage() {
               e.target.value = '';
             }}
           />
-
-          {draft.photos.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-3">
-              {draft.photos.map((ph) => (
-                <div key={ph.id} className="relative size-24 overflow-hidden rounded-md border bg-secondary">
-                  {/* پیش‌نمایش محلی آپلود */}
-                  <img src={ph.url} alt="تصویر محصول" className="size-full object-cover" />
-                  <button
-                    type="button"
-                    aria-label="حذف تصویر"
-                    onClick={() => patch({ photos: draft.photos.filter((x) => x.id !== ph.id) })}
-                    className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
 
           <div className="mt-4 rounded-md bg-secondary/60 p-3">
             <p className="mb-1 flex items-center gap-1.5 text-xs font-bold">
@@ -697,6 +698,7 @@ export default function RegisterProductPage() {
           <TradeTermsCard
             value={draft.trade}
             onChange={(trade) => patch({ trade })}
+            leafKey={draft.leaf?.key ?? draft.leaf?.slug}
             showCommission={Boolean(draft.leaf?.key?.startsWith('agri'))}
           />
           {draft.leaf && (

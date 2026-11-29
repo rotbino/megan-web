@@ -25,7 +25,7 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ListChecks, PenLine } from 'lucide-react';
+import { ListChecks, PenLine, PlusCircle } from 'lucide-react';
 import {
   attrActive,
   attrImpliedParent,
@@ -39,6 +39,11 @@ import {
 } from '@/lib/catalog-v2';
 import type { ProductFeature } from '@/lib/types';
 import { cn } from '@/lib/utils';
+
+/** (۲۹-۱۱ بازخورد مالک) برند — برچسب‌های «هیچ» و شبه‌گزینه‌های قدیمی؛
+ *  لیست برندهای واقعی دسته همین‌ها را نمی‌شمارد */
+const BRAND_NONE_LABELS = ['بدون برند', 'بدون برند (فله)'];
+const BRAND_LEGACY_META = ['برند ایرانی', 'برند خارجی'];
 
 /** اتریبیوت‌های مؤثر دسته — زنجیرهٔ ریشه تا برگ (خانواده + خودِ برگ)؛
  *  هوک مشترک: فرم و صفحه هر دو همان کش React Query را می‌خورند */
@@ -113,7 +118,6 @@ export function ProductAttrsCard({
     const rest = features.filter((x) => x.key !== attr.key && x.key !== attr.label);
     onChange(value?.trim() ? [...rest, { key: attr.key, value: value.trim() }] : rest);
   };
-
   /** انتخاب/برداشتن یک گزینه — تک‌انتخابی؛ کلیک دوباره = حذف */
   const pick = (attr: CatalogV2Attr, label: string) => {
     const current = rawOf(attr);
@@ -197,63 +201,143 @@ export function ProductAttrsCard({
         const other = otherOf(attr);
         const otherActive = other !== undefined || otherOpen[attr.key] === true;
         const vis = visibleAttrOptions(attr, selection).filter((o) => o.label !== LEGACY_OTHER);
+        /** (۲۹-۱۱ بازخورد مالک) برند — بدون برندهای واقعی: دو دکمهٔ «بدون برند /
+         *  دارای برند» + ورودی نام برند؛ با برندهای واقعی: چیپ‌ها + «سایر» آزاد */
+        const isBrand = attr.key === 'brand';
+        const noneOpt = isBrand
+          ? vis.find((o) => BRAND_NONE_LABELS.includes(o.label))
+          : undefined;
+        const realBrands = isBrand
+          ? vis.filter(
+              (o) =>
+                !BRAND_NONE_LABELS.includes(o.label) &&
+                !BRAND_LEGACY_META.includes(o.label) &&
+                o.label !== LEGACY_OTHER,
+            )
+          : [];
+        const brandHasList = isBrand && realBrands.length > 0;
+        /** درجه کیفیت — لیست بسته (خواستهٔ مالک ۲۹-۱۱): گزینه‌های موجود برای
+         *  همیشه کافی‌اند؛ چیپ «سایر» و ورودی آزاد ندارد */
+        const isClosedList = attr.key === 'grade';
+        /** حالت دو-دکمه‌ای: مقدار فعلی یا «بدون برند» است یا نام آزاد برند */
+        const brandNone = current != null && BRAND_NONE_LABELS.includes(current);
+        const brandNamed = isBrand && current != null && !brandNone;
+        const brandInputOpen = brandNamed || otherOpen[attr.key] === true;
         return (
           <div key={attr.key} className="space-y-1.5">
-            <p className="text-[12.5px] font-bold">
-              {attr.label}
-              {current && <span className="ms-1.5 text-[10px] font-normal text-muted-foreground">(برای حذف، دوباره انتخابش کن)</span>}
-            </p>
+            <p className="text-[12.5px] font-bold">{attr.label}</p>
             {attr.hint && (
               <p className="text-[10.5px] leading-5 text-muted-foreground">{attr.hint}</p>
             )}
-            <div className="flex flex-wrap gap-1.5">
-              {vis.map((opt) => {
-                const on = current === opt.label;
-                return (
+
+            {/* برند بدون لیست واقعی — «بدون برند» / «دارای برند» + نام برند */}
+            {isBrand && !brandHasList ? (
+              <>
+                <div className="flex flex-wrap gap-1.5">
                   <button
-                    key={opt.label}
                     type="button"
-                    onClick={() => pick(attr, opt.label)}
-                    aria-pressed={on}
+                    aria-pressed={brandNone}
+                    onClick={() => {
+                      setOtherOpen((o) => ({ ...o, [attr.key]: false }));
+                      setAttrValue(attr, brandNone ? null : (noneOpt?.label ?? 'بدون برند'));
+                    }}
                     className={cn(
                       'rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors',
-                      on
+                      brandNone
                         ? 'border-primary bg-primary/10 text-primary'
                         : 'bg-background text-foreground/75 hover:bg-secondary/60',
                     )}
                   >
-                    {opt.label}
+                    {noneOpt?.label ?? 'بدون برند'}
                   </button>
-                );
-              })}
-              {/* سایر (دور ۶ — خواستهٔ مالک): گزینه‌ای که در لیست نیست را خود
-                  کاربر بنویسد — چیپ باز/بسته می‌شود و ورودی متن می‌آورد */}
-              <button
-                type="button"
-                onClick={() => toggleOther(attr)}
-                aria-pressed={otherActive}
-                title="در لیست نیست؟ خودتان بنویسید"
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-[11.5px] font-bold transition-colors',
-                  otherActive
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'bg-background text-muted-foreground hover:bg-secondary/60',
+                  <button
+                    type="button"
+                    aria-pressed={brandNamed}
+                    onClick={() => {
+                      if (brandNamed || otherOpen[attr.key]) {
+                        // برداشتن انتخاب — نام برند هم پاک می‌شود
+                        setOtherOpen((o) => ({ ...o, [attr.key]: false }));
+                        setAttrValue(attr, null);
+                      } else {
+                        setOtherOpen((o) => ({ ...o, [attr.key]: true }));
+                      }
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors',
+                      brandNamed
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'bg-background text-foreground/75 hover:bg-secondary/60',
+                    )}
+                  >
+                    <PlusCircle size={11} className="shrink-0" aria-hidden />
+                    دارای برند
+                  </button>
+                </div>
+                {brandInputOpen && (
+                  <input
+                    type="text"
+                    value={brandNamed ? (current ?? '') : ''}
+                    onChange={(e) => setAttrValue(attr, e.target.value)}
+                    placeholder="نام برند را وارد کنید…"
+                    className="w-full max-w-sm rounded-md border bg-background px-3 py-2 text-xs font-medium outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
+                  />
                 )}
-              >
-                <PenLine size={11} className="shrink-0" />
-                سایر
-              </button>
-            </div>
-            {/* ورودی آزاد «سایر» — متن خودِ کاربر جای مقدار همین ویژگی ذخیره
-                می‌شود؛ خالی کردن = حذف مقدار */}
-            {otherActive && (
-              <input
-                type="text"
-                value={other ?? ''}
-                onChange={(e) => setAttrValue(attr, e.target.value)}
-                placeholder={`اگر در لیست نیست، ${attr.label} مورد نظر خود را بنویسید…`}
-                className="w-full max-w-sm rounded-md border bg-background px-3 py-2 text-xs font-medium outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
-              />
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {vis.map((opt) => {
+                    const on = current === opt.label;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => pick(attr, opt.label)}
+                        aria-pressed={on}
+                        className={cn(
+                          'rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-colors',
+                          on
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'bg-background text-foreground/75 hover:bg-secondary/60',
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                  {/* سایر (دور ۶ — خواستهٔ مالک): گزینه‌ای که در لیست نیست را خود
+                      کاربر بنویسد — چیپ باز/بسته می‌شود و ورودی متن می‌آورد؛
+                      لیست‌های بسته (درجه کیفیت — ۲۹-۱۱) «سایر» ندارند */}
+                  {!isClosedList && (
+                    <button
+                      type="button"
+                      onClick={() => toggleOther(attr)}
+                      aria-pressed={otherActive}
+                      title="در لیست نیست؟ خودتان بنویسید"
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-[11.5px] font-bold transition-colors',
+                        otherActive
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'bg-background text-muted-foreground hover:bg-secondary/60',
+                      )}
+                    >
+                      <PenLine size={11} className="shrink-0" />
+                      سایر
+                    </button>
+                  )}
+                </div>
+                {/* ورودی آزاد «سایر» — متن خودِ کاربر جای مقدار همین ویژگی ذخیره
+                    می‌شود؛ خالی کردن = حذف مقدار */}
+                {otherActive && !isClosedList && (
+                  <input
+                    type="text"
+                    value={other ?? ''}
+                    onChange={(e) => setAttrValue(attr, e.target.value)}
+                    placeholder={`اگر در لیست نیست، ${attr.label} مورد نظر خود را بنویسید…`}
+                    className="w-full max-w-sm rounded-md border bg-background px-3 py-2 text-xs font-medium outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
+                  />
+                )}
+              </>
             )}
           </div>
         );

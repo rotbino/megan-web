@@ -46,7 +46,7 @@ import { cn } from '@/lib/utils';
 import { priceFa, stockFa, timeAgoFa, toFa } from '@/lib/format';
 import { useAuth } from '@/lib/mock/auth';
 import { getCities } from '@/lib/mock/api';
-import { chainOf, SELLER_TYPE_OPTIONS } from '@/lib/catalog-v2';
+import { chainOf } from '@/lib/catalog-v2';
 import type { City, Province } from '@/lib/types';
 import type { CatalogV2Attr, CatalogV2AttrOption, CatalogV2Row, CatalogV2Sort, CatalogV2TreeNode } from '@/lib/catalog-v2';
 
@@ -99,6 +99,8 @@ export interface FilterState {
   commissionOnly: boolean;
   analysisOnly: boolean;
   shippingOnly: boolean;
+  /** (۲۹-۱۱) هزینهٔ ارسال با خریدار/فروشنده — فقط با shippingOnly */
+  shippingPayer?: 'خریدار' | 'فروشنده';
   sort: CatalogV2Sort;
 }
 
@@ -374,10 +376,10 @@ export function ActiveChip({ label, onClear }: { label: string; onClear: () => v
 /** شمارش زندهٔ یک گزینه — (دور ۷) صفر/نامعلوم پنهان: شمارش فقط از دیتای
  *  واقعی می‌آید (دیتای الکی پاک شد)؛ صفرِ بزرگ را نمایش نمی‌دهیم تا صفحهٔ
  *  آزمایشی مرده به‌نظر نرسد — بنر «مرحلهٔ آزمایش» توضیح می‌دهد */
-export function CountLabel({ n }: { n: number | undefined }) {
+export function CountLabel({ n, className }: { n: number | undefined; className?: string }) {
   if (n == null || n === 0) return null;
   return (
-    <span className={cn('text-[10px] font-bold', 'text-muted-foreground')}>
+    <span className={cn('text-[10px] font-bold', 'text-muted-foreground', className)}>
       {toFa(n)}
     </span>
   );
@@ -1348,7 +1350,7 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
           </p>
         )}
 
-        {/* (۲۸-۱۱ دور ۵) بج شرایط معامله — نوع فروشنده/گواهی/باربری؛ خالی = هیچ */}
+        {/* (۲۸-۱۱ دور ۵؛ ۲۹-۱۱) بج شرایط معامله — نوع فروشنده/گواهی/ارسال بار؛ خالی = هیچ */}
         {(row.seller_type || row.has_analysis || row.shipping || row.commission_sale) && (
           <p className="flex flex-wrap items-center gap-1">
             {row.seller_type && (
@@ -1368,7 +1370,7 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
             )}
             {row.shipping && (
               <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-foreground/70">
-                ارسال باربری
+                ارسال بار{row.shipping_payer ? ` (هزینه با ${row.shipping_payer})` : ''}
               </span>
             )}
           </p>

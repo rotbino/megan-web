@@ -128,6 +128,8 @@ export default function EditProductPage() {
     path: [],
     leaf: null,
   });
+  /** کشیدن‌ورهاختن تصویر روی کادر تصاویر — بازخورد بصری کادر */
+  const [dragOn, setDragOn] = useState(false);
 
   const provinceIdNum = draft ? num(draft.provinceId) : 0;
   const { data: cities } = useCities(provinceIdNum || undefined);
@@ -172,12 +174,13 @@ export default function EditProductPage() {
       // (مثل برنج) بخش «ویژگی‌های کالا» همان را مصرف/مدیریت می‌کند؛ وگرنه
       // ورودی آزاد برند + انتهای عنوان — منطق ذخیره به hasBrandAttr تصمیم می‌گیرد
       features: (p.features ?? []).map((f) => ({ ...f })),
-      // (دور ۵) شرایط معاملهٔ عمده — پیش‌پر از رکورد
+      // (۲۸-۱۱ دور ۵) شرایط معاملهٔ عمده — پیش‌پر از رکورد
       trade: {
         sellerType: p.sellerType ?? null,
         paymentTypes: p.paymentTypes ?? [],
         hasAnalysis: p.hasAnalysis ?? false,
         shipping: p.shipping ?? false,
+        shippingPayer: p.shippingPayer ?? null,
         commissionSale: p.commissionSale ?? false,
       },
     });
@@ -253,11 +256,12 @@ export default function EditProductPage() {
         ],
         newPhotos: newPhotos.map((p) => p.file),
         removedPhotoIds,
-        // (دور ۵/۷) شرایط معاملهٔ عمده — فرم مقدار واقعی می‌فرستد (خالی = پاک‌شدن)
+        // (دور ۵/۷/۲۹-۱۱) شرایط معاملهٔ عمده — فرم مقدار واقعی می‌فرستد (خالی = پاک‌شدن)
         sellerType: draft.trade.sellerType ?? undefined,
         paymentTypes: draft.trade.paymentTypes,
         hasAnalysis: draft.trade.hasAnalysis === true,
         shipping: draft.trade.shipping === true,
+        shippingPayer: draft.trade.shipping ? (draft.trade.shippingPayer ?? undefined) : undefined,
         commissionSale: draft.trade.commissionSale === true,
       });
       setFailedPhotos(result.failedPhotos);
@@ -514,8 +518,11 @@ export default function EditProductPage() {
         <SectionError id="category" />
       </PanelCard>
 
+      {/* (۲۹-۱۱ بازخورد مالک) دسکتاپ دو ستونه — ستون راست: اطلاعات + تصاویر
+          (کادر تصاویر زیر اطلاعات تا با ستون موجودی/قیمت تراز شود)؛ ستون چپ:
+          موجودی و قیمت؛ «ویژگی‌های کالا» بلافاصله زیر همین گرید می‌آید */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {/* ستون راست: اطلاعات محصول */}
+        {/* ستون راست: اطلاعات محصول + تصاویر */}
         <div className="space-y-4">
           <PanelCard className="space-y-4">
             <h2 className="flex items-center gap-2 text-sm font-extrabold">
@@ -539,29 +546,12 @@ export default function EditProductPage() {
               </p>
             </div>
 
-            {/* برند اختیاری — پاک‌سازی واژهٔ «برند» موقع blur (خواسته مالک ۳-۱۱)؛
-                فقط وقتی دسته برند-اتریبیوتی ندارد (دور ۴ — مثل برنج که برندش
-                از گزینه‌های «ویژگی‌های کالا» می‌آید: بدون برند/برندهای کشور) */}
-            {!hasBrandAttr ? (
-              <div className="space-y-2">
-                <Label htmlFor="product-brand">اگر محصول شما برند دارد وارد کنید</Label>
-                <Input
-                  id="product-brand"
-                  value={draft.brand}
-                  onChange={(e) => patch({ brand: e.target.value })}
-                  onBlur={() => {
-                    const cleaned = stripBrandWord(draft.brand);
-                    if (cleaned !== draft.brand) patch({ brand: cleaned });
-                  }}
-                  maxLength={40}
-                />
-              </div>
-            ) : (
-              <p className="rounded-lg bg-secondary/60 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
-                برند این دسته در بخش <b className="font-bold text-foreground/70">«ویژگی‌های کالا»</b> (پایین همین فرم)
-                انتخاب می‌شود — بدون برند / برندهای ایرانی / خارجی.
-              </p>
-            )}
+            {/* برند — (۲۹-۱۱ بازخورد مالک) همیشه جزو ویژگی‌های کالاست؛ بدون
+                تقسیم ایرانی/خارجی: بدون برند / دارای برند (نام) یا لیست برندهای دسته */}
+            <p className="rounded-lg bg-secondary/60 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
+              برند این کالا در بخش <b className="font-bold text-foreground/70">«ویژگی‌های کالا»</b> (زیر همین فرم)
+              انتخاب می‌شود — بدون برند / دارای برند / برندهای همین دسته.
+            </p>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -601,9 +591,97 @@ export default function EditProductPage() {
             </div>
             <SectionError id="info" />
           </PanelCard>
+
+          {/* تصاویر — (۲۹-۱۱ بازخورد مالک) زیر کادر اطلاعات؛ دکمهٔ انتخاب =
+              مربع هم‌اندازهٔ بقیهٔ تصاویر با عنوان «تصویر جدید»؛ کل کادر = ناحیهٔ
+              رهاسازی عکس (کشیدن‌ورهاختن) */}
+          <PanelCard className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold">
+                <span className="grid size-7 place-items-center rounded-md bg-primary/10 text-primary">
+                  <ImageIcon size={14} />
+                </span>
+                تصاویر محصول
+              </h2>
+              <span className="shrink-0 text-[10.5px] text-muted-foreground">
+                حداکثر {toFa(4)} تصویر — {toFa(totalPhotos)} فعلی
+              </span>
+            </div>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOn(true);
+              }}
+              onDragLeave={() => setDragOn(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOn(false);
+                addFiles(e.dataTransfer.files);
+              }}
+              className={cn(
+                'flex flex-wrap gap-3 rounded-lg p-1 transition-colors',
+                dragOn && 'bg-primary/5 ring-1 ring-primary/30',
+              )}
+            >
+              {existingPhotos.map((ph) => (
+                <div key={ph.id} className="relative size-20 overflow-hidden rounded-md border bg-secondary">
+                  <img src={ph.url} alt="تصویر فعلی محصول" className="size-full object-cover" />
+                  <button
+                    type="button"
+                    aria-label="حذف تصویر"
+                    onClick={() => {
+                      setExistingPhotos((prev) => prev.filter((x) => x.id !== ph.id));
+                      setRemovedPhotoIds((prev) => [...prev, ph.id]);
+                    }}
+                    className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+              {newPhotos.map((ph) => (
+                <div key={ph.id} className="relative size-20 overflow-hidden rounded-md border-2 border-primary/40 bg-secondary">
+                  <img src={ph.url} alt="تصویر جدید محصول" className="size-full object-cover" />
+                  <button
+                    type="button"
+                    aria-label="حذف تصویر جدید"
+                    onClick={() => setNewPhotos((prev) => prev.filter((x) => x.id !== ph.id))}
+                    className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+              {/* «تصویر جدید» — مربع دقیقاً هم‌اندازهٔ بقیهٔ تصاویر؛ حذف دکمهٔ بزرگ
+                  قدیمی ارتفاع کادر را نصف کرد */}
+              {totalPhotos < 4 && (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  aria-label="افزودن تصویر جدید"
+                  className="grid size-20 cursor-pointer place-items-center gap-0.5 rounded-md border-2 border-dashed border-border bg-secondary/40 text-center transition-colors hover:border-primary/50 hover:bg-secondary/70"
+                >
+                  <ImagePlus size={16} className="text-primary" aria-hidden />
+                  <span className="text-[9.5px] font-bold text-muted-foreground">تصویر جدید</span>
+                </button>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/jpg"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                addFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
+            <SectionError id="photos" />
+          </PanelCard>
         </div>
 
-        {/* ستون چپ: موجودی و قیمت + تصاویر */}
+        {/* ستون چپ: موجودی و قیمت */}
         <div className="space-y-4">
           <PanelCard className="space-y-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold">
@@ -673,83 +751,22 @@ export default function EditProductPage() {
             </div>
             <SectionError id="pricing" />
           </PanelCard>
-
-          <PanelCard className="space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold">
-              <span className="grid size-7 place-items-center rounded-md bg-primary/10 text-primary">
-                <ImageIcon size={14} />
-              </span>
-              تصاویر محصول
-            </h2>
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label="افزودن تصویر"
-              onClick={() => fileRef.current?.click()}
-              onKeyDown={(e) => e.key === 'Enter' && fileRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                addFiles(e.dataTransfer.files);
-              }}
-              className="grid cursor-pointer place-items-center rounded-lg border-2 border-dashed border-border bg-secondary/40 p-5 text-center transition-colors hover:border-primary/50 hover:bg-secondary/70"
-            >
-              <span className="grid size-10 place-items-center rounded-full bg-card text-primary shadow-sm">
-                <ImagePlus size={18} />
-              </span>
-              <p className="mt-2 text-xs font-bold">انتخاب تصویر</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                حداکثر ۴ تصویر — {toFa(totalPhotos)} تصویر فعلی
-              </p>
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/jpg"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            {(existingPhotos.length > 0 || newPhotos.length > 0) && (
-              <div className="flex flex-wrap gap-3">
-                {existingPhotos.map((ph) => (
-                  <div key={ph.id} className="relative size-20 overflow-hidden rounded-md border bg-secondary">
-                    <img src={ph.url} alt="تصویر فعلی محصول" className="size-full object-cover" />
-                    <button
-                      type="button"
-                      aria-label="حذف تصویر"
-                      onClick={() => {
-                        setExistingPhotos((prev) => prev.filter((x) => x.id !== ph.id));
-                        setRemovedPhotoIds((prev) => [...prev, ph.id]);
-                      }}
-                      className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
-                {newPhotos.map((ph) => (
-                  <div key={ph.id} className="relative size-20 overflow-hidden rounded-md border-2 border-primary/40 bg-secondary">
-                    <img src={ph.url} alt="تصویر جدید محصول" className="size-full object-cover" />
-                    <button
-                      type="button"
-                      aria-label="حذف تصویر جدید"
-                      onClick={() => setNewPhotos((prev) => prev.filter((x) => x.id !== ph.id))}
-                      className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <SectionError id="photos" />
-          </PanelCard>
         </div>
       </div>
+
+      {/* ═══ ویژگی‌های کالا — (۲۹-۱۱ بازخورد مالک) بلافاصله زیر دو ستون
+          (اطلاعات+تصاویر / موجودی و قیمت) تا بهتر جلوی چشم باشد؛ چیپ‌های
+          تک‌انتخابی از اتریبیوت‌های همین دسته (تاکسونومی v2) — همین‌ها فیلتر
+          پیشرفتهٔ عمده می‌گیرند ═══ */}
+      {draft.leaf && (
+        <PanelCard>
+          <ProductAttrsCard
+            leafKey={draft.leaf.key ?? draft.leaf.slug}
+            features={draft.features}
+            onChange={(features) => patch({ features })}
+          />
+        </PanelCard>
+      )}
 
       {/* توضیحات — تمام‌عرض */}
       <PanelCard className="space-y-3">
@@ -786,30 +803,17 @@ export default function EditProductPage() {
         <SectionError id="description" />
       </PanelCard>
 
-      {/* ═══ شرایط معامله (دور ۵) — نوع فروشنده/نحوهٔ پرداخت/گواهی/باربری؛
-          همان چیزی که فیلتر پیشرفتهٔ عمده فیلتر می‌کند؛ «ویژگی‌های کالا»
-          طبق خواستهٔ دور ۴ همچنان آخرین بخش فرم می‌ماند ═══ */}
+      {/* ═══ شرایط معامله (دور ۵؛ ۲۹-۱۱) — «شما کدام هستید؟» متناسب با شاخهٔ
+          کالا + پرداخت چکی/حق‌العمل‌کاری/گواهی/«ارسال بار به محل فروشنده» با
+          رادیوی هزینهٔ ارسال؛ همان چیزی که فیلتر پیشرفتهٔ عمده فیلتر می‌کند ═══ */}
       <PanelCard>
         <TradeTermsCard
           value={draft.trade}
           onChange={(trade) => patch({ trade })}
+          leafKey={draft.leaf?.key ?? draft.leaf?.slug}
           showCommission={Boolean(draft.leaf?.key?.startsWith('agri'))}
         />
       </PanelCard>
-
-      {/* ═══ ویژگی‌های کالا — آخرین بخش فرم (خواستهٔ مالک ۲۸-۱۱ دور ۴: «زیر
-          فرم»): چیپ‌های تک‌انتخابی از اتریبیوت‌های همین دسته (تاکسونومی v2)؛
-          این همان چیزی است که فیلتر پیشرفتهٔ عمده فیلتر می‌کند؛ دسته‌های
-          بی‌اتریبیوت بخش را نمی‌بینند ═══ */}
-      {draft.leaf && (
-        <PanelCard>
-          <ProductAttrsCard
-            leafKey={draft.leaf.key ?? draft.leaf.slug}
-            features={draft.features}
-            onChange={(features) => patch({ features })}
-          />
-        </PanelCard>
-      )}
 
       {/* نوار ذخیره — چسبان پایین؛ فرم باز، همهٔ بخش‌ها یک‌جا ذخیره می‌شوند */}
       <div className="sticky bottom-16 z-10 rounded-lg border bg-card/95 p-3 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] backdrop-blur lg:bottom-4">

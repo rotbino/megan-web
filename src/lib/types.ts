@@ -131,6 +131,8 @@ export interface Product {
   paymentTypes?: string[];
   hasAnalysis?: boolean;
   shipping?: boolean;
+  /** (۲۹-۱۱) هزینهٔ ارسال با چه کسی است؟ — فقط با shipping */
+  shippingPayer?: 'خریدار' | 'فروشنده' | null;
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
 }
