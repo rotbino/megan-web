@@ -6,7 +6,7 @@ import { KeyRound, Loader2, LogIn, ShieldCheck, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { getAdminToken, adminLogin } from '@/lib/admin/api';
+import { getAdminToken, adminLogin, fetchAdminMe } from '@/lib/admin/api';
 
 /**
  * ورود پنل مدیریت — نام کاربری + رمز عبور (اکانت ادمین، جدای کاربران عادی).
@@ -20,10 +20,13 @@ export default function AdminLoginPage() {
   const [pending, setPending] = useState(false);
   const [booting, setBooting] = useState(true);
 
-  // نشست زنده؟ مستقیم به داشبورد — بعد از مونت (الگوی هیدریشن)
+  // نشست زنده؟ مستقیم به داشبورد — بعد از مونت (الگوی هیدریشن).
+  // پشتیبان CRM به پنل دعوتش می‌رود (نقشش از توکن خوانده می‌شود)
   useEffect(() => {
     if (getAdminToken()) {
-      router.replace('/admin');
+      void fetchAdminMe().then((me) => {
+        router.replace(me?.role === 'SUPPORTER' ? '/crm' : '/admin');
+      });
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- خواندن حافظه مرورگر فقط بعد از مونت ممکن است (الگوی استاندارد هیدریشن)
@@ -43,8 +46,9 @@ export default function AdminLoginPage() {
     }
     setPending(true);
     try {
-      await adminLogin(username.trim(), password);
-      router.replace('/admin');
+      const profile = await adminLogin(username.trim(), password);
+      // پشتیبان‌های CRM بعد از ورود مستقیم به پنل دعوت می‌روند (۳۰-۱۱)
+      router.replace(profile.role === 'SUPPORTER' ? '/crm' : '/admin');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ورود ناموفق بود — دوباره تلاش کنید.');
       setPending(false);

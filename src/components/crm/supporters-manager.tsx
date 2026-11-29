@@ -1,0 +1,354 @@
+'use client';
+
+/**
+ * مدیریت پشتیبان‌ها — فقط مدیر ارشد.
+ * ساخت پشتیبان: نام + شماره + رمز اولیه + دسته‌های سپرده‌شده (ترکیبی از
+ * گروه‌های اصلی و زیرگروه‌ها — بدون محدودیت تعداد) + سهمیهٔ تماس.
+ * کد رفرال/لینک دعوت هر پشتیبان همین‌جا نمایش داده می‌شود (زیرمجموعه‌گیری
+ * و پاداش آینده از همین لینک می‌آید).
+ */
+
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ChevronLeft, Copy, Loader2, Plus, UserCog, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { crmApi, type SupporterRow, type TaxonomyNode } from '@/lib/crm/client';
+import { toFa } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+/** انتخاب‌گر دسته‌ها — درخت سه‌سطحی با انتخاب روی هر گره (گروه/زیرگروه/شاخه) */
+function CategoryPicker({ tree, selected, onChange }: { tree: TaxonomyNode[]; selected: Set<number>; onChange: (next: Set<number>) => void }) {
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const toggleNode = (id: number) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange(next);
+  };
+  const toggleOpen = (id: number) =>
+    setOpen((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  return (
+    <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-lg border p-2">
+      {tree.map((root) => (
+        <div key={root.id} className="rounded-md">
+          <div className="flex items-center gap-1.5">
+            <button
+              className={cn('rounded-md border px-2 py-1.5 text-xs font-bold transition-colors', selected.has(root.id) ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'hover:bg-secondary/60')}
+              onClick={() => toggleNode(root.id)}
+            >
+              {root.name}
+              <span className="mr-1 text-[9px] font-normal text-muted-foreground">کل گروه</span>
+            </button>
+            {root.children.length > 0 && (
+              <button className="text-muted-foreground hover:text-foreground" onClick={() => toggleOpen(root.id)} aria-label={`زیرگروه‌های ${root.name}`}>
+                {open.has(root.id) ? <ChevronDown size={14} /> : <ChevronLeft size={14} />}
+              </button>
+            )}
+          </div>
+          {open.has(root.id) && (
+            <div className="mt-1 grid grid-cols-2 gap-1 pr-3 sm:grid-cols-3">
+              {root.children.map((c) => (
+                <div key={c.id}>
+                  <button
+                    className={cn('w-full truncate rounded-md border px-2 py-1 text-[11px] transition-colors', selected.has(c.id) ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'hover:bg-secondary/60')}
+                    onClick={() => toggleNode(c.id)}
+                    title={c.name}
+                  >
+                    {c.name}
+                  </button>
+                  {(c.children ?? []).length > 0 && (
+                    <div className="mt-0.5 flex flex-wrap gap-0.5 pr-2">
+                      {(c.children ?? []).slice(0, 30).map((g) => (
+                        <button
+                          key={g.id}
+                          className={cn('rounded border px-1.5 py-0.5 text-[9px] transition-colors', selected.has(g.id) ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'text-muted-foreground hover:bg-secondary/60')}
+                          onClick={() => toggleNode(g.id)}
+                        >
+                          {g.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+      {selected.size > 0 && (
+        <p className="pt-1 text-[10px] text-muted-foreground">{toFa(selected.size)} گره انتخاب شد — دامنهٔ دید پشتیبان = اجتماع زیردرخت‌های این‌ها</p>
+      )}
+    </div>
+  );
+}
+
+function SupporterDialog({
+  open,
+  onOpenChange,
+  tree,
+  editing,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  tree: TaxonomyNode[];
+  editing: SupporterRow | null;
+  onSaved: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <UserCog size={16} /> {editing ? `ویرایش ${editing.name}` : 'پشتیبان جدید'}
+          </DialogTitle>
+        </DialogHeader>
+        {open && <SupporterForm key={editing ? `edit-${editing.id}` : 'create'} tree={tree} editing={editing} onSaved={onSaved} onDone={() => onOpenChange(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** فرم داخل دیالوگ — با key تازه نصب می‌شود تا مقادیر اولیه هر بار درست بیایند */
+function SupporterForm({
+  tree,
+  editing,
+  onSaved,
+  onDone,
+}: {
+  tree: TaxonomyNode[];
+  editing: SupporterRow | null;
+  onSaved: () => void;
+  onDone: () => void;
+}) {
+  const { toast } = useToast();
+  const [name, setName] = useState(editing?.name ?? '');
+  const [phone, setPhone] = useState(editing?.phone ?? '');
+  const [password, setPassword] = useState('');
+  const [cats, setCats] = useState<Set<number>>(new Set(editing?.categoryIds ?? []));
+  const [target, setTarget] = useState(editing?.dailyTarget ?? 30);
+  const [note, setNote] = useState(editing?.note ?? '');
+  const [active, setActive] = useState(editing?.isActive ?? true);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const body = { name, phone, ...(password ? { password } : {}), categoryIds: [...cats], dailyTarget: target, note, isActive: active };
+      if (editing) return crmApi.updateSupporter(editing.id, body);
+      return crmApi.createSupporter(body);
+    },
+    onSuccess: () => {
+      toast({ title: editing ? 'پشتیبان به‌روز شد' : 'پشتیبان ثبت شد', description: 'حساب ورود (role=SUPPORTER) و کد رفرالش آماده است' });
+      onSaved();
+      onDone();
+    },
+    onError: (e: Error) => toast({ title: 'خطا در ذخیره', description: e.message, variant: 'destructive' }),
+  });
+  return (
+    <>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Label className="text-xs">نام پشتیبان</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-8 text-xs" placeholder="مثلاً: رضا محمدی" />
+            </div>
+            <div>
+              <Label className="text-xs">شمارهٔ موبایل (username ورود)</Label>
+              <Input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 h-8 text-xs" dir="ltr" placeholder="09xxxxxxxxx" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Label className="text-xs">{editing ? 'رمز جدید (خالی = دست‌نخورده)' : 'رمز اولیهٔ ورود'}</Label>
+              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-8 text-xs" dir="ltr" placeholder="حداقل ۶ نویسه" />
+            </div>
+            <div>
+              <Label className="text-xs">سهمیهٔ تماس روزانه</Label>
+              <Input type="number" min={1} max={200} value={target} onChange={(e) => setTarget(Number(e.target.value) || 30)} className="mt-1 h-8 text-xs" />
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">دسته‌های سپرده‌شده — گروه اصلی و/یا زیرگروه‌ها (ترکیبی، بدون محدودیت)</Label>
+            <div className="mt-1.5">
+              <CategoryPicker tree={tree} selected={cats} onChange={setCats} />
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">یاداشت (اختیاری)</Label>
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 min-h-14 text-xs" placeholder="مثلاً: مسئول کشاورزی — شروع از میوه و حبوبات" />
+          </div>
+          {editing && (
+            <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+              <span className="text-xs font-bold">فعال</span>
+              <Switch checked={active} onCheckedChange={setActive} />
+            </div>
+          )}
+          <p className="rounded-lg bg-secondary/50 p-2.5 text-[10px] leading-5 text-muted-foreground">
+            با ثبت، حساب ورود با نقش SUPPORTER ساخته می‌شود (username = همین شماره؛ رمز را به خودش بدهید تا در /admin/login وارد شود و فقط همین CRM را ببیند)؛
+            کد رفرال یکتا هم برای لینک دعوتش ساخته می‌شود.
+          </p>
+        </div>
+      <div className="flex justify-end gap-2 pt-1">
+        <Button variant="outline" onClick={onDone}>انصراف</Button>
+        <Button className="bg-emerald-600 hover:bg-emerald-700" disabled={!name || !phone || save.isPending} onClick={() => save.mutate()}>
+          {save.isPending && <Loader2 size={14} className="animate-spin" />} ذخیره
+        </Button>
+      </div>
+    </>
+  );
+}
+
+export function SupportersManager() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const supporters = useQuery({ queryKey: ['crm', 'supporters'], queryFn: crmApi.supporters });
+  const taxonomy = useQuery({ queryKey: ['crm', 'taxonomy'], queryFn: crmApi.taxonomy, staleTime: 10 * 60_000 });
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<SupporterRow | null>(null);
+
+  const deactivate = useMutation({
+    mutationFn: (id: string) => crmApi.removeSupporter(id),
+    onSuccess: () => {
+      toast({ title: 'پشتیبان غیرفعال شد', description: 'سرنخ‌هایش به استخر برگشتند (تاریخچه محفوظ است)' });
+      void qc.invalidateQueries({ queryKey: ['crm'] });
+    },
+    onError: (e: Error) => toast({ title: 'خطا', description: e.message, variant: 'destructive' }),
+  });
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: 'کپی شد' });
+    } catch {
+      /* بدون https clipboard نداریم */
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-extrabold">پشتیبان‌ها</h1>
+          <p className="text-xs text-muted-foreground">تیم دعوت — دامنهٔ دسته‌ها، سهمیهٔ تماس و کد رفرال هر کدام</p>
+        </div>
+        <Button className="gap-1.5 bg-emerald-600 hover:bg-emerald-700" onClick={() => { setEditing(null); setDialogOpen(true); }}>
+          <Plus size={15} /> پشتیبان جدید
+        </Button>
+      </div>
+
+      {supporters.isLoading ? (
+        <div className="grid min-h-40 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+      ) : supporters.data?.length === 0 ? (
+        <Card>
+          <CardContent className="grid place-items-center gap-2 p-10 text-center">
+            <UserCog className="h-8 w-8 text-muted-foreground" />
+            <p className="text-sm font-bold">هنوز پشتیبانی ثبت نشده</p>
+            <p className="text-xs text-muted-foreground">اولین هم‌تیمی‌تان را با دسته‌های مشخص ثبت کنید تا شروع کنیم.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {(supporters.data ?? []).map((s) => (
+            <Card key={s.id} className={!s.isActive ? 'opacity-60' : ''}>
+              <CardContent className="space-y-2.5 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 truncate text-sm font-extrabold">
+                      {s.name}
+                      {!s.isActive && <Badge variant="destructive" className="text-[9px]">غیرفعال</Badge>}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground" dir="ltr">{s.phone}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]" onClick={() => { setEditing(s); setDialogOpen(true); }}>
+                      ویرایش
+                    </Button>
+                    {s.isActive && (
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-rose-600" disabled={deactivate.isPending} onClick={() => deactivate.mutate(s.id)}>
+                        <X size={12} /> غیرفعال
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {s.categoryNames.length === 0 ? (
+                    <Badge variant="outline" className="border-amber-200 bg-amber-50 text-[10px] text-amber-700">بدون دسته — استخر خالی</Badge>
+                  ) : (
+                    s.categoryNames.map((c, i) => (
+                      <Badge key={i} variant="secondary" className="text-[10px]">{c}</Badge>
+                    ))
+                  )}
+                </div>
+
+                {s.referralLink && (
+                  <button
+                    className="flex w-full items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50/60 px-2 py-1.5 text-[11px] text-emerald-800"
+                    onClick={() => copy(s.referralLink!)}
+                    title="کپی لینک دعوت"
+                  >
+                    <span dir="ltr" className="truncate">لینک دعوت: {s.referralLink}</span>
+                    <Copy size={12} className="shrink-0" />
+                  </button>
+                )}
+
+                <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+                  <div className="rounded-md bg-secondary/50 p-1.5">
+                    <p className="font-extrabold">{toFa(s.stats.leads)}</p>
+                    <p className="text-muted-foreground">سرنخ</p>
+                  </div>
+                  <div className="rounded-md bg-secondary/50 p-1.5">
+                    <p className="font-extrabold text-emerald-700">{toFa(s.stats.active)}</p>
+                    <p className="text-muted-foreground">فعال‌شده</p>
+                  </div>
+                  <div className="rounded-md bg-secondary/50 p-1.5">
+                    <p className={cn('font-extrabold', s.stats.callsToday >= s.dailyTarget ? 'text-emerald-600' : 'text-amber-600')}>
+                      {toFa(s.stats.callsToday)}/{toFa(s.dailyTarget)}
+                    </p>
+                    <p className="text-muted-foreground">تماس امروز</p>
+                  </div>
+                  <div className="rounded-md bg-secondary/50 p-1.5">
+                    <p className="font-extrabold">{toFa(s.stats.callsTotal)}</p>
+                    <p className="text-muted-foreground">کل تماس‌ها</p>
+                  </div>
+                  <div className="rounded-md bg-secondary/50 p-1.5">
+                    <p className="font-extrabold">{toFa(s.stats.openTasks)}</p>
+                    <p className="text-muted-foreground">کارهای باز</p>
+                  </div>
+                  <div className="rounded-md bg-secondary/50 p-1.5">
+                    <p className="font-extrabold">{toFa(s.stats.referred)}</p>
+                    <p className="text-muted-foreground">زیرمجموعه</p>
+                  </div>
+                </div>
+                {s.note && <p className="rounded-md bg-secondary/30 px-2 py-1.5 text-[10px] leading-5 text-muted-foreground">{s.note}</p>}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {taxonomy.data && (
+        <SupporterDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          tree={taxonomy.data}
+          editing={editing}
+          onSaved={() => void qc.invalidateQueries({ queryKey: ['crm'] })}
+        />
+      )}
+    </div>
+  );
+}

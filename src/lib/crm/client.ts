@@ -1,0 +1,351 @@
+/**
+ * کلاینت API سی‌آرام دعوت — بخش CRM اپ (پشت بک‌اند megan-back).
+ *
+ *  • همان نشست پنل مدیریت (توکن imach:admin-token) — مدیر ارشد و پشتیبان‌ها
+ *  • مدیر می‌تواند با هدر x-crm-supporter به‌جای یک پشتیبان خاص بازی کند
+ *    (انتخاب در localStorage «crm:acting-supporter» ذخیره می‌شود)
+ *  • قرارداد پاسخ: { status: true, data } — مثل بقیهٔ اپ
+ */
+
+import { resolveBackendUrl } from '@/lib/backend-url';
+
+const ADMIN_TOKEN_KEY = 'imach:admin-token';
+/** هدر بازیِ مدیر به‌جای پشتیبان — مقدار: id پشتیبان یا «none» برای دید مدیر */
+const ACTING_KEY = 'crm:acting-supporter';
+
+export const CRM_API_BASE = `${resolveBackendUrl().replace(/\/+$/, '')}/api/v1/crm`;
+
+export function actingSupporterId(): string | null {
+  try {
+    return localStorage.getItem(ACTING_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setActingSupporterId(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(ACTING_KEY, id);
+    else localStorage.removeItem(ACTING_KEY);
+  } catch {
+    /* حالت خصوصی */
+  }
+}
+
+async function crmFetch(path: string, body?: unknown, method?: string): Promise<Response> {
+  let token = '';
+  let acting: string | null = null;
+  try {
+    token = localStorage.getItem(ADMIN_TOKEN_KEY) ?? '';
+    acting = localStorage.getItem(ACTING_KEY);
+  } catch {
+    /* SSR */
+  }
+  const m = method ?? (body !== undefined ? 'POST' : 'GET');
+  return fetch(`${CRM_API_BASE}${path}`, {
+    method: m,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(acting ? { 'x-crm-supporter': acting } : {}),
+    },
+    ...(m === 'GET' || m === 'HEAD' ? {} : { body: body === undefined ? '{}' : JSON.stringify(body) }),
+    cache: 'no-store',
+  });
+}
+
+async function json<T>(res: Response): Promise<T> {
+  const j = (await res.json().catch(() => ({}))) as { status?: boolean; data?: T; message?: string };
+  if (j.status !== true) throw new Error(j.message ?? 'خطای ارتباط با سرور');
+  return j.data as T;
+}
+
+/* ─────────────────── تایپ‌ها (آینهٔ بک‌اند) ─────────────────── */
+
+export interface CrmMe {
+  role: 'MANAGER' | 'SUPPORTER';
+  supporterId: string | null;
+  name: string;
+  categoryIds: number[];
+  categoryNames: string[];
+  dailyTarget: number;
+  referral: { code: string | null; link: string | null };
+  supporters?: { id: string; name: string; phone: string; referralLink: string | null }[];
+}
+
+export interface PoolRow {
+  id: string;
+  phone: string;
+  name: string;
+  userName: string;
+  bUserName: string | null;
+  avatarUrl: string | null;
+  provinceId: number | null;
+  cityId: number | null;
+  provinceName: string | null;
+  cityName: string | null;
+  adsCount: number;
+  lastPriceUpdateAt: string | null;
+  lastLoginAt: string | null;
+  isPremium: boolean;
+  categoryId: number | null;
+  score: number;
+}
+
+export interface PoolResult {
+  rows: PoolRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  scoped: boolean;
+}
+
+export interface LeadRow {
+  id: string;
+  userId: string;
+  phone: string;
+  name: string;
+  avatarUrl: string | null;
+  stage: string;
+  stageLabel: string;
+  supporterId: string | null;
+  supporterName: string | null;
+  adsCount: number;
+  score: number;
+  lastLoginAt: string | null;
+  lastPriceUpdateAt: string | null;
+  lastEventAt: string | null;
+  provinceId: number | null;
+  cityId: number | null;
+  provinceName: string | null;
+  cityName: string | null;
+  categoryId: number | null;
+  nextTask: { id: string; type: string; title: string; dueAt: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeadsResult {
+  rows: LeadRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface NoteRow {
+  id: string;
+  authorType: string;
+  authorName: string | null;
+  kind: string;
+  text: string;
+  meta: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface TaskRow {
+  id: string;
+  leadId: string;
+  type: string;
+  typeLabel: string;
+  title: string;
+  dueAt: string;
+  status: string;
+  doneAt: string | null;
+  result: string | null;
+  leadPhone: string;
+  leadName: string;
+  leadStage: string;
+  leadStageLabel: string;
+}
+
+export interface NotificationRow {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface LeadDetail {
+  lead: LeadRow & { userIsActive: boolean };
+  user: {
+    userName: string;
+    bUserName: string | null;
+    createdAt: string;
+    lastSeenAt: string | null;
+    isVerified: boolean;
+    isPremium: boolean;
+    packageTitle: string | null;
+    bContactedAt: string | null;
+  };
+  products: { total: number; confirmed: number; lastPriceUpdateAt: string | null };
+  notes: NoteRow[];
+  tasks: TaskRow[];
+  ownActions: { action: string; at: string; after: string }[];
+  imports: { status: string; mode: string; finishedAt: string | null; createdAt: string }[];
+}
+
+export interface CrmOverview {
+  funnel: Record<string, number>;
+  tasks: { overdue: number; today: number; upcoming: number };
+  quota: { done: number; target: number };
+  notifications: { unread: number };
+  recentActivity: { at: string; text: string; leadPhone: string; leadStage: string }[];
+  team?: { id: string; name: string; phone: string; leads: number; active: number; callsToday: number; openTasks: number }[];
+  pool?: { total: number };
+}
+
+export interface TasksResult {
+  overdue: TaskRow[];
+  today: TaskRow[];
+  upcoming: TaskRow[];
+  quota: { done: number; target: number };
+  suggestions: PoolRow[];
+}
+
+export interface SupporterRow {
+  id: string;
+  name: string;
+  phone: string;
+  categoryIds: number[];
+  categoryNames: string[];
+  dailyTarget: number;
+  isActive: boolean;
+  note: string | null;
+  referralCode: string | null;
+  referralLink: string | null;
+  adminUserId: string | null;
+  createdAt: string;
+  stats: { leads: number; active: number; openTasks: number; callsToday: number; callsTotal: number; referred: number };
+}
+
+export interface CrmReport {
+  generatedAt: string;
+  scoped: boolean;
+  funnel: { stage: string; label: string; count: number }[];
+  totals: {
+    leads: number; loggedIn: number; imported: number; active: number; optedOut: number;
+    conversion: number; sms: number; calls: number; notes: number; tasksDone: number; tasksOverdue: number;
+  };
+  perSupporter: { id: string; name: string; phone: string; leads: number; loggedIn: number; imported: number; active: number; optedOut: number; callsToday: number; callsTotal: number; openTasks: number; referred: number }[];
+  perCategory: { categoryId: number; label: string; leads: number; loggedIn: number; imported: number; active: number }[];
+  daily: { day: string; started: number; calls: number; loggedIn: number; active: number }[];
+}
+
+export interface TaxonomyNode {
+  id: number;
+  name: string;
+  children: { id: number; name: string; children?: { id: number; name: string }[] }[];
+}
+
+export interface PoolFilters {
+  q?: string;
+  page?: number;
+  pageSize?: number;
+  provinceId?: number;
+  cityId?: number;
+  recencyDays?: number;
+  adsMin?: number;
+  premiumOnly?: boolean;
+  contactableOnly?: boolean;
+  loginStatus?: 'never' | 'logged';
+  sort?: 'score' | 'recency' | 'ads';
+}
+
+/* ─────────────────── اندپوینت‌ها ─────────────────── */
+
+function qs(params: Record<string, unknown>): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v == null || v === '' || v === false) continue;
+    sp.set(k, String(v));
+  }
+  const s = sp.toString();
+  return s ? `?${s}` : '';
+}
+
+export const crmApi = {
+  me: () => crmFetch('/me').then((r) => json<CrmMe>(r)),
+
+  overview: () => crmFetch('/overview').then((r) => json<CrmOverview>(r)),
+
+  pool: (f: PoolFilters) => crmFetch(`/pool${qs(f as Record<string, unknown>)}`).then((r) => json<PoolResult>(r)),
+
+  startLeads: (userIds: string[]) => crmFetch('/leads/start', { userIds }).then((r) => json<{ started: number; skipped: number }>(r)),
+
+  leads: (o: { stage?: string; supporter?: string; page?: number; pageSize?: number; sort?: string }) =>
+    crmFetch(`/leads${qs(o as Record<string, unknown>)}`).then((r) => json<LeadsResult>(r)),
+
+  lead: (id: string) => crmFetch(`/leads/${id}`).then((r) => json<LeadDetail>(r)),
+
+  note: (id: string, text: string) => crmFetch(`/leads/${id}/note`, { text }).then((r) => json<{ ok: true }>(r)),
+
+  call: (id: string, body: { outcome: string; text?: string; followUpDays?: number; taskId?: string }) =>
+    crmFetch(`/leads/${id}/call`, body).then((r) => json<{ ok: true; followUpDue: string | null }>(r)),
+
+  smsLink: (id: string) => crmFetch(`/leads/${id}/sms-link`).then((r) => json<{ ok: true; text: string }>(r)),
+
+  schedule: (id: string, body: { type?: string; title?: string; dueAt: string }) =>
+    crmFetch(`/leads/${id}/schedule`, body).then((r) => json<{ ok: true }>(r)),
+
+  account: (id: string, active: boolean) => crmFetch(`/leads/${id}/account`, { active }).then((r) => json<{ ok: true; isActive: boolean }>(r)),
+
+  tasks: (includeSuggestions = false) => crmFetch(`/tasks${qs({ includeSuggestions })}`).then((r) => json<TasksResult>(r)),
+
+  taskDone: (id: string, result?: string) => crmFetch(`/tasks/${id}/done`, { result }).then((r) => json<{ ok: true }>(r)),
+
+  taskCancel: (id: string) => crmFetch(`/tasks/${id}/cancel`, undefined, 'POST').then((r) => json<{ ok: true }>(r)),
+
+  notifications: () => crmFetch('/notifications').then((r) => json<{ rows: NotificationRow[]; unread: number }>(r)),
+
+  notificationsRead: (ids?: string[], all = false) => crmFetch('/notifications/read', { ids, all }).then((r) => json<{ ok: true }>(r)),
+
+  sync: () => crmFetch('/sync', undefined, 'POST').then((r) => json<{ checked: number; advanced: number; notified: number }>(r)),
+
+  reports: () => crmFetch('/reports/overview').then((r) => json<CrmReport>(r)),
+
+  taxonomy: () => crmFetch('/taxonomy').then((r) => json<TaxonomyNode[]>(r)),
+
+  supporters: () => crmFetch('/supporters').then((r) => json<SupporterRow[]>(r)),
+
+  createSupporter: (body: { name: string; phone: string; password?: string; categoryIds?: number[]; dailyTarget?: number; note?: string }) =>
+    crmFetch('/supporters', body).then((r) => json<SupporterRow>(r)),
+
+  updateSupporter: (id: string, body: { name?: string; phone?: string; password?: string; categoryIds?: number[]; dailyTarget?: number; isActive?: boolean; note?: string | null }) =>
+    crmFetch(`/supporters/${id}`, body, 'PATCH').then((r) => json<SupporterRow>(r)),
+
+  removeSupporter: (id: string) => crmFetch(`/supporters/${id}`, undefined, 'DELETE').then((r) => json<{ ok: true }>(r)),
+};
+
+/* ─────────────────── ثابت‌های مشترک UI ─────────────────── */
+
+export const STAGES = ['NEW', 'CALLED', 'AGREED', 'LINK_SENT', 'LOGGED_IN', 'IMPORTED', 'ACTIVE', 'OPTED_OUT'] as const;
+
+export const STAGE_LABEL: Record<string, string> = {
+  NEW: 'شروع دعوت',
+  CALLED: 'تماس اول',
+  AGREED: 'موافق',
+  LINK_SENT: 'لینک ارسال‌شده',
+  LOGGED_IN: 'وارد شده',
+  IMPORTED: 'ایمپورت کرد',
+  ACTIVE: 'فعال',
+  OPTED_OUT: 'انصراف',
+};
+
+export const STAGE_COLOR: Record<string, string> = {
+  NEW: 'bg-slate-100 text-slate-600 border-slate-200',
+  CALLED: 'bg-amber-50 text-amber-700 border-amber-200',
+  AGREED: 'bg-teal-50 text-teal-700 border-teal-200',
+  LINK_SENT: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+  LOGGED_IN: 'bg-sky-50 text-sky-700 border-sky-200',
+  IMPORTED: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  ACTIVE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  OPTED_OUT: 'bg-rose-50 text-rose-700 border-rose-200',
+};
+
+export function scoreColor(score: number): string {
+  if (score >= 70) return 'text-emerald-600';
+  if (score >= 40) return 'text-amber-600';
+  return 'text-slate-500';
+}
