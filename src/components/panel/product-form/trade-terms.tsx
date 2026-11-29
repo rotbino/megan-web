@@ -87,14 +87,12 @@ export function TradeTermsCard({
         شرایط معامله
       </h2>
       <p className="text-[11px] leading-5 text-muted-foreground">
-        خریدارهای عمده با همین فیلترها جستجو می‌کنند (نوع فروشنده، پرداخت چکی، گواهی
-        بار، ارسال بار) — هرچه کامل‌تر، آگهی شما در نتایج دقیق‌تر دیده می‌شود و
-        رقیبان شما به جای شما دیده نمی‌شوند.
+        با تکمیل این اطلاعات در فیلترهای پیشرفته دیده می شوید در غیر اینصورت رقیبتان دیده خواهد شد.
       </p>
 
       {/* نوع فروشنده — تک‌انتخابی متناسب با شاخهٔ کالا؛ کلیک دوباره = حذف */}
       <div className="space-y-1.5">
-        <p className="text-[12.5px] font-bold">شما کدام هستید؟</p>
+        <p className="text-[12.5px] font-bold">نوع کسب و کار</p>
         <div className="flex flex-wrap gap-1.5">
           {options.map((label) => {
             const on = sellerType === label;
