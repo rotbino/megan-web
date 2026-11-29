@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  BarChart3,
   CheckCircle2,
   DatabaseZap,
   Fingerprint,
@@ -185,7 +186,23 @@ export default function DataImportOverviewPage() {
       )}
 
       {/* کارت ابزارها */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Link
+          href="/data-import/reports"
+          className="group rounded-lg border-2 border-primary/25 bg-gradient-to-l from-primary/5 to-card p-4 transition-colors hover:border-primary/50"
+        >
+          <div className="flex items-center justify-between">
+            <span className="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary">
+              <BarChart3 size={20} />
+            </span>
+            <ArrowLeft size={16} className="text-muted-foreground transition-transform group-hover:-translate-x-0.5" />
+          </div>
+          <p className="mt-3 text-sm font-extrabold">داشبورد گزارش آگهی‌ها</p>
+          <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+            همهٔ آمار ممیزی‌ها همیشه زنده و یک‌جا — KPIها، هیستوگرام آگهی‌به‌کاربر، بسته‌های فعال، وضعیت آگهی‌ها،
+            دسته‌های پرآگهی و رشد ماهانه؛ کلیک روی نمودارها لیست کاربران/آگهی‌های همان تکه را باز می‌کند
+          </p>
+        </Link>
         <Link
           href="/data-import/pascal"
           className="group rounded-lg border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-primary/5"

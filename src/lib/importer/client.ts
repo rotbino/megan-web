@@ -1125,3 +1125,115 @@ export const updateApi = {
       body: JSON.stringify(input),
     }).then((r) => jsonClean<ExtractUserResult>(r)),
 };
+
+// ═════════════════ داشبورد گزارش آگهی‌ها (۲۹-۱۱) ═════════════════
+
+/** آمار کامل داشبورد — یک پاسخ برای همهٔ کارت‌ها و نمودارها */
+export interface ReportsOverview {
+  generatedAt: string;
+  kpis: {
+    users: number;
+    products: number;
+    photos: number;
+    buyRequests: number;
+    adsPerUser: number;
+    sellersWithAds: number;
+    sellersWithoutAds: number;
+    avgProductsPerActiveSeller: number;
+    avgPhotosPerAd: number;
+  };
+  users: {
+    bySource: { key: string; label: string; count: number }[];
+    premiumPascal: number;
+    premiumPackages: { packageType: number; title: string; count: number }[];
+    neverLoggedIn: number;
+    contacted: number;
+    cameAfterContact: number;
+    failed: number;
+    selfImported: number;
+    needsMigration: number;
+    needsIdentityFix: number;
+  };
+  adsPerUser: { key: string; label: string; from: number | null; to: number | null; users: number }[];
+  products: {
+    byStatus: { key: string; label: string; count: number }[];
+    byOwnerSource: { key: 'pascal' | 'native'; label: string; count: number }[];
+    ownerLoggedIn: number;
+    withoutPhotos: number;
+    editedByUser: number;
+    isOld: number;
+    hasVideo: number;
+    isLadder: number;
+    isElevated: number;
+    priceStaleness: { fresh6m: number; mid6to12m: number; older1y: number; noStamp: number };
+  };
+  topCategories: { id: number; name: string; count: number }[];
+  timeline: { month: string; products: number; users: number }[];
+}
+
+/** ردیف کاربر در دریل‌داون نمودارها */
+export interface ReportUserRow {
+  id: string;
+  userName: string;
+  bUserName: string | null;
+  name: string;
+  phone: string;
+  avatarUrl: string | null;
+  isActive: boolean;
+  failedImport: boolean;
+  importSource: string | null;
+  isPremium: boolean;
+  packageTitle: string | null;
+  productsCount: number;
+  createdAt: string | null;
+  lastLoginAt: string | null;
+  contactedAt: string | null;
+}
+
+/** ردیف آگهی در دریل‌داون نمودارها */
+export interface ReportAdRow {
+  id: number;
+  name: string;
+  status: string;
+  statusLabel: string;
+  categoryId: number | null;
+  categoryName: string | null;
+  ownerUserName: string | null;
+  ownerBUserName: string | null;
+  ownerLastLoginAt: string | null;
+  minSalePrice: number;
+  stock: number;
+  viewCount: number;
+  isOld: boolean;
+  isLadder: boolean;
+  isElevated: boolean;
+  photosCount: number;
+  createdAt: string | null;
+  priceUpdatedAt: string | null;
+}
+
+export interface ReportsPage<T> {
+  rows: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+  segment: string;
+}
+
+export const reportsApi = {
+  /** همهٔ آمار داشبورد — بک‌اند ۲ دقیقه کش می‌کند */
+  overview: () => adminFetch('importer/reports/overview').then((r) => json<ReportsOverview>(r)),
+
+  /** کاربران یک تکهٔ نمودار — سگمنت‌ها: premium-active / package-N / no-ads / ads-* / … */
+  users: (segment: string, page = 1, pageSize = 20) =>
+    adminFetch(`importer/reports/users?segment=${encodeURIComponent(segment)}&page=${page}&pageSize=${pageSize}`).then(
+      (r) => json<ReportsPage<ReportUserRow>>(r),
+    ),
+
+  /** آگهی‌های یک تکهٔ نمودار — سگمنت‌ها: status-* / no-photos / price-stale-1y / cat-<id> / … */
+  ads: (segment: string, page = 1, pageSize = 20) =>
+    adminFetch(`importer/reports/ads?segment=${encodeURIComponent(segment)}&page=${page}&pageSize=${pageSize}`).then(
+      (r) => json<ReportsPage<ReportAdRow>>(r),
+    ),
+};
