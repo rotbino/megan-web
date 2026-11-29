@@ -1188,6 +1188,56 @@ export interface ReportUserRow {
   createdAt: string | null;
   lastLoginAt: string | null;
   contactedAt: string | null;
+  /** فقط سگمنت price-update-* — جدیدترین مهر قیمت کاربر در پنجره */
+  lastPriceUpdateAt?: string | null;
+  /** فقط سگمنت price-update-* — تعداد آگهی‌های به‌روزشده در پنجره */
+  priceUpdatedCount?: number;
+}
+
+/* ─── گزارش‌های پراکندگی و آپدیت قیمت (۳۰-۱۱) ─── */
+
+/** ردیف پراکندگی جغرافیایی — استان یا شهر */
+export interface GeoReportRow {
+  id: number;
+  name: string;
+  users: number;
+  userPercent: number;
+  ads: number;
+  adPercent: number;
+}
+
+export interface GeoReport {
+  level: 'province' | 'city';
+  province: { id: number; name: string } | null;
+  rows: GeoReportRow[];
+  unknown: { users: number; ads: number };
+  totals: { users: number; ads: number; scopeLabel: string };
+}
+
+/** ردیف پراکندگی دسته‌ای — گروه اصلی یا زیرگروه */
+export interface CategoryReportRow {
+  id: number;
+  name: string;
+  ads: number;
+  adPercent: number;
+  users: number;
+  userPercent: number;
+  childrenCount: number;
+}
+
+export interface CategoryReport {
+  level: 'root' | 'node';
+  node: { id: number; name: string } | null;
+  path: { id: number; name: string }[];
+  rows: CategoryReportRow[];
+  unknown: number;
+  totals: { ads: number; users: number };
+}
+
+export interface PriceUpdatesReport {
+  generatedAt: string;
+  totalProducts: number;
+  buckets: { months: number; count: number; percent: number }[];
 }
 
 /** ردیف آگهی در دریل‌داون نمودارها */
@@ -1236,4 +1286,19 @@ export const reportsApi = {
     adminFetch(`importer/reports/ads?segment=${encodeURIComponent(segment)}&page=${page}&pageSize=${pageSize}`).then(
       (r) => json<ReportsPage<ReportAdRow>>(r),
     ),
+
+  /** پراکندگی جغرافیایی — بدون آرگومان: استان‌ها؛ با provinceId: شهرهای آن استان */
+  geo: (provinceId?: number) =>
+    adminFetch(`importer/reports/geo${provinceId != null ? `?provinceId=${provinceId}` : ''}`).then((r) =>
+      json<GeoReport>(r),
+    ),
+
+  /** پراکندگی دسته‌ای — بدون آرگومان: گروه‌های اصلی؛ با categoryId: زیرگروه‌های همان گره */
+  categories: (categoryId?: number) =>
+    adminFetch(`importer/reports/categories${categoryId != null ? `?categoryId=${categoryId}` : ''}`).then((r) =>
+      json<CategoryReport>(r),
+    ),
+
+  /** آپدیت قیمت‌ها — پنجره‌های تجمعی ۱..۱۲ ماه اخیر */
+  priceUpdates: () => adminFetch('importer/reports/price-updates').then((r) => json<PriceUpdatesReport>(r)),
 };

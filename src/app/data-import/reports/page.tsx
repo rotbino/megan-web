@@ -10,9 +10,13 @@
  *   • نمودارها: هیستوگرام آگهی‌به‌کاربر (سطل‌های ۰/۱/۲/۳-۵/…/۱۰۰+)، بسته‌های
  *     پاسکال، وضعیت آگهی‌ها، منبع کاربران، ۱۰ دستهٔ پرآگهی، رشد ماهانه،
  *     کهنگی قیمت، پوشش تصویر.
+ *   • پراکندگی‌ها (۳۰-۱۱): کاربران/آگهی‌ها به تفکیک استان (کلیک = نمودار
+ *     شهرهای همان استان) و به تفکیک گروه‌های اصلی کالا (کلیک = زیرگروه‌ها؛
+ *     دریل چندسطحی با بردکرامب)؛ آپدیت قیمت‌ها در ۱..۱۲ ماه اخیر با دریل
+ *     کاربرانِ مرتب از جدیدترین مهر قیمت.
  *   • دریل‌داون: کلیک روی خیلی از تکه‌ها → لیست کاربران/آگهی‌های همان تکه با
  *     صفحه‌بندی (Sheet کنار صفحه) — مثلاً «کاربران دارای بسته فعال».
- * بک‌اند: GET importer/reports/{overview,users,ads} — کش ۲ دقیقه‌ای.
+ * بک‌اند: GET importer/reports/{overview,users,ads,geo,categories,price-updates} — کش ۲ دقیقه‌ای.
  */
 
 import { useState } from 'react';
@@ -43,6 +47,7 @@ import {
   ImageOff,
   Loader2,
   LogIn,
+  MapPin,
   PackageCheck,
   PackageX,
   PencilLine,
@@ -60,6 +65,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   reportsApi,
+  type CategoryReport,
+  type GeoReport,
+  type GeoReportRow,
+  type PriceUpdatesReport,
   type ReportAdRow,
   type ReportUserRow,
   type ReportsOverview,
@@ -264,6 +273,17 @@ function DrillTable({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                         <Badge variant="secondary" className="text-[10px] tabular-nums">
                           {toFa(u.productsCount)} آگهی
                         </Badge>
+                        {u.lastPriceUpdateAt ? (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 text-[10px] tabular-nums"
+                            style={{ color: C.amber, borderColor: `${C.amber}55` }}
+                            title="آخرین به‌روزشدن قیمت در این پنجره"
+                          >
+                            <CircleDollarSign size={10} />
+                            {toFa(u.priceUpdatedCount ?? 0)} به‌روزشده · {dateFa(u.lastPriceUpdateAt)}
+                          </Badge>
+                        ) : null}
                         <span className="hidden text-[10px] text-muted-foreground sm:block">
                           {u.lastLoginAt ? `ورود: ${dateFa(u.lastLoginAt)}` : 'بدون ورود'}
                         </span>
@@ -339,6 +359,462 @@ function DrillTable({ drill, onClose }: { drill: Drill; onClose: () => void }) {
         </div>
       </div>
     </SheetContent>
+  );
+}
+
+/* ═════════════════ پراکندگی‌های ۳۰-۱۱ ═════════════════ */
+
+/** متریک یک نمودار پراکندگی */
+interface Metric {
+  key: 'users' | 'ads';
+  label: string;
+  color: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+}
+
+/** نمودار میله‌ای افقی HTML — هر میله: نام + طول نسبی + تعداد و درصد + دکمهٔ لیست */
+function DispersionRows({
+  rows,
+  metric,
+  onRow,
+  onList,
+  rowHint,
+  listHint,
+}: {
+  rows: { id: number; name: string; users: number; userPercent: number; ads: number; adPercent: number }[];
+  metric: Metric;
+  onRow: (row: { id: number; name: string }) => void;
+  onList: (row: { id: number; name: string }) => void;
+  rowHint: (row: { id: number; name: string; childrenCount?: number }) => string;
+  listHint: string;
+}) {
+  const Icon = metric.icon;
+  const max = Math.max(1, ...rows.map((r) => (metric.key === 'users' ? r.users : r.ads)));
+  if (rows.length === 0) {
+    return <p className="py-6 text-center text-[11.5px] text-muted-foreground">موردی نیست</p>;
+  }
+  return (
+    <div className="max-h-[420px] space-y-1 overflow-y-auto pl-1 pt-1">
+      {rows.map((r) => {
+        const value = metric.key === 'users' ? r.users : r.ads;
+        const percent = metric.key === 'users' ? r.userPercent : r.adPercent;
+        return (
+          <div
+            key={r.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => onRow(r)}
+            onKeyDown={(e) => e.key === 'Enter' && onRow(r)}
+            title={rowHint(r)}
+            className="group flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-primary/5"
+          >
+            <span className="w-[128px] shrink-0 text-[11px] font-medium leading-4 break-words">{r.name}</span>
+            <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted" dir="rtl">
+              <span
+                className="block h-full rounded-full transition-all"
+                style={{ width: `${Math.max(1.5, (value / max) * 100)}%`, background: metric.color }}
+              />
+            </span>
+            <span className="w-[86px] shrink-0 text-left text-[11px] font-bold tabular-nums leading-4">
+              {toFa(value)}
+              <span className="mr-0.5 text-[9px] font-normal text-muted-foreground">
+                {toFa(Math.round(percent * 10) / 10)}٪
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onList(r);
+              }}
+              title={listHint}
+              aria-label={listHint}
+              className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-60 transition-all hover:bg-primary/10 hover:text-primary hover:opacity-100"
+            >
+              <Icon size={13} />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** سربرگ بخش دریل‌شده — بردکرامب مسیر + دکمهٔ بازگشت */
+function DrillHeader({
+  crumbs,
+  onBack,
+  scopeLabel,
+}: {
+  crumbs: { id: number | null; name: string; onClick?: () => void }[];
+  onBack: () => void;
+  scopeLabel?: string;
+}) {
+  return (
+    <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+      <button
+        type="button"
+        onClick={onBack}
+        className="flex items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-bold transition-colors hover:border-primary/40 hover:bg-primary/5"
+      >
+        <ChevronRight size={12} /> {crumbs.length > 1 ? 'سطح بالاتر' : 'همه'}
+      </button>
+      {crumbs.map((c, i) => (
+        <span key={`${c.id ?? 'root'}-${i}`} className="flex items-center gap-1">
+          <ChevronLeft size={10} className="text-muted-foreground" />
+          {c.onClick ? (
+            <button
+              type="button"
+              onClick={c.onClick}
+              className="rounded px-1 text-[10.5px] text-muted-foreground transition-colors hover:text-primary hover:underline"
+            >
+              {c.name}
+            </button>
+          ) : (
+            <span className="px-1 text-[10.5px] font-bold">{c.name}</span>
+          )}
+        </span>
+      ))}
+      {scopeLabel ? (
+        <Badge variant="secondary" className="mr-auto text-[9.5px]">{scopeLabel}</Badge>
+      ) : null}
+    </div>
+  );
+}
+
+function SectionSpinner() {
+  return (
+    <div className="grid h-[200px] place-items-center">
+      <Loader2 className="size-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+/* ─── بخش پراکندگی جغرافیایی: دو نمودار (کاربران/آگهی‌ها) با دریل استان→شهر ─── */
+function GeoSection({
+  openUsers,
+  openAds,
+}: {
+  openUsers: (segment: string, title: string, hint?: string) => void;
+  openAds: (segment: string, title: string, hint?: string) => void;
+}) {
+  const [province, setProvince] = useState<{ id: number; name: string } | null>(null);
+  const { data, isLoading } = useQuery<GeoReport, Error>({
+    queryKey: ['importer-reports', 'geo', province?.id ?? 'provinces'],
+    queryFn: () => reportsApi.geo(province?.id ?? undefined),
+    staleTime: 60_000,
+  });
+
+  const usersMetric: Metric = { key: 'users', label: 'کاربران', color: C.primary, icon: Users };
+  const adsMetric: Metric = { key: 'ads', label: 'آگهی‌ها', color: C.deep, icon: Boxes };
+
+  const drillUsers = (row: { id: number; name: string }) => {
+    // کارت کاربران: در سطح استان، میله = دریل به شهرها؛ در سطح شهر = لیست کاربران شهر
+    if (province == null) setProvince({ id: row.id, name: row.name });
+    else openUsers(`geo-c-${row.id}`, `کاربران شهر ${row.name}`, `استان ${province.name}`);
+  };
+  const listUsers = (row: { id: number; name: string }) =>
+    openUsers(
+      province == null ? `geo-p-${row.id}` : `geo-c-${row.id}`,
+      province == null ? `کاربران استان ${row.name}` : `کاربران شهر ${row.name}`,
+    );
+  const drillAds = (row: { id: number; name: string }) => {
+    if (province == null) setProvince({ id: row.id, name: row.name });
+    else openAds(`geo-c-${row.id}`, `آگهی‌های شهر ${row.name}`, `استان ${province.name}`);
+  };
+  const listAds = (row: { id: number; name: string }) =>
+    openAds(
+      province == null ? `geo-p-${row.id}` : `geo-c-${row.id}`,
+      province == null ? `آگهی‌های استان ${row.name}` : `آگهی‌های شهر ${row.name}`,
+    );
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <ChartCard
+        title={`پراکندگی کاربران در ${province ? `شهرهای استان ${province.name}` : 'استان‌ها'}`}
+        subtitle={`از بیشترین به کمترین — کلیک روی میله ${province ? 'لیست کاربران شهر' : 'نمودار شهرهای همان استان'}؛ آیکون = لیست کاربران ${province ? 'شهر' : 'استان'}`}
+        icon={MapPin}
+        badge={data ? `${toFa(data.totals.users)} کاربر` : undefined}
+      >
+        {province ? (
+          <DrillHeader
+            crumbs={[
+              { id: null, name: 'همهٔ استان‌ها', onClick: () => setProvince(null) },
+              { id: province.id, name: province.name },
+            ]}
+            onBack={() => setProvince(null)}
+            scopeLabel={`درصد نسبت به کاربران استان ${province.name}`}
+          />
+        ) : null}
+        {isLoading ? (
+          <SectionSpinner />
+        ) : data ? (
+          <DispersionRows
+            rows={[...data.rows].sort((a, b) => b.users - a.users)}
+            metric={usersMetric}
+            onRow={drillUsers}
+            onList={listUsers}
+            rowHint={() => (province == null ? 'نمودار شهرهای این استان' : 'لیست کاربران این شهر')}
+            listHint="لیست کاربران"
+          />
+        ) : null}
+        {data && (data.unknown.users > 0 || data.unknown.ads > 0) ? (
+          <p className="mt-1 border-t pt-1 text-[10px] text-muted-foreground">
+            بدون {province ? 'شهر معتبر' : 'استان'}: {toFa(data.unknown.users)} کاربر / {toFa(data.unknown.ads)} آگهی
+          </p>
+        ) : null}
+      </ChartCard>
+
+      <ChartCard
+        title={`پراکندگی آگهی‌ها در ${province ? `شهرهای استان ${province.name}` : 'استان‌ها'}`}
+        subtitle={`از بیشترین به کمترین — کلیک روی میله ${province ? 'لیست آگهی‌های شهر' : 'نمودار شهرهای همان استان'}؛ آیکون = لیست آگهی‌های ${province ? 'شهر' : 'استان'}`}
+        icon={Boxes}
+        badge={data ? `${toFa(data.totals.ads)} آگهی` : undefined}
+      >
+        {province ? (
+          <DrillHeader
+            crumbs={[
+              { id: null, name: 'همهٔ استان‌ها', onClick: () => setProvince(null) },
+              { id: province.id, name: province.name },
+            ]}
+            onBack={() => setProvince(null)}
+            scopeLabel={`درصد نسبت به آگهی‌های استان ${province.name}`}
+          />
+        ) : null}
+        {isLoading ? (
+          <SectionSpinner />
+        ) : data ? (
+          <DispersionRows
+            rows={[...data.rows].sort((a, b) => b.ads - a.ads)}
+            metric={adsMetric}
+            onRow={drillAds}
+            onList={listAds}
+            rowHint={(r) => (province == null ? `نمودار شهرهای ${r.name}` : `لیست آگهی‌های ${r.name}`)}
+            listHint="لیست آگهی‌ها"
+          />
+        ) : null}
+      </ChartCard>
+    </div>
+  );
+}
+
+/* ─── بخش پراکندگی دسته‌ای: دو نمودار (کاربران/آگهی‌ها) با دریل گروه→زیرگروه ─── */
+function CategorySection({
+  openUsers,
+  openAds,
+}: {
+  openUsers: (segment: string, title: string, hint?: string) => void;
+  openAds: (segment: string, title: string, hint?: string) => void;
+}) {
+  const [node, setNode] = useState<{ id: number; name: string } | null>(null);
+  const { data, isLoading } = useQuery<CategoryReport, Error>({
+    queryKey: ['importer-reports', 'categories', node?.id ?? 'root'],
+    queryFn: () => reportsApi.categories(node?.id ?? undefined),
+    staleTime: 60_000,
+  });
+
+  const usersMetric: Metric = { key: 'users', label: 'فروشندگان', color: C.success, icon: Users };
+  const adsMetric: Metric = { key: 'ads', label: 'آگهی‌ها', color: C.sky, icon: Boxes };
+
+  const drillUsers = (row: { id: number; name: string }) => {
+    if ((row as { childrenCount?: number }).childrenCount && (row as { childrenCount?: number }).childrenCount! > 0) {
+      setNode({ id: row.id, name: row.name });
+    } else {
+      openUsers(`cat-user-${row.id}`, `کاربران گروه «${row.name}»`, 'فروشندگان دارای آگهی در همین زیردرخت');
+    }
+  };
+  const drillAds = (row: { id: number; name: string }) => {
+    if ((row as { childrenCount?: number }).childrenCount && (row as { childrenCount?: number }).childrenCount! > 0) {
+      setNode({ id: row.id, name: row.name });
+    } else {
+      openAds(`cat-tree-${row.id}`, `آگهی‌های گروه «${row.name}»`, 'کل زیردرخت این گروه');
+    }
+  };
+
+  const crumbs = (data?.path ?? []).map((p, i, arr) => ({
+    id: p.id,
+    name: p.name,
+    onClick: i < arr.length - 1 ? () => setNode({ id: p.id, name: p.name }) : undefined,
+  }));
+  const header = node && data ? (
+    <DrillHeader
+      crumbs={[{ id: null, name: 'همهٔ گروه‌ها', onClick: () => setNode(null) }, ...crumbs]}
+      onBack={() => {
+        const parent = data.path[data.path.length - 2];
+        if (parent) setNode({ id: parent.id, name: parent.name });
+        else setNode(null);
+      }}
+    />
+  ) : null;
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <ChartCard
+        title={`پراکندگی کاربران در ${node ? `زیرگروه‌های «${node.name}»` : 'گروه‌های اصلی کالا'}`}
+        subtitle={`فروشندهٔ یکتای دارای آگهی در زیردرخت — کلیک روی میله ${node ? 'ادامهٔ دریل یا لیست' : 'زیرگروه‌های همان گروه'}؛ آیکون = لیست کاربران`}
+        icon={Boxes}
+        badge={data ? `${toFa(data.totals.users)} فروشنده` : undefined}
+      >
+        {header}
+        {isLoading ? (
+          <SectionSpinner />
+        ) : data ? (
+          <DispersionRows
+            rows={
+              [...data.rows].sort((a, b) => b.users - a.users) as {
+                id: number;
+                name: string;
+                users: number;
+                userPercent: number;
+                ads: number;
+                adPercent: number;
+                childrenCount?: number;
+              }[]
+            }
+            metric={usersMetric}
+            onRow={drillUsers}
+            onList={(r) => openUsers(`cat-user-${r.id}`, `کاربران گروه «${r.name}»`, 'فروشندگان دارای آگهی در همین زیردرخت')}
+            rowHint={(r) =>
+              (r.childrenCount ?? 0) > 0 ? `زیرگروه‌های «${r.name}»` : `کاربران گروه «${r.name}»`
+            }
+            listHint="لیست کاربران گروه"
+          />
+        ) : null}
+        {data && data.unknown > 0 ? (
+          <p className="mt-1 border-t pt-1 text-[10px] text-muted-foreground">
+            آگهی بدون دسته/خارج از درخت: {toFa(data.unknown)}
+          </p>
+        ) : null}
+      </ChartCard>
+
+      <ChartCard
+        title={`پراکندگی آگهی‌ها در ${node ? `زیرگروه‌های «${node.name}»` : 'گروه‌های اصلی کالا'}`}
+        subtitle={`از بیشترین به کمترین — کلیک روی میله ${node ? 'ادامهٔ دریل یا لیست' : 'زیرگروه‌های همان گروه'}؛ آیکون = لیست آگهی‌های زیردرخت`}
+        icon={TrendingUp}
+        badge={data ? `${toFa(data.totals.ads)} آگهی` : undefined}
+      >
+        {header}
+        {isLoading ? (
+          <SectionSpinner />
+        ) : data ? (
+          <DispersionRows
+            rows={
+              [...data.rows].sort((a, b) => b.ads - a.ads) as {
+                id: number;
+                name: string;
+                users: number;
+                userPercent: number;
+                ads: number;
+                adPercent: number;
+                childrenCount?: number;
+              }[]
+            }
+            metric={adsMetric}
+            onRow={drillAds}
+            onList={(r) => openAds(`cat-tree-${r.id}`, `آگهی‌های گروه «${r.name}»`, 'کل زیردرخت این گروه')}
+            rowHint={(r) => ((r.childrenCount ?? 0) > 0 ? `زیرگروه‌های «${r.name}»` : `آگهی‌های «${r.name}»`)}
+            listHint="لیست آگهی‌های گروه"
+          />
+        ) : null}
+      </ChartCard>
+    </div>
+  );
+}
+
+/* ─── بخش آپدیت قیمت‌ها: ۱۲ میله (۱..۱۲ ماه اخیر) + دریل کاربران مرتب از جدیدترین ─── */
+function PriceUpdateSection({
+  openUsers,
+}: {
+  openUsers: (segment: string, title: string, hint?: string) => void;
+}) {
+  const { data, isLoading } = useQuery<PriceUpdatesReport, Error>({
+    queryKey: ['importer-reports', 'price-updates'],
+    queryFn: reportsApi.priceUpdates,
+    staleTime: 60_000,
+  });
+
+  const chartData =
+    data?.buckets.map((b) => ({
+      name: `${toFa(b.months)} ماه`,
+      count: b.count,
+      months: b.months,
+      percent: b.percent,
+    })) ?? [];
+  const first = data?.buckets[0];
+  const last = data?.buckets[data.buckets.length - 1];
+
+  return (
+    <ChartCard
+      title="آپدیت قیمت‌ها در ماه‌های اخیر"
+      subtitle="پنجره‌های تجمعی (۱ ماه اخیر…۱۲ ماه اخیر) — کلیک روی میله = کاربرانی که در آن پنجره قیمت به‌روزشده‌اند، از جدیدترین مهر قیمت به قدیمی‌ترین"
+      icon={CircleDollarSign}
+      badge={data ? `${toFa(data.totalProducts)} آگهی` : undefined}
+    >
+      {isLoading ? (
+        <SectionSpinner />
+      ) : data && first && last ? (
+        <>
+          <div className="mb-2 grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg border bg-muted/40 px-2 py-1.5">
+              <p className="text-[10px] text-muted-foreground">۱ ماه اخیر</p>
+              <p className="text-[13px] font-extrabold tabular-nums">
+                {toFa(first.count)} <span className="text-[9.5px] font-normal text-muted-foreground">{toFa(first.percent)}٪</span>
+              </p>
+            </div>
+            <div className="rounded-lg border bg-muted/40 px-2 py-1.5">
+              <p className="text-[10px] text-muted-foreground">۱۲ ماه اخیر</p>
+              <p className="text-[13px] font-extrabold tabular-nums">
+                {toFa(last.count)} <span className="text-[9.5px] font-normal text-muted-foreground">{toFa(last.percent)}٪</span>
+              </p>
+            </div>
+            <div className="rounded-lg border bg-muted/40 px-2 py-1.5">
+              <p className="text-[10px] text-muted-foreground">بدون تغییر در ۱۲ ماه</p>
+              <p className="text-[13px] font-extrabold tabular-nums">
+                {toFa(Math.max(0, data.totalProducts - last.count))}
+                <span className="text-[9.5px] font-normal text-muted-foreground">
+                  {toFa(Math.round((100 - last.percent) * 10) / 10)}٪
+                </span>
+              </p>
+            </div>
+          </div>
+          <ChartContainer
+            config={{ count: { label: 'آگهی', color: C.amber } }}
+            className="aspect-auto h-[220px] w-full [&_.recharts-bar-rectangle]:cursor-pointer"
+          >
+            <BarChart data={chartData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+              <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e9ebef" />
+              <XAxis dataKey="name" reversed tick={{ fontSize: 9.5 }} tickLine={false} axisLine={false} interval={0} />
+              <YAxis
+                orientation="right"
+                tick={{ fontSize: 10 }}
+                tickLine={false}
+                axisLine={false}
+                width={45}
+                tickFormatter={(v: number) => toFa(v)}
+              />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Bar
+                dataKey="count"
+                fill={C.amber}
+                radius={[4, 4, 0, 0]}
+                minPointSize={3}
+                onClick={(entry: unknown) => {
+                  const d = entry as { payload?: { months?: number; name?: string; count?: number } };
+                  const m = d?.payload?.months;
+                  if (m) {
+                    openUsers(
+                      `price-update-${m}`,
+                      `کاربرانی که قیمت را در ${toFa(m)} ماه اخیر به‌روزشده‌اند`,
+                      `مرتب از جدیدترین مهر قیمت به قدیمی‌ترین — ${toFa(d?.payload?.count ?? 0)} آگهی در این پنجره`,
+                    );
+                  }
+                }}
+              />
+            </BarChart>
+          </ChartContainer>
+        </>
+      ) : null}
+    </ChartCard>
   );
 }
 
@@ -655,6 +1131,15 @@ export default function ReportsDashboardPage() {
           </div>
         </ChartCard>
       </div>
+
+      {/* ردیف ۵: پراکندگی جغرافیایی — استان → شهر (۳۰-۱۱) */}
+      <GeoSection openUsers={openUsers} openAds={openAds} />
+
+      {/* ردیف ۶: پراکندگی دسته‌ای — گروه اصلی → زیرگروه (۳۰-۱۱) */}
+      <CategorySection openUsers={openUsers} openAds={openAds} />
+
+      {/* ردیف ۷: آپدیت قیمت‌ها — ۱..۱۲ ماه اخیر (۳۰-۱۱) */}
+      <PriceUpdateSection openUsers={openUsers} />
 
       <p className="text-center text-[10px] leading-5 text-muted-foreground">
         آمار از کالکشن‌های زندهٔ مونگو ساخته می‌شود و ۲ دقیقه در بک‌اند کش می‌شود — عدد «آگهی به‌ازای کاربر» همان
