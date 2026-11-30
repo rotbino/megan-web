@@ -31,7 +31,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { marketingApi, STAGES, STAGE_COLOR, STAGE_LABEL, scoreColor } from '@/lib/marketing/client';
-import { RecordCallDialog } from '@/components/marketing/call-flow';
+import { PanelLinkDialog, RecordCallDialog } from '@/components/marketing/call-flow';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -51,17 +51,9 @@ export function LeadDetail() {
 
   /* ─── دیالوگ‌های اقدام ─── */
   const [callOpen, setCallOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
-
-  const sms = useMutation({
-    mutationFn: () => marketingApi.smsLink(id),
-    onSuccess: (d) => {
-      invalidate();
-      toast({ title: 'لینک دعوت ثبت و «ارسال» شد', description: d.text.slice(0, 160) + '…' });
-    },
-    onError: (e: Error) => toast({ title: 'خطا', description: e.message, variant: 'destructive' }),
-  });
 
   const note = useMutation({
     mutationFn: (text: string) => marketingApi.note(id, text),
@@ -130,8 +122,8 @@ export function LeadDetail() {
           <Button size="sm" className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700" onClick={() => setCallOpen(true)}>
             <Phone size={14} /> ثبت تماس
           </Button>
-          <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={sms.isPending} onClick={() => sms.mutate()}>
-            {sms.isPending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} ارسال لینک دعوت
+          <Button size="sm" className="h-8 gap-1.5 bg-sky-600 hover:bg-sky-700" onClick={() => setPanelOpen(true)}>
+            <Send size={14} /> ارسال لینک پنل
           </Button>
           <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setNoteOpen(true)}>
             <StickyNote size={14} /> یاداشت
@@ -258,6 +250,19 @@ export function LeadDetail() {
               <Row label="یوزرنیم باسکول" value={d.user.bUserName ?? '—'} />
               <Row label="پرمیوم باسکول" value={d.user.isPremium ? 'بله' : 'نه'} />
               <Row label="تماس‌های ثبت‌شده در باسکول" value={d.user.bContactedAt ? new Date(d.user.bContactedAt).toLocaleDateString('fa-IR') : '—'} />
+              {/* پیامرسان‌های کاربر — «لینک را کجا بفرستم؟» (خواستهٔ مالک ۱-۱۲ شب) */}
+              <div className="flex items-center justify-between rounded-md px-1 py-1">
+                <span className="text-muted-foreground">پیامرسان‌های کاربر</span>
+                {l.messengers?.length ? (
+                  <span className="flex flex-wrap justify-end gap-1">
+                    {l.messengers.map((m) => (
+                      <Badge key={m} variant="outline" className="h-5 border-emerald-200 bg-emerald-50 px-1.5 text-[10px] text-emerald-700">{m}</Badge>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </div>
               <div className="rounded-lg border bg-secondary/40 px-2.5 py-2 text-[11px] text-muted-foreground">
                 فعل‌های خودِ کاربر (بعد از شروع دعوت):
                 {d.ownActions.length === 0 ? ' هنوز چیزی — وقتی کالایش را ایمپورت یا قیمت بگذارد، همین‌جا می‌آید.' : ''}
@@ -281,11 +286,20 @@ export function LeadDetail() {
         </div>
       </div>
 
-      {/* دیالوگ ثبت نتیجهٔ تماس — جریان سادهٔ ۳۰-۱۱ */}
+      {/* دیالوگ ثبت نتیجهٔ تماس — جریان سادهٔ ۳۰-۱۱؛ موافقت → مدال لینک پنل */}
       <RecordCallDialog
         open={callOpen}
         onOpenChange={setCallOpen}
         target={{ leadId: id, name: l.name || l.phone, phone: l.phone, stage: l.stage }}
+        onDone={invalidate}
+        onAgreed={() => setPanelOpen(true)}
+      />
+
+      {/* دیالوگ ارسال لینک پنل — رمز موقت + متن آماده + کاتالوگ با کد دعوت (۱-۱۲ شب) */}
+      <PanelLinkDialog
+        open={panelOpen}
+        onOpenChange={setPanelOpen}
+        target={{ leadId: id, name: l.name || l.phone, phone: l.phone }}
         onDone={invalidate}
       />
 

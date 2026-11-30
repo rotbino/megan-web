@@ -11,7 +11,10 @@ import { Suspense, useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 export const REFERRAL_COOKIE = 'imach_ref';
-export const REFERRAL_COOKIE_MAX_AGE = 90 * 24 * 3600; // ۹۰ روز
+/** چند ماه — خواستهٔ مالک ۱-۱۲ شب: «کد دعوت از هر لینکی که آخرش کد رفرال
+ * دارد در کوکی ذخیره می‌شود» و با ورود/ثبت‌نام کاربر هر وقت که باشد خوانده
+ * می‌شود؛ ۱۸۰ روز = چند ماه پایدار */
+export const REFERRAL_COOKIE_MAX_AGE = 180 * 24 * 3600; // ۱۸۰ روز
 
 function ReferralCaptureInner() {
   const sp = useSearchParams();

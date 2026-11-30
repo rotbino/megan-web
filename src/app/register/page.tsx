@@ -74,18 +74,30 @@ export default function RegisterPage() {
 
   // ورود/تکمیل موفق → نیت‌های معلق اجرا می‌شوند به ترتیب:
   // ۱) درخواست خرید صفحه اول → ثبت + پنل خرید ۲) مقصد بنر فروشگاه →
-  // /panel/products ۳) هیچ‌کدام → پنل عمومی (خواسته مالک)
+  // /panel/products ۳) ?next= داده‌شده (مثل /invite-welcome از ورود دعوت) ۴) پنل عمومی
+  const [nextDest, setNextDest] = useState('/panel');
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const n = params.get('next');
+      // فقط مسیر داخلی — جلوگیری از open-redirect
+      if (n && n.startsWith('/') && !n.startsWith('//')) setNextDest(n);
+    } catch {
+      /* noop */
+    }
+  }, []);
+
   useEffect(() => {
     if (!done) return;
     let cancelled = false;
     void (async () => {
-      const dest = await resolveAfterAuthDest('/panel');
+      const dest = await resolveAfterAuthDest(nextDest);
       if (!cancelled) router.push(dest);
     })();
     return () => {
       cancelled = true;
     };
-  }, [done, router]);
+  }, [done, nextDest, router]);
 
   const handleLogin = (withPassword: boolean) => {
     setError('');

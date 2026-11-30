@@ -171,6 +171,8 @@ export interface WaitingRow {
   adsCount: number;
   score: number;
   isPremium: boolean;
+  /** آیدی عمومی کاتالوگ (آیدی سفارشی مثل 9jhkvx3d یا userName) — دکمهٔ کاتالوگ به /c/{این} در تب جدید */
+  catalogPublicId: string | null;
   stage: 'WAITING' | 'NO_ANSWER';
 }
 
@@ -197,6 +199,19 @@ export interface RecordCallResult {
   smsText?: string;
 }
 
+/** نتیجهٔ «ارسال لینک پنل» (خواستهٔ مالک ۱-۱۲ شب) — رمز موقت ۴ رقمی تولید
+ * شد (جایگزین رمز قبلی کاربر) + متن آمادهٔ پیامک/پیامرسان + لینک کاتالوگ
+ * عمومی فروشنده با کد دعوت بازاریاب */
+export interface PanelLinkResult {
+  ok: true;
+  leadId: string;
+  tempPassword: string;
+  link: string;
+  smsText: string;
+  catalogLink: string | null;
+  catalogSmsText: string | null;
+}
+
 export interface NotificationRow {
   id: string;
   type: string;
@@ -207,7 +222,7 @@ export interface NotificationRow {
 }
 
 export interface LeadDetail {
-  lead: LeadRow & { userIsActive: boolean };
+  lead: LeadRow & { userIsActive: boolean; messengers: string[] };
   user: {
     userName: string;
     bUserName: string | null;
@@ -310,6 +325,8 @@ export interface TeamMemberRow {
   packageTitle: string | null;
   purchasesTotal: number;
   earnedFrom: number;
+  /** آیدی عمومی کاتالوگ — لینک کاتالوگ با کد دعوت برای پیامک (۱-۱۲ شب) */
+  catalogPublicId: string | null;
 }
 
 export interface TeamResult {
@@ -397,8 +414,12 @@ export const marketingApi = {
     marketingFetch(`/waiting${qs(f as Record<string, unknown>)}`).then((r) => json<WaitingResult>(r)),
 
   /** ثبت نتیجهٔ تماس — جریان ساده: جواب نداد / جواب داد (+زمان بعدی) / موافقت (لینک) */
-  recordCall: (body: { leadId?: string; userId?: string; outcome: 'NO_ANSWER' | 'ANSWERED' | 'AGREED' | 'REFUSED' | 'CALL_LATER' | 'OPT_OUT'; text?: string; days?: number }) =>
+  recordCall: (body: { leadId?: string; userId?: string; outcome: 'NO_ANSWER' | 'ANSWERED' | 'AGREED' | 'REFUSED' | 'CALL_LATER' | 'OPT_OUT'; text?: string; days?: number; messengers?: string[] }) =>
     marketingFetch('/call', body).then((r) => json<RecordCallResult>(r)),
+
+  /** ارسال لینک پنل — رمز موقت تولید می‌شود + متن آماده + لینک کاتالوگ با کد دعوت (۱-۱۲ شب) */
+  panelLink: (target: { leadId?: string; userId?: string }) =>
+    marketingFetch('/panel-link', target).then((r) => json<PanelLinkResult>(r)),
 
   /** کاتالوگ فروشنده — پیش از تماس */
   catalog: (userId: string) => marketingFetch(`/catalog/${userId}`).then((r) => json<CatalogResult>(r)),
