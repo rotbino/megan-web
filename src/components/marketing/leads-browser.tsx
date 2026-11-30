@@ -7,7 +7,7 @@
  *    غنی (جستجو/استان/شهر/تازگی آپدیت باسکول/تعداد آگهی/پرمیوم/ورود) —
  *    انتخاب دسته‌جمعی و «شروع دعوت».
  *  · سرنخ‌های در جریان: قیف با چیپ‌های مرحله + تماس بعدی.
- * پشتیبان‌ها به «کاربران منتظر دعوت» هدایت می‌شوند.
+ * کارشناسان فروش به «کاربران منتظر دعوت» هدایت می‌شوند.
  *
  * فیلترها همه در URL می‌مانند (خواستهٔ مالک: «با رفرش از بین نرود تا طبق
  * همان فیلتر اولیه جلو برم») — همین الان bookmark/share هم می‌شود.
@@ -43,7 +43,7 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { reportsApi } from '@/lib/importer/client';
-import { crmApi, STAGES, STAGE_COLOR, STAGE_LABEL, scoreColor, type LeadRow, type PoolRow } from '@/lib/crm/client';
+import { marketingApi, STAGES, STAGE_COLOR, STAGE_LABEL, scoreColor, type LeadRow, type PoolRow } from '@/lib/marketing/client';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -82,10 +82,10 @@ export function LeadsBrowser() {
   const qc = useQueryClient();
   const { toast } = useToast();
 
-  const me = useQuery({ queryKey: ['crm', 'me'], queryFn: crmApi.me });
-  /* استخر و سرنخ‌ها فقط مدیر — پشتیبان به «کاربران منتظر دعوت» می‌رود (حریم داده‌ها) */
+  const me = useQuery({ queryKey: ['crm', 'me'], queryFn: marketingApi.me });
+  /* استخر و سرنخ‌ها فقط مدیر — کارشناس فروش به «کاربران منتظر دعوت» می‌رود (حریم داده‌ها) */
   useEffect(() => {
-    if (me.data?.role === 'SUPPORTER') router.replace('/crm/waiting');
+    if (me.data?.role === 'SUPPORTER') router.replace('/marketing/waiting');
   }, [me.data?.role, router]);
 
   const view = (sp.get('view') === 'mine' ? 'mine' : 'pool') as View;
@@ -109,7 +109,7 @@ export function LeadsBrowser() {
         else usp.set(k, v);
       }
       if (resetPage) usp.delete('page');
-      router.replace(`/crm/leads${usp.toString() ? `?${usp}` : ''}`, { scroll: false });
+      router.replace(`/marketing/leads${usp.toString() ? `?${usp}` : ''}`, { scroll: false });
     },
     [router, sp],
   );
@@ -139,7 +139,7 @@ export function LeadsBrowser() {
   const pool = useQuery({
     queryKey: ['crm', 'pool', q, provinceId, cityId, recency, adsMin, premium, login, sort, page, view],
     queryFn: () =>
-      crmApi.pool({
+      marketingApi.pool({
         q: q || undefined,
         provinceId: provinceId ? Number(provinceId) : undefined,
         cityId: cityId ? Number(cityId) : undefined,
@@ -157,7 +157,7 @@ export function LeadsBrowser() {
 
   const leads = useQuery({
     queryKey: ['crm', 'leads', stage, page, sort],
-    queryFn: () => crmApi.leads({ stage, page, pageSize: 20, sort: sort === 'recency' ? 'ads' : sort }),
+    queryFn: () => marketingApi.leads({ stage, page, pageSize: 20, sort: sort === 'recency' ? 'ads' : sort }),
     enabled: view === 'mine' && me.data?.role === 'MANAGER',
     placeholderData: (prev) => prev,
   });
@@ -177,7 +177,7 @@ export function LeadsBrowser() {
   const allOnPage = allIds.length > 0 && allIds.every((id) => pageSelected.has(id));
 
   const start = useMutation({
-    mutationFn: (ids: string[]) => crmApi.startLeads(ids),
+    mutationFn: (ids: string[]) => marketingApi.startLeads(ids),
     onSuccess: (d) => {
       setSelected(new Set());
       void qc.invalidateQueries({ queryKey: ['crm'] });
@@ -185,7 +185,7 @@ export function LeadsBrowser() {
         title: 'شروع دعوت ثبت شد',
         description: `${toFa(d.started)} سرنخ با تسک «تماس اول» به کارتابل اضافه شد${d.skipped ? ` — ${toFa(d.skipped)} نفر قبلاً در جریان بود` : ''}`,
       });
-      router.push('/crm/tasks');
+      router.push('/marketing/tasks');
     },
     onError: (e: Error) => toast({ title: 'شروع دعوت ناموفق', description: e.message, variant: 'destructive' }),
   });
@@ -346,10 +346,10 @@ export function LeadsBrowser() {
         </div>
       )}
 
-      {/* خروجی استخر — پشتیبان بدون دسته: راهنما */}
+      {/* خروجی استخر — کارشناس فروش بدون دسته: راهنما */}
       {view === 'pool' && me.data?.role === 'SUPPORTER' && (me.data.categoryNames?.length ?? 0) === 0 && (
         <p className="rounded-lg border border-dashed bg-amber-50/60 p-3 text-xs text-amber-700">
-          هنوز دسته/زیرگروهی به شما سپرده نشده — استخر خالی است. از مدیر بخواهید دامنهٔ شما را در «پشتیبان‌ها» تعیین کند.
+          هنوز دسته/زیرگروهی به شما سپرده نشده — استخر خالی است. از مدیر بخواهید دامنهٔ شما را در «کارشناسان فروش» تعیین کند.
         </p>
       )}
 
@@ -526,7 +526,7 @@ function LeadsTable({ rows, isManager }: { rows: LeadRow[]; isManager: boolean }
             <th className="py-2 text-right font-medium">تماس بعدی</th>
             <th className="py-2 text-center font-medium">آخرین رویداد</th>
             <th className="py-2 text-right font-medium">استان / شهر</th>
-            {isManager && <th className="py-2 text-right font-medium">پشتیبان</th>}
+            {isManager && <th className="py-2 text-right font-medium">کارشناس فروش</th>}
             <th className="py-2" />
           </tr>
         </thead>
@@ -568,7 +568,7 @@ function LeadsTable({ rows, isManager }: { rows: LeadRow[]; isManager: boolean }
                 </td>
               )}
               <td className="py-2 pl-2">
-                <Link href={`/crm/leads/${r.id}`} className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline">
+                <Link href={`/marketing/leads/${r.id}`} className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline">
                   پرونده <ChevronDown size={12} className="-rotate-90" />
                 </Link>
               </td>

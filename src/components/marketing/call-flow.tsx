@@ -6,7 +6,7 @@
  *    (موبایل: دکمهٔ تماس به‌جای نمایش شماره — خواستهٔ مالک ۳۰-۱۱)
  *  · RecordCallDialog — نتیجهٔ تماس: جواب نداد (می‌ماند در منتظرها) | جواب داد
  *    (زمان تماس بعدی: امروز/فردا/پس‌فردا/چند روز دیگر) | موافقت (لینک دعوت)
- *  · CatalogDialog — کاتالوگ فروشنده برای تسلط پشتیبان پیش از تماس
+ *  · CatalogDialog — کاتالوگ فروشنده برای تسلط کارشناس فروش پیش از تماس
  */
 
 import { useEffect, useState } from 'react';
@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { crmApi, scoreColor, type WaitingRow } from '@/lib/crm/client';
+import { marketingApi, scoreColor, type WaitingRow } from '@/lib/marketing/client';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -86,7 +86,7 @@ export function WaitingCard({
           <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">منتظر دعوت</Badge>
         )}
         {row.leadId && (
-          <Link href={`/crm/leads/${row.leadId}`} className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline">
+          <Link href={`/marketing/leads/${row.leadId}`} className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline">
             <FileText size={11} /> پرونده
           </Link>
         )}
@@ -174,7 +174,7 @@ export function RecordCallDialog({
 
   const record = useMutation({
     mutationFn: () =>
-      crmApi.recordCall({
+      marketingApi.recordCall({
         ...(target?.leadId ? { leadId: target.leadId } : {}),
         ...(target?.userId && !target.leadId ? { userId: target.userId } : {}),
         outcome,
@@ -350,7 +350,7 @@ export function CatalogDialog({
 }) {
   const cat = useQuery({
     queryKey: ['crm', 'catalog', userId],
-    queryFn: () => crmApi.catalog(userId),
+    queryFn: () => marketingApi.catalog(userId),
     enabled: open && !!userId,
     staleTime: 5 * 60_000,
   });

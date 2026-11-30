@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * مدیریت پشتیبان‌ها — فقط مدیر ارشد.
- * ساخت پشتیبان: نام + شماره + رمز اولیه + دسته‌های سپرده‌شده (ترکیبی از
+ * مدیریت کارشناسان فروش — فقط مدیر ارشد.
+ * ساخت کارشناس فروش: نام + شماره + رمز اولیه + دسته‌های سپرده‌شده (ترکیبی از
  * گروه‌های اصلی و زیرگروه‌ها — بدون محدودیت تعداد). بدون سهمیهٔ روزانه —
- * پشتیبان آزاد است هر روز هر تعداد که برسد تماس بگیرد (خواستهٔ مالک ۳۰-۱۱).
+ * کارشناس فروش آزاد است هر روز هر تعداد که برسد تماس بگیرد (خواستهٔ مالک ۳۰-۱۱).
  * روی هر گرهٔ درخت، شمار کاربرانِ همان گروه (زیردرخت) نمایش داده می‌شود تا
  * بار دعوت هر دسته پیش‌ از سپردن مشخص باشد؛ با انتخاب دسته‌ها، مجموع دقیق
  * کاربران/آگهی‌های دامنه به‌صورت زنده محاسبه می‌شود
- * (خواستهٔ مالک ۳۰-۱۱: «برای هر پشتیبان به میزان تواناییش تعداد تعیین کنم»).
+ * (خواستهٔ مالک ۳۰-۱۱: «برای هر کارشناس فروش به میزان تواناییش تعداد تعیین کنم»).
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { crmApi, type SupporterRow, type TaxonomyNode } from '@/lib/crm/client';
+import { marketingApi, type SupporterRow, type TaxonomyNode } from '@/lib/marketing/client';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -128,7 +128,7 @@ function CategoryPicker({
         </div>
       ))}
       {selected.size > 0 && (
-        <p className="pt-1 text-[10px] text-muted-foreground">{toFa(selected.size)} گره انتخاب شد — دامنهٔ دید پشتیبان = اجتماع زیردرخت‌های این‌ها</p>
+        <p className="pt-1 text-[10px] text-muted-foreground">{toFa(selected.size)} گره انتخاب شد — دامنهٔ دید کارشناس فروش = اجتماع زیردرخت‌های این‌ها</p>
       )}
     </div>
   );
@@ -154,7 +154,7 @@ function SupporterDialog({
       <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
-            <UserCog size={16} /> {editing ? `ویرایش ${editing.name}` : 'پشتیبان جدید'}
+            <UserCog size={16} /> {editing ? `ویرایش ${editing.name}` : 'کارشناس فروش جدید'}
           </DialogTitle>
         </DialogHeader>
         {open && <SupporterForm key={editing ? `edit-${editing.id}` : 'create'} tree={tree} counts={counts} editing={editing} onSaved={onSaved} onDone={() => onOpenChange(false)} />}
@@ -193,7 +193,7 @@ function SupporterForm({
   }, [cats]);
   const scope = useQuery({
     queryKey: ['crm', 'scope-size', debouncedCats.join(',')],
-    queryFn: () => crmApi.scopeSize(debouncedCats),
+    queryFn: () => marketingApi.scopeSize(debouncedCats),
     enabled: debouncedCats.length > 0,
     staleTime: 5 * 60_000,
   });
@@ -201,11 +201,11 @@ function SupporterForm({
   const save = useMutation({
     mutationFn: async () => {
       const body = { name, phone, ...(password ? { password } : {}), categoryIds: [...cats], note, isActive: active };
-      if (editing) return crmApi.updateSupporter(editing.id, body);
-      return crmApi.createSupporter(body);
+      if (editing) return marketingApi.updateSupporter(editing.id, body);
+      return marketingApi.createSupporter(body);
     },
     onSuccess: () => {
-      toast({ title: editing ? 'پشتیبان به‌روز شد' : 'پشتیبان ثبت شد', description: 'حساب ورود (role=SUPPORTER) و کد رفرالش آماده است' });
+      toast({ title: editing ? 'کارشناس فروش به‌روز شد' : 'کارشناس فروش ثبت شد', description: 'حساب ورود (role=SUPPORTER) و کد رفرالش آماده است' });
       onSaved();
       onDone();
     },
@@ -217,7 +217,7 @@ function SupporterForm({
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-xs">نام پشتیبان</Label>
+              <Label className="text-xs">نام کارشناس فروش</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-8 text-xs" placeholder="مثلاً: رضا محمدی" />
             </div>
             <div>
@@ -255,7 +255,7 @@ function SupporterForm({
                     <span>{toFa(scope.data.ads)} آگهی در این دسته‌ها</span>
                     <span className="text-emerald-300">|</span>
                     <span className="flex items-center gap-1">
-                      <Phone size={11} /> پشتیبان آزادانه هر روز هر تعداد که برسد تماس می‌گیرد — سهمیه/سقفی نیست
+                      <Phone size={11} /> کارشناس فروش آزادانه هر روز هر تعداد که برسد تماس می‌گیرد — سهمیه/سقفی نیست
                     </span>
                   </p>
                   <p className="text-[9px] leading-4 text-emerald-600/80">
@@ -279,7 +279,7 @@ function SupporterForm({
             </div>
           )}
           <p className="rounded-lg bg-secondary/50 p-2.5 text-[10px] leading-5 text-muted-foreground">
-            با ثبت، حساب ورود با نقش SUPPORTER ساخته می‌شود (username = همین شماره؛ رمز را به خودش بدهید تا در /admin/login وارد شود و فقط همین CRM را ببیند)؛
+            با ثبت، حساب ورود با نقش SUPPORTER ساخته می‌شود (username = همین شماره؛ رمز را به خودش بدهید تا در /admin/login وارد شود و فقط همین پنل بازاریابی را ببیند)؛
             کد رفرال یکتا هم برای لینک دعوتش ساخته می‌شود.
           </p>
         </div>
@@ -296,11 +296,11 @@ function SupporterForm({
 export function SupportersManager() {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const supporters = useQuery({ queryKey: ['crm', 'supporters'], queryFn: crmApi.supporters });
-  const taxonomy = useQuery({ queryKey: ['crm', 'taxonomy'], queryFn: crmApi.taxonomy, staleTime: 10 * 60_000 });
-  const counts = useQuery({ queryKey: ['crm', 'taxonomy', 'counts'], queryFn: crmApi.taxonomyCounts, staleTime: 2 * 60_000 });
-  /** دامنهٔ هر پشتیبان — جدا از لیست تا کارت‌ها فوری بیایند و شمارش‌ها بعد از حساب‌های سنگین برسند */
-  const scopes = useQuery({ queryKey: ['crm', 'supporter-scopes'], queryFn: crmApi.supporterScopes, staleTime: 2 * 60_000, enabled: (supporters.data ?? []).length > 0 });
+  const supporters = useQuery({ queryKey: ['crm', 'supporters'], queryFn: marketingApi.supporters });
+  const taxonomy = useQuery({ queryKey: ['crm', 'taxonomy'], queryFn: marketingApi.taxonomy, staleTime: 10 * 60_000 });
+  const counts = useQuery({ queryKey: ['crm', 'taxonomy', 'counts'], queryFn: marketingApi.taxonomyCounts, staleTime: 2 * 60_000 });
+  /** دامنهٔ هر کارشناس فروش — جدا از لیست تا کارت‌ها فوری بیایند و شمارش‌ها بعد از حساب‌های سنگین برسند */
+  const scopes = useQuery({ queryKey: ['crm', 'supporter-scopes'], queryFn: marketingApi.supporterScopes, staleTime: 2 * 60_000, enabled: (supporters.data ?? []).length > 0 });
 
   const countsMap = useMemo(() => new Map((counts.data?.nodes ?? []).map((n) => [n.id, { users: n.users, ads: n.ads }])), [counts.data]);
 
@@ -308,9 +308,9 @@ export function SupportersManager() {
   const [editing, setEditing] = useState<SupporterRow | null>(null);
 
   const deactivate = useMutation({
-    mutationFn: (id: string) => crmApi.removeSupporter(id),
+    mutationFn: (id: string) => marketingApi.removeSupporter(id),
     onSuccess: () => {
-      toast({ title: 'پشتیبان غیرفعال شد', description: 'سرنخ‌هایش به استخر برگشتند (تاریخچه محفوظ است)' });
+      toast({ title: 'کارشناس فروش غیرفعال شد', description: 'سرنخ‌هایش به استخر برگشتند (تاریخچه محفوظ است)' });
       void qc.invalidateQueries({ queryKey: ['crm'] });
     },
     onError: (e: Error) => toast({ title: 'خطا', description: e.message, variant: 'destructive' }),
@@ -329,16 +329,16 @@ export function SupportersManager() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-lg font-extrabold">پشتیبان‌ها</h1>
+          <h1 className="text-lg font-extrabold">کارشناسان فروش</h1>
           <p className="text-xs text-muted-foreground">تیم دعوت — دامنهٔ دسته‌ها و کد رفرال هر کدام</p>
           {counts.data && (
             <p className="mt-0.5 text-[10px] text-muted-foreground">
-              کل استخر دعوت: <b className="text-emerald-700">{toFa(counts.data.total.users)} کاربر</b> فعالِ دارای آگهی در {toFa(counts.data.total.ads)} آگهی — تقسیمش را بین پشتیبان‌ها زیر می‌بینید
+              کل استخر دعوت: <b className="text-emerald-700">{toFa(counts.data.total.users)} کاربر</b> فعالِ دارای آگهی در {toFa(counts.data.total.ads)} آگهی — تقسیمش را بین کارشناسان فروش زیر می‌بینید
             </p>
           )}
         </div>
         <Button className="gap-1.5 bg-emerald-600 hover:bg-emerald-700" onClick={() => { setEditing(null); setDialogOpen(true); }}>
-          <Plus size={15} /> پشتیبان جدید
+          <Plus size={15} /> کارشناس فروش جدید
         </Button>
       </div>
 
@@ -348,7 +348,7 @@ export function SupportersManager() {
         <Card>
           <CardContent className="grid place-items-center gap-2 p-10 text-center">
             <UserCog className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm font-bold">هنوز پشتیبانی ثبت نشده</p>
+            <p className="text-sm font-bold">هنوز کارشناس فروشی ثبت نشده</p>
             <p className="text-xs text-muted-foreground">اولین هم‌تیمی‌تان را با دسته‌های مشخص ثبت کنید تا شروع کنیم.</p>
           </CardContent>
         </Card>
@@ -389,7 +389,7 @@ export function SupportersManager() {
                     )}
                   </div>
 
-                  {/* دامنهٔ دید این پشتیبان — برنامه‌ریزی بار دعوت */}
+                  {/* دامنهٔ دید این کارشناس فروش — برنامه‌ریزی بار دعوت */}
                   <div className={cn('flex items-center justify-between rounded-md border px-2.5 py-1.5 text-[11px]', sc ? 'border-emerald-200/70 bg-emerald-50/50' : 'bg-secondary/40')}>
                     <span className="text-muted-foreground">دامنهٔ دید</span>
                     {sc ? (

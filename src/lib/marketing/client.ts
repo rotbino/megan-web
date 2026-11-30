@@ -1,19 +1,19 @@
 /**
- * کلاینت API سی‌آرام دعوت — بخش CRM اپ (پشت بک‌اند megan-back).
+ * کلاینت API پنل بازاریابی — بخش بازاریابی اپ (پشت بک‌اند megan-back).
  *
- *  • همان نشست پنل مدیریت (توکن imach:admin-token) — مدیر ارشد و پشتیبان‌ها
- *  • مدیر می‌تواند با هدر x-crm-supporter به‌جای یک پشتیبان خاص بازی کند
- *    (انتخاب در localStorage «crm:acting-supporter» ذخیره می‌شود)
+ *  • همان نشست پنل مدیریت (توکن imach:admin-token) — مدیر ارشد و کارشناسان فروش
+ *  • مدیر می‌تواند با هدر x-marketing-supporter به‌جای یک کارشناس فروش خاص بازی کند
+ *    (انتخاب در localStorage «marketing:acting-supporter» ذخیره می‌شود)
  *  • قرارداد پاسخ: { status: true, data } — مثل بقیهٔ اپ
  */
 
 import { resolveBackendUrl } from '@/lib/backend-url';
 
 const ADMIN_TOKEN_KEY = 'imach:admin-token';
-/** هدر بازیِ مدیر به‌جای پشتیبان — مقدار: id پشتیبان یا «none» برای دید مدیر */
-const ACTING_KEY = 'crm:acting-supporter';
+/** هدر بازیِ مدیر به‌جای کارشناس فروش — مقدار: id کارشناس فروش یا «none» برای دید مدیر */
+const ACTING_KEY = 'marketing:acting-supporter';
 
-export const CRM_API_BASE = `${resolveBackendUrl().replace(/\/+$/, '')}/api/v1/crm`;
+export const MARKETING_API_BASE = `${resolveBackendUrl().replace(/\/+$/, '')}/api/v1/marketing`;
 
 export function actingSupporterId(): string | null {
   try {
@@ -32,7 +32,7 @@ export function setActingSupporterId(id: string | null): void {
   }
 }
 
-async function crmFetch(path: string, body?: unknown, method?: string): Promise<Response> {
+async function marketingFetch(path: string, body?: unknown, method?: string): Promise<Response> {
   let token = '';
   let acting: string | null = null;
   try {
@@ -42,12 +42,12 @@ async function crmFetch(path: string, body?: unknown, method?: string): Promise<
     /* SSR */
   }
   const m = method ?? (body !== undefined ? 'POST' : 'GET');
-  return fetch(`${CRM_API_BASE}${path}`, {
+  return fetch(`${MARKETING_API_BASE}${path}`, {
     method: m,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(acting ? { 'x-crm-supporter': acting } : {}),
+      ...(acting ? { 'x-marketing-supporter': acting } : {}),
     },
     ...(m === 'GET' || m === 'HEAD' ? {} : { body: body === undefined ? '{}' : JSON.stringify(body) }),
     cache: 'no-store',
@@ -62,7 +62,7 @@ async function json<T>(res: Response): Promise<T> {
 
 /* ─────────────────── تایپ‌ها (آینهٔ بک‌اند) ─────────────────── */
 
-export interface CrmMe {
+export interface MarketingMe {
   role: 'MANAGER' | 'SUPPORTER';
   supporterId: string | null;
   name: string;
@@ -225,7 +225,7 @@ export interface LeadDetail {
   imports: { status: string; mode: string; finishedAt: string | null; createdAt: string }[];
 }
 
-export interface CrmOverview {
+export interface MarketingOverview {
   funnel: Record<string, number>;
   tasks: { overdue: number; today: number; upcoming: number };
   callsToday: number;
@@ -266,7 +266,7 @@ export interface SupporterRow {
   stats: { leads: number; active: number; openTasks: number; callsToday: number; callsTotal: number; referred: number };
 }
 
-export interface CrmReport {
+export interface MarketingReport {
   generatedAt: string;
   scoped: boolean;
   funnel: { stage: string; label: string; count: number }[];
@@ -298,6 +298,58 @@ export interface ScopeSize {
   nodes: number;
 }
 
+
+/** ردیف زیرمجموعه — کاربر ثبت‌نام‌شده با لینک دعوت کارشناس (۱-۱۲) */
+export interface TeamMemberRow {
+  id: string;
+  phone: string;
+  name: string;
+  provinceName: string | null;
+  cityName: string | null;
+  createdAt: string;
+  packageTitle: string | null;
+  purchasesTotal: number;
+  earnedFrom: number;
+}
+
+export interface TeamResult {
+  rows: TeamMemberRow[];
+  commissionPercent: number;
+  referral: { code: string | null; link: string };
+}
+
+/** ردیف تاریخچهٔ کیف پول — درآمد یا برداشت */
+export interface WalletHistoryRow {
+  id: string;
+  kind: 'EARNING' | 'WITHDRAWAL';
+  title: string;
+  amount: number;
+  incoming: boolean;
+  status?: 'pending' | 'approved' | 'rejected';
+  at: string;
+}
+
+export interface WalletResult {
+  balance: number;
+  available: number;
+  pendingWithdrawals: number;
+  commissionPercent: number;
+  earnedTotal: number;
+  history: WalletHistoryRow[];
+}
+
+/** درخواست برداشت مدیر — صف تأیید کارت‌به‌کارت */
+export interface WithdrawalRow {
+  id: string;
+  amount: number;
+  status: string;
+  note: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  expert: { id: string; name: string; phone: string };
+  balance: number;
+}
+
 export interface PoolFilters {
   q?: string;
   page?: number;
@@ -324,71 +376,85 @@ function qs(params: Record<string, unknown>): string {
   return s ? `?${s}` : '';
 }
 
-export const crmApi = {
-  me: () => crmFetch('/me').then((r) => json<CrmMe>(r)),
+export const marketingApi = {
+  me: () => marketingFetch('/me').then((r) => json<MarketingMe>(r)),
 
-  overview: () => crmFetch('/overview').then((r) => json<CrmOverview>(r)),
+  overview: () => marketingFetch('/overview').then((r) => json<MarketingOverview>(r)),
 
-  pool: (f: PoolFilters) => crmFetch(`/pool${qs(f as Record<string, unknown>)}`).then((r) => json<PoolResult>(r)),
+  pool: (f: PoolFilters) => marketingFetch(`/pool${qs(f as Record<string, unknown>)}`).then((r) => json<PoolResult>(r)),
 
-  startLeads: (userIds: string[]) => crmFetch('/leads/start', { userIds }).then((r) => json<{ started: number; skipped: number }>(r)),
+  startLeads: (userIds: string[]) => marketingFetch('/leads/start', { userIds }).then((r) => json<{ started: number; skipped: number }>(r)),
 
   leads: (o: { stage?: string; supporter?: string; page?: number; pageSize?: number; sort?: string }) =>
-    crmFetch(`/leads${qs(o as Record<string, unknown>)}`).then((r) => json<LeadsResult>(r)),
+    marketingFetch(`/leads${qs(o as Record<string, unknown>)}`).then((r) => json<LeadsResult>(r)),
 
-  lead: (id: string) => crmFetch(`/leads/${id}`).then((r) => json<LeadDetail>(r)),
+  lead: (id: string) => marketingFetch(`/leads/${id}`).then((r) => json<LeadDetail>(r)),
 
-  note: (id: string, text: string) => crmFetch(`/leads/${id}/note`, { text }).then((r) => json<{ ok: true }>(r)),
+  note: (id: string, text: string) => marketingFetch(`/leads/${id}/note`, { text }).then((r) => json<{ ok: true }>(r)),
 
   /** کاربران منتظر دعوت — حداکثر ۱۰ نفر با بالاترین امتیاز؛ فیلتر استان/شهر */
   waiting: (f: { provinceId?: number; cityId?: number } = {}) =>
-    crmFetch(`/waiting${qs(f as Record<string, unknown>)}`).then((r) => json<WaitingResult>(r)),
+    marketingFetch(`/waiting${qs(f as Record<string, unknown>)}`).then((r) => json<WaitingResult>(r)),
 
   /** ثبت نتیجهٔ تماس — جریان ساده: جواب نداد / جواب داد (+زمان بعدی) / موافقت (لینک) */
   recordCall: (body: { leadId?: string; userId?: string; outcome: 'NO_ANSWER' | 'ANSWERED' | 'AGREED' | 'REFUSED' | 'CALL_LATER' | 'OPT_OUT'; text?: string; days?: number }) =>
-    crmFetch('/call', body).then((r) => json<RecordCallResult>(r)),
+    marketingFetch('/call', body).then((r) => json<RecordCallResult>(r)),
 
   /** کاتالوگ فروشنده — پیش از تماس */
-  catalog: (userId: string) => crmFetch(`/catalog/${userId}`).then((r) => json<CatalogResult>(r)),
+  catalog: (userId: string) => marketingFetch(`/catalog/${userId}`).then((r) => json<CatalogResult>(r)),
 
-  smsLink: (id: string) => crmFetch(`/leads/${id}/sms-link`).then((r) => json<{ ok: true; text: string }>(r)),
+  smsLink: (id: string) => marketingFetch(`/leads/${id}/sms-link`).then((r) => json<{ ok: true; text: string }>(r)),
 
-  account: (id: string, active: boolean) => crmFetch(`/leads/${id}/account`, { active }).then((r) => json<{ ok: true; isActive: boolean }>(r)),
+  account: (id: string, active: boolean) => marketingFetch(`/leads/${id}/account`, { active }).then((r) => json<{ ok: true; isActive: boolean }>(r)),
 
-  tasks: (includeSuggestions = false) => crmFetch(`/tasks${qs({ includeSuggestions })}`).then((r) => json<TasksResult>(r)),
+  tasks: (includeSuggestions = false) => marketingFetch(`/tasks${qs({ includeSuggestions })}`).then((r) => json<TasksResult>(r)),
 
   /** شمارش کارتابل — برای نشان قرمز منو */
-  taskCounts: () => crmFetch('/tasks/count').then((r) => json<TaskCounts>(r)),
+  taskCounts: () => marketingFetch('/tasks/count').then((r) => json<TaskCounts>(r)),
 
-  taskDone: (id: string, result?: string) => crmFetch(`/tasks/${id}/done`, { result }).then((r) => json<{ ok: true }>(r)),
+  taskDone: (id: string, result?: string) => marketingFetch(`/tasks/${id}/done`, { result }).then((r) => json<{ ok: true }>(r)),
 
-  taskCancel: (id: string) => crmFetch(`/tasks/${id}/cancel`, undefined, 'POST').then((r) => json<{ ok: true }>(r)),
+  taskCancel: (id: string) => marketingFetch(`/tasks/${id}/cancel`, undefined, 'POST').then((r) => json<{ ok: true }>(r)),
 
-  notifications: () => crmFetch('/notifications').then((r) => json<{ rows: NotificationRow[]; unread: number }>(r)),
+  notifications: () => marketingFetch('/notifications').then((r) => json<{ rows: NotificationRow[]; unread: number }>(r)),
 
-  notificationsRead: (ids?: string[], all = false) => crmFetch('/notifications/read', { ids, all }).then((r) => json<{ ok: true }>(r)),
+  notificationsRead: (ids?: string[], all = false) => marketingFetch('/notifications/read', { ids, all }).then((r) => json<{ ok: true }>(r)),
 
-  sync: () => crmFetch('/sync', undefined, 'POST').then((r) => json<{ checked: number; advanced: number; notified: number }>(r)),
+  sync: () => marketingFetch('/sync', undefined, 'POST').then((r) => json<{ checked: number; advanced: number; notified: number }>(r)),
 
-  reports: () => crmFetch('/reports/overview').then((r) => json<CrmReport>(r)),
+  reports: () => marketingFetch('/reports/overview').then((r) => json<MarketingReport>(r)),
 
-  taxonomy: () => crmFetch('/taxonomy').then((r) => json<TaxonomyNode[]>(r)),
+  taxonomy: () => marketingFetch('/taxonomy').then((r) => json<TaxonomyNode[]>(r)),
 
-  taxonomyCounts: () => crmFetch('/taxonomy/counts').then((r) => json<TaxonomyCounts>(r)),
+  taxonomyCounts: () => marketingFetch('/taxonomy/counts').then((r) => json<TaxonomyCounts>(r)),
 
-  scopeSize: (categoryIds: number[]) => crmFetch('/taxonomy/scope-size', { categoryIds }).then((r) => json<ScopeSize>(r)),
+  scopeSize: (categoryIds: number[]) => marketingFetch('/taxonomy/scope-size', { categoryIds }).then((r) => json<ScopeSize>(r)),
 
-  supporterScopes: () => crmFetch('/supporters/scope-sizes').then((r) => json<Record<string, { users: number; ads: number }>>(r)),
+  supporterScopes: () => marketingFetch('/supporters/scope-sizes').then((r) => json<Record<string, { users: number; ads: number }>>(r)),
 
-  supporters: () => crmFetch('/supporters').then((r) => json<SupporterRow[]>(r)),
+  supporters: () => marketingFetch('/supporters').then((r) => json<SupporterRow[]>(r)),
 
   createSupporter: (body: { name: string; phone: string; password?: string; categoryIds?: number[]; dailyTarget?: number; note?: string }) =>
-    crmFetch('/supporters', body).then((r) => json<SupporterRow>(r)),
+    marketingFetch('/supporters', body).then((r) => json<SupporterRow>(r)),
 
   updateSupporter: (id: string, body: { name?: string; phone?: string; password?: string; categoryIds?: number[]; dailyTarget?: number; isActive?: boolean; note?: string | null }) =>
-    crmFetch(`/supporters/${id}`, body, 'PATCH').then((r) => json<SupporterRow>(r)),
+    marketingFetch(`/supporters/${id}`, body, 'PATCH').then((r) => json<SupporterRow>(r)),
 
-  removeSupporter: (id: string) => crmFetch(`/supporters/${id}`, undefined, 'DELETE').then((r) => json<{ ok: true }>(r)),
+  removeSupporter: (id: string) => marketingFetch(`/supporters/${id}`, undefined, 'DELETE').then((r) => json<{ ok: true }>(r)),
+
+  /* ─────────────── زیرمجموعه من + کیف پول (۱-۱۲) ─────────────── */
+
+  myTeam: () => marketingFetch('/my-team').then((r) => json<TeamResult>(r)),
+
+  myWallet: () => marketingFetch('/my-wallet').then((r) => json<WalletResult>(r)),
+
+  withdraw: (amount: number) => marketingFetch('/my-wallet/withdraw', { amount }).then((r) => json<{ id: string; amount: number; status: string }>(r)),
+
+  withdrawals: (status?: string) => marketingFetch(`/withdrawals${status ? `?status=${status}` : ''}`).then((r) => json<{ rows: WithdrawalRow[] }>(r)),
+
+  reviewWithdrawal: (id: string, approve: boolean, note?: string) =>
+    marketingFetch(`/withdrawals/${id}/review`, { approve, note }).then((r) => json<{ id: string; status: string }>(r)),
+
 };
 
 /* ─────────────────── ثابت‌های مشترک UI ─────────────────── */
@@ -427,7 +493,7 @@ export const TASK_TYPE_LABEL: Record<string, string> = {
   OTHER: 'سایر',
 };
 
-/** زمان‌های تماس بعدی — انتخاب سادهٔ پشتیبان (خواستهٔ مالک ۳۰-۱۱) */
+/** زمان‌های تماس بعدی — انتخاب سادهٔ کارشناس فروش (خواستهٔ مالک ۳۰-۱۱) */
 export const NEXT_CALL_OPTIONS = [
   { v: 0, label: 'امروز' },
   { v: 1, label: 'فردا' },

@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * کارتابل روزانهٔ پشتیبان — تسک‌های سر‌رسی/امروز/آینده (تا انجام نشوند
+ * کارتابل روزانهٔ کارشناس فروش — تسک‌های سر‌رسی/امروز/آینده (تا انجام نشوند
  * می‌مانند) + «پیشنهاد تماس امروز» = سرِ «کاربران منتظر دعوت» (۱۰ نفر —
  * با هر ثبت نتیجه، نفر بعدی جایگزین می‌شود). بدون سهمیه/سقف روزانه
- * (خواستهٔ مالک ۳۰-۱۱: از صفر تا هر چند نفر که پشتیبان برسد).
+ * (خواستهٔ مالک ۳۰-۱۱: از صفر تا هر چند نفر که کارشناس فروش برسد).
  */
 
 import { useState } from 'react';
@@ -14,8 +14,8 @@ import { ArrowLeft, CalendarClock, ClipboardEdit, Loader2, Phone, PhoneForwarded
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { crmApi, STAGE_COLOR, type TaskRow } from '@/lib/crm/client';
-import { RecordCallDialog, WaitingCard } from '@/components/crm/call-flow';
+import { marketingApi, STAGE_COLOR, type TaskRow } from '@/lib/marketing/client';
+import { RecordCallDialog, WaitingCard } from '@/components/marketing/call-flow';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -23,7 +23,7 @@ function TaskCard({ title, tasks, tone }: { title: string; tasks: TaskRow[]; ton
   const qc = useQueryClient();
   const [record, setRecord] = useState<TaskRow | null>(null);
   const cancel = useMutation({
-    mutationFn: (t: TaskRow) => crmApi.taskCancel(t.id),
+    mutationFn: (t: TaskRow) => marketingApi.taskCancel(t.id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['crm', 'tasks'] });
       void qc.invalidateQueries({ queryKey: ['crm', 'task-counts'] });
@@ -45,7 +45,7 @@ function TaskCard({ title, tasks, tone }: { title: string; tasks: TaskRow[]; ton
           return (
             <div key={t.id} className={cn('flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs', overdue && 'border-rose-200 bg-rose-50/40')}>
               <div className="min-w-0 flex-1">
-                <Link href={`/crm/leads/${t.leadId}`} className="flex items-center gap-1.5 hover:text-primary">
+                <Link href={`/marketing/leads/${t.leadId}`} className="flex items-center gap-1.5 hover:text-primary">
                   <span className="truncate font-bold">{t.leadName}</span>
                   <span className="hidden text-[10px] font-normal text-muted-foreground sm:inline" dir="ltr">{t.leadPhone}</span>
                 </Link>
@@ -102,7 +102,7 @@ function TaskCard({ title, tasks, tone }: { title: string; tasks: TaskRow[]; ton
 }
 
 export function Worklist() {
-  const tasks = useQuery({ queryKey: ['crm', 'tasks', true], queryFn: () => crmApi.tasks(true) });
+  const tasks = useQuery({ queryKey: ['crm', 'tasks', true], queryFn: () => marketingApi.tasks(true) });
 
   if (tasks.isLoading) {
     return <div className="grid min-h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
@@ -117,7 +117,7 @@ export function Worklist() {
           <h1 className="text-lg font-extrabold">کارتابل</h1>
           <p className="text-xs text-muted-foreground">کارها تا انجام نشوند همین‌جا می‌مانند — سر‌رسی‌ها بالا می‌مانند</p>
         </div>
-        {/* تماس‌های امروز — بدون سهمیه؛ هر تعداد که پشتیبان برسد آزاد است */}
+        {/* تماس‌های امروز — بدون سهمیه؛ هر تعداد که کارشناس فروش برسد آزاد است */}
         <Badge variant="outline" className="gap-1.5 border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700">
           <Phone size={13} /> تماس‌های امروز: {toFa(t.callsToday)}
         </Badge>
@@ -137,7 +137,7 @@ export function Worklist() {
               <span className="flex items-center gap-2">
                 <PhoneForwarded size={15} className="text-emerald-600" /> پیشنهاد تماس امروز — منتظر دعوت
               </span>
-              <Link href="/crm/waiting" className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline">
+              <Link href="/marketing/waiting" className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline">
                 لیست کامل و فیلتر شهر <ArrowLeft size={12} />
               </Link>
             </CardTitle>

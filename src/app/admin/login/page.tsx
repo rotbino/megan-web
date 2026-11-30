@@ -25,7 +25,7 @@ export default function AdminLoginPage() {
   useEffect(() => {
     if (getAdminToken()) {
       void fetchAdminMe().then((me) => {
-        router.replace(me?.role === 'SUPPORTER' ? '/crm' : '/admin');
+        router.replace(me?.role === 'SUPPORTER' ? '/marketing' : '/admin');
       });
       return;
     }
@@ -47,8 +47,8 @@ export default function AdminLoginPage() {
     setPending(true);
     try {
       const profile = await adminLogin(username.trim(), password);
-      // پشتیبان‌های CRM بعد از ورود مستقیم به پنل دعوت می‌روند (۳۰-۱۱)
-      router.replace(profile.role === 'SUPPORTER' ? '/crm' : '/admin');
+      // کارشناسان فروشی CRM بعد از ورود مستقیم به پنل دعوت می‌روند (۳۰-۱۱)
+      router.replace(profile.role === 'SUPPORTER' ? '/marketing' : '/admin');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ورود ناموفق بود — دوباره تلاش کنید.');
       setPending(false);

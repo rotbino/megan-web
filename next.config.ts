@@ -132,6 +132,15 @@ const nextConfig: NextConfig = {
         destination: "/panel/my-requests",
         permanent: false,
       },
+      // «بازاریابی/زیرمجموعه» از پنل کاربران عادی حذف و منتقل شد به پنل
+      // بازاریابی کارشناسان فروش (خواستهٔ مالک ۱-۱۲): /marketing/team +
+      // /marketing/wallet — مسیر قدیمی به پنل کاربر هدایت می‌شود (سطح سرور،
+      // مستقل از احراز/هیدریشن پوستهٔ پنل)
+      {
+        source: "/panel/affiliate",
+        destination: "/panel",
+        permanent: false,
+      },
     ];
   },
   images: {

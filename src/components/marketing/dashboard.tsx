@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * نمای کلی CRM — دید مدیر: قیف دعوت، کارتابل امروز، تماس‌های امروز، آخرین
- * رویدادهای کاربران دعوت‌شده و عملکرد تیم پشتیبان‌ها.
- * پشتیبان‌ها به کارتابلشان هدایت می‌شوند (خواستهٔ مالک ۳۰-۱۱ — گزارش برای آن‌ها کافی است).
+ * نمای کلی پنل بازاریابی — دید مدیر: قیف دعوت، کارتابل امروز، تماس‌های امروز، آخرین
+ * رویدادهای کاربران دعوت‌شده و عملکرد تیم کارشناسان فروش.
+ * کارشناسان فروش به کارتابلشان هدایت می‌شوند (خواستهٔ مالک ۳۰-۱۱ — گزارش برای آن‌ها کافی است).
  */
 
 import { useEffect } from 'react';
@@ -23,7 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { crmApi, STAGES, STAGE_COLOR, STAGE_LABEL, type TaskRow } from '@/lib/crm/client';
+import { marketingApi, STAGES, STAGE_COLOR, STAGE_LABEL, type TaskRow } from '@/lib/marketing/client';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -36,7 +36,7 @@ function FunnelStrip({ funnel, total }: { funnel: Record<string, number>; total:
       {stages.map((s) => (
         <Link
           key={s}
-          href={`/crm/leads?stage=${s}`}
+          href={`/marketing/leads?stage=${s}`}
           className={cn(
             'group rounded-xl border p-3 transition-shadow hover:shadow-md',
             STAGE_COLOR[s],
@@ -50,7 +50,7 @@ function FunnelStrip({ funnel, total }: { funnel: Record<string, number>; total:
         </Link>
       ))}
       {total > 0 && (funnel['OPTED_OUT'] ?? 0) > 0 && (
-        <Link href="/crm/leads?stage=OPTED_OUT" className={cn('rounded-xl border p-3 transition-shadow hover:shadow-md', STAGE_COLOR.OPTED_OUT)}>
+        <Link href="/marketing/leads?stage=OPTED_OUT" className={cn('rounded-xl border p-3 transition-shadow hover:shadow-md', STAGE_COLOR.OPTED_OUT)}>
           <p className="text-[11px] font-medium opacity-80">{STAGE_LABEL.OPTED_OUT}</p>
           <p className="mt-1 text-xl font-extrabold">{toFa(funnel['OPTED_OUT'] ?? 0)}</p>
           <p className="mt-2 text-[10px] opacity-70">درخواست غیرفعال‌سازی — آگهی‌ها پنهان</p>
@@ -66,7 +66,7 @@ function TaskLine({ t, onDone, busy }: { t: TaskRow; onDone: (t: TaskRow) => voi
   return (
     <div className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-xs">
       <div className="min-w-0 flex-1">
-        <Link href={`/crm/leads/${t.leadId}`} className="flex items-center gap-1.5 font-bold hover:text-primary">
+        <Link href={`/marketing/leads/${t.leadId}`} className="flex items-center gap-1.5 font-bold hover:text-primary">
           <span className="truncate">{t.leadName}</span>
           <span className="text-[10px] font-normal text-muted-foreground" dir="ltr">{t.leadPhone}</span>
         </Link>
@@ -87,26 +87,26 @@ function TaskLine({ t, onDone, busy }: { t: TaskRow; onDone: (t: TaskRow) => voi
   );
 }
 
-export function CrmDashboard() {
+export function MarketingDashboard() {
   const qc = useQueryClient();
   const router = useRouter();
 
-  const me = useQuery({ queryKey: ['crm', 'me'], queryFn: crmApi.me });
+  const me = useQuery({ queryKey: ['crm', 'me'], queryFn: marketingApi.me });
   const overview = useQuery({
     queryKey: ['crm', 'overview'],
-    queryFn: crmApi.overview,
+    queryFn: marketingApi.overview,
     refetchInterval: 60_000,
   });
 
-  /* پشتیبان‌ها داشبورد نمی‌بینند — خانه‌شان کارتابل است */
+  /* کارشناسان فروش داشبورد نمی‌بینند — خانه‌شان کارتابل است */
   useEffect(() => {
-    if (me.data?.role === 'SUPPORTER') router.replace('/crm/tasks');
+    if (me.data?.role === 'SUPPORTER') router.replace('/marketing/tasks');
   }, [me.data?.role, router]);
 
-  const tasks = useQuery({ queryKey: ['crm', 'tasks', true], queryFn: () => crmApi.tasks(true) });
+  const tasks = useQuery({ queryKey: ['crm', 'tasks', true], queryFn: () => marketingApi.tasks(true) });
 
   const doneTask = useMutation({
-    mutationFn: (t: TaskRow) => crmApi.taskDone(t.id, 'انجام شد'),
+    mutationFn: (t: TaskRow) => marketingApi.taskDone(t.id, 'انجام شد'),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['crm', 'tasks'] });
       void qc.invalidateQueries({ queryKey: ['crm', 'overview'] });
@@ -163,7 +163,7 @@ export function CrmDashboard() {
           <CardContent>
             <p className="text-2xl font-extrabold">{toFa(o.callsToday)}</p>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              بدون سقف — هر تعداد که پشتیبان‌ها بتوانند؛ محدودیتی نیست.
+              بدون سقف — هر تعداد که کارشناسان فروش بتوانند؛ محدودیتی نیست.
             </p>
           </CardContent>
         </Card>
@@ -175,15 +175,15 @@ export function CrmDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1.5 text-xs">
-            <Link href="/crm/tasks" className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-secondary/60">
+            <Link href="/marketing/tasks" className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-secondary/60">
               <span className="text-rose-600">سررسی</span>
               <b>{toFa(o.tasks.overdue)}</b>
             </Link>
-            <Link href="/crm/tasks" className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-secondary/60">
+            <Link href="/marketing/tasks" className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-secondary/60">
               <span>امروز</span>
               <b>{toFa(o.tasks.today)}</b>
             </Link>
-            <Link href="/crm/tasks" className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-secondary/60">
+            <Link href="/marketing/tasks" className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-secondary/60">
               <span className="text-muted-foreground">آینده</span>
               <b>{toFa(o.tasks.upcoming)}</b>
             </Link>
@@ -249,7 +249,7 @@ export function CrmDashboard() {
                   <TaskLine key={t.id} t={t} onDone={(x) => doneTask.mutate(x)} busy={doneTask.isPending} />
                 ))}
                 {(tasks.data.overdue.length > 3 || tasks.data.today.length > 5) && (
-                  <Link href="/crm/tasks" className="flex items-center justify-center gap-1 rounded-md py-1.5 text-xs font-bold text-primary hover:underline">
+                  <Link href="/marketing/tasks" className="flex items-center justify-center gap-1 rounded-md py-1.5 text-xs font-bold text-primary hover:underline">
                     همهٔ کارها <ArrowLeft size={14} />
                   </Link>
                 )}
@@ -295,7 +295,7 @@ export function CrmDashboard() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b text-muted-foreground">
-                    <th className="py-2 pr-2 text-right font-medium">پشتیبان</th>
+                    <th className="py-2 pr-2 text-right font-medium">کارشناس فروش</th>
                     <th className="py-2 text-center font-medium">سرنخ‌ها</th>
                     <th className="py-2 text-center font-medium">فعال‌شده</th>
                     <th className="py-2 text-center font-medium">تماس امروز</th>
@@ -315,8 +315,8 @@ export function CrmDashboard() {
                 </tbody>
               </table>
             </div>
-            <Link href="/crm/supporters" className="mt-2 flex items-center justify-center gap-1 rounded-md py-1.5 text-xs font-bold text-primary hover:underline">
-              مدیریت پشتیبان‌ها و دامنه‌ها <ArrowLeft size={14} />
+            <Link href="/marketing/supporters" className="mt-2 flex items-center justify-center gap-1 rounded-md py-1.5 text-xs font-bold text-primary hover:underline">
+              مدیریت کارشناسان فروش و دامنه‌ها <ArrowLeft size={14} />
             </Link>
           </CardContent>
         </Card>

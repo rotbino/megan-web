@@ -20,7 +20,6 @@ import {
   BookMarked,
   FileText,
   Medal,
-  Megaphone,
   MessageSquare,
   Package,
   ShieldCheck,
@@ -58,7 +57,8 @@ export const SELLER_NAV: PanelNavItem[] = [
   { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
   { href: '/panel/pricing', label: 'ارتقا عضویت', icon: Medal },
   { href: '/panel/sell-leads', label: 'سرنخ‌های فروش', icon: Bookmark },
-  { href: '/panel/affiliate', label: 'بازاریابی', icon: Megaphone, exact: true },
+  // «بازاریابی» (زیرمجموعه/درآمد) حذف از پنل کاربر — منتقل شد به پنل بازاریابی
+  // کارشناسان فروش (خواستهٔ مالک ۱-۱۲): /marketing/team + /marketing/wallet
 ];
 
 /** منوی خریدار — ۵ آیتم (خواستهٔ مالک ۱۱-۱۱ دور ۳): «فروشندگان پیشنهادی»

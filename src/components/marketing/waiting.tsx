@@ -2,7 +2,7 @@
 
 /**
  * کاربران منتظر دعوت — لیست عمودی حداکثر ۱۰ نفر با بالاترین امتیاز (خواستهٔ
- * مالک ۳۰-۱۱): پشتیبان‌ها به‌جای استخرِ کامل فقط همین سرِ لیست را می‌بینند.
+ * مالک ۳۰-۱۱): کارشناسان فروش به‌جای استخرِ کامل فقط همین سرِ لیست را می‌بینند.
  * فیلتر استان/شهر انتخاب کاربر است و در مرورگرش می‌ماند تا «یک شهر را تمام
  * کند و برود سراغ بعدی». ثبت نتیجهٔ هر تماس، نفر بعدی را جایگزین می‌کند.
  */
@@ -14,12 +14,12 @@ import { ArrowLeft, Loader2, MapPin, RotateCcw, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { reportsApi } from '@/lib/importer/client';
-import { crmApi } from '@/lib/crm/client';
-import { WaitingCard } from '@/components/crm/call-flow';
+import { marketingApi } from '@/lib/marketing/client';
+import { WaitingCard } from '@/components/marketing/call-flow';
 import { toFa } from '@/lib/format';
 
-/** فیلتر استان/شهرِ پشتیبان — «توی کوکی انتخاب کاربر بمونه» */
-const LS_GEO_KEY = 'crm:waiting-geo';
+/** فیلتر استان/شهرِ کارشناس فروش — «توی کوکی انتخاب کاربر بمونه» */
+const LS_GEO_KEY = 'marketing:waiting-geo';
 
 function readSavedGeo(): { provinceId: string; cityId: string } {
   try {
@@ -52,7 +52,7 @@ export function WaitingList() {
       const usp = new URLSearchParams();
       if (saved.provinceId) usp.set('province', saved.provinceId);
       if (saved.cityId) usp.set('city', saved.cityId);
-      window.history.replaceState(null, '', `/crm/waiting${usp.toString() ? `?${usp}` : ''}`);
+      window.history.replaceState(null, '', `/marketing/waiting${usp.toString() ? `?${usp}` : ''}`);
       window.location.reload();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,13 +69,13 @@ export function WaitingList() {
       if (next.province) usp.set('province', next.province);
       if (next.city) usp.set('city', next.city);
       const qs = usp.toString();
-      window.history.replaceState(null, '', `/crm/waiting${qs ? `?${qs}` : ''}`);
+      window.history.replaceState(null, '', `/marketing/waiting${qs ? `?${qs}` : ''}`);
       window.location.reload();
     },
     [provinceId, cityId],
   );
 
-  const me = useQuery({ queryKey: ['crm', 'me'], queryFn: crmApi.me });
+  const me = useQuery({ queryKey: ['crm', 'me'], queryFn: marketingApi.me });
   const provinces = useQuery({
     queryKey: ['crm', 'geo-provinces'],
     queryFn: () => reportsApi.geo(),
@@ -91,7 +91,7 @@ export function WaitingList() {
   const waiting = useQuery({
     queryKey: ['crm', 'waiting', provinceId, cityId],
     queryFn: () =>
-      crmApi.waiting({
+      marketingApi.waiting({
         provinceId: provinceId ? Number(provinceId) : undefined,
         cityId: cityId ? Number(cityId) : undefined,
       }),
@@ -120,7 +120,7 @@ export function WaitingList() {
         </p>
       </div>
 
-      {/* فیلتر استان/شهر — انتخاب پشتیبان در مرورگرش می‌ماند */}
+      {/* فیلتر استان/شهر — انتخاب کارشناس فروش در مرورگرش می‌ماند */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-xl border bg-secondary/30 p-2">
         <MapPin size={14} className="text-muted-foreground" />
         <Select value={provinceId || 'all'} onValueChange={(v) => setGeo({ province: v === 'all' ? '' : v, city: '' })}>
@@ -159,10 +159,10 @@ export function WaitingList() {
         <span className="hidden text-[10px] text-muted-foreground lg:inline">— فیلتر در مرورگر شما می‌ماند: یک شهر را تمام کنید و بروید سراغ بعدی</span>
       </div>
 
-      {/* پشتیبان بدون دسته */}
+      {/* کارشناس فروش بدون دسته */}
       {noCategories && (
         <p className="rounded-lg border border-dashed bg-amber-50/60 p-3 text-xs text-amber-700">
-          هنوز دسته/زیرگروهی به شما سپده نشده — از مدیر بخواهید دامنهٔ شما را در «پشتیبان‌ها» تعیین کند.
+          هنوز دسته/زیرگروهی به شما سپده نشده — از مدیر بخواهید دامنهٔ شما را در «کارشناسان فروش» تعیین کند.
         </p>
       )}
 

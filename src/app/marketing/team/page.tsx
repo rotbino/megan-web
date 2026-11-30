@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
-import { LeadsBrowser } from '@/components/crm/leads-browser';
+import { TeamPanel } from '@/components/marketing/team-panel';
 
-/** سرنخ‌ها و استخر دعوت — فیلترها در URL می‌مانند */
-export default function CrmLeadsPage() {
+/** زیرمجموعه من — ثبت‌نام‌شده‌ها با لینک دعوت کارشناس + درآمد از خریدهایشان */
+export default function MarketingTeamPage() {
   return (
     <Suspense
       fallback={
@@ -12,7 +12,7 @@ export default function CrmLeadsPage() {
         </div>
       }
     >
-      <LeadsBrowser />
+      <TeamPanel />
     </Suspense>
   );
 }

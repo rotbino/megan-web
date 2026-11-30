@@ -6,7 +6,7 @@
  *  · اقدام‌ها: ثبت نتیجهٔ تماس (جریان سادهٔ ۳۰-۱۱)، ارسال لینک دعوت،
  *    یاداشت آزاد، فعال/غیرفعال کردن اکانت (درخواست کاربر: «آگهی‌هایم را
  *    نشان ندهید»)
- *  · تایم‌لاین: یاداشت‌های پشتیبان + رویدادهای خودکار سیستم (ورود/ایمپورت/
+ *  · تایم‌لاین: یاداشت‌های کارشناس فروش + رویدادهای خودکار سیستم (ورود/ایمپورت/
  *    آپدیت قیمت) — «دعوت هر کاربر مجموعه‌ای از یاداشت‌ها و اقدام‌هاست»
  */
 
@@ -30,8 +30,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { crmApi, STAGES, STAGE_COLOR, STAGE_LABEL, scoreColor } from '@/lib/crm/client';
-import { RecordCallDialog } from '@/components/crm/call-flow';
+import { marketingApi, STAGES, STAGE_COLOR, STAGE_LABEL, scoreColor } from '@/lib/marketing/client';
+import { RecordCallDialog } from '@/components/marketing/call-flow';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -41,7 +41,7 @@ export function LeadDetail() {
   const qc = useQueryClient();
   const { toast } = useToast();
 
-  const lead = useQuery({ queryKey: ['crm', 'lead', id], queryFn: () => crmApi.lead(id) });
+  const lead = useQuery({ queryKey: ['crm', 'lead', id], queryFn: () => marketingApi.lead(id) });
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ['crm', 'lead', id] });
     void qc.invalidateQueries({ queryKey: ['crm', 'leads'] });
@@ -55,7 +55,7 @@ export function LeadDetail() {
   const [noteText, setNoteText] = useState('');
 
   const sms = useMutation({
-    mutationFn: () => crmApi.smsLink(id),
+    mutationFn: () => marketingApi.smsLink(id),
     onSuccess: (d) => {
       invalidate();
       toast({ title: 'لینک دعوت ثبت و «ارسال» شد', description: d.text.slice(0, 160) + '…' });
@@ -64,7 +64,7 @@ export function LeadDetail() {
   });
 
   const note = useMutation({
-    mutationFn: (text: string) => crmApi.note(id, text),
+    mutationFn: (text: string) => marketingApi.note(id, text),
     onSuccess: () => {
       invalidate();
       setNoteOpen(false);
@@ -74,7 +74,7 @@ export function LeadDetail() {
   });
 
   const account = useMutation({
-    mutationFn: (active: boolean) => crmApi.account(id, active),
+    mutationFn: (active: boolean) => marketingApi.account(id, active),
     onSuccess: (d) => {
       invalidate();
       toast({ title: d.isActive ? 'اکانت فعال شد — آگهی‌ها برمی‌گردند' : 'اکانت غیرفعال شد — آگهی‌ها دیگر نمایش داده نمی‌شوند' });
@@ -83,7 +83,7 @@ export function LeadDetail() {
   });
 
   const taskDone = useMutation({
-    mutationFn: (taskId: string) => crmApi.taskDone(taskId),
+    mutationFn: (taskId: string) => marketingApi.taskDone(taskId),
     onSuccess: invalidate,
   });
 
@@ -94,7 +94,7 @@ export function LeadDetail() {
     return (
       <div className="space-y-3 rounded-xl border p-6 text-center">
         <p className="text-sm font-bold text-rose-700">پرونده پیدا نشد یا به شما سپرده نشده است.</p>
-        <Button variant="outline" size="sm" onClick={() => router.push('/crm/leads')}>بازگشت به سرنخ‌ها</Button>
+        <Button variant="outline" size="sm" onClick={() => router.push('/marketing/leads')}>بازگشت به سرنخ‌ها</Button>
       </div>
     );
   }
@@ -122,7 +122,7 @@ export function LeadDetail() {
               <span dir="ltr">{l.phone}</span>
               <span>{l.provinceName ?? '—'} / {l.cityName ?? '—'}</span>
               <span>{toFa(l.adsCount)} آگهی ({toFa(d.products.confirmed)} تأییدشده)</span>
-              <span>پشتیبان: {l.supporterName ?? '—'}</span>
+              <span>کارشناس فروش: {l.supporterName ?? '—'}</span>
             </p>
           </div>
         </div>
@@ -189,7 +189,7 @@ export function LeadDetail() {
                         <Badge variant="outline" className="h-4 border-sky-200 bg-sky-50 px-1 text-[9px] text-sky-700">سیستم</Badge>
                       ) : (
                         <Badge variant="outline" className="h-4 border-emerald-200 bg-emerald-50 px-1 text-[9px] text-emerald-700">
-                          {n.authorType === 'MANAGER' ? 'مدیر' : 'پشتیبان'}
+                          {n.authorType === 'MANAGER' ? 'مدیر' : 'کارشناس فروش'}
                         </Badge>
                       )}
                       {n.authorName && <span className="text-[10px] text-muted-foreground">{n.authorName}</span>}
@@ -274,7 +274,7 @@ export function LeadDetail() {
           </Card>
 
           <Button variant="outline" size="sm" className="w-full gap-1 text-xs" asChild>
-            <Link href="/crm/leads">
+            <Link href="/marketing/leads">
               <ArrowRight size={13} /> بازگشت به فهرست سرنخ‌ها
             </Link>
           </Button>

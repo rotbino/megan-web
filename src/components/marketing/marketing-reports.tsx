@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * گزارش‌های CRM — قیف دعوت با نرخ تبدیل، عملکرد پشتیبان‌ها، پیشرفت
- * دسته‌ها و روند ۱۴ روزهٔ کار تیم. مدیر همه را می‌بیند؛ پشتیبان فقط خودش.
+ * گزارش‌های پنل بازاریابی — قیف دعوت با نرخ تبدیل، عملکرد کارشناسان فروش، پیشرفت
+ * دسته‌ها و روند ۱۴ روزهٔ کار تیم. مدیر همه را می‌بیند؛ کارشناس فروش فقط خودش.
  */
 
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'rec
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
-import { crmApi, STAGES, STAGE_COLOR, STAGE_LABEL } from '@/lib/crm/client';
+import { marketingApi, STAGES, STAGE_COLOR, STAGE_LABEL } from '@/lib/marketing/client';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -23,8 +23,8 @@ const C = {
   rose: '#be123c',
 };
 
-export function CrmReports() {
-  const rep = useQuery({ queryKey: ['crm', 'reports'], queryFn: crmApi.reports });
+export function MarketingReports() {
+  const rep = useQuery({ queryKey: ['crm', 'reports'], queryFn: marketingApi.reports });
 
   if (rep.isLoading) {
     return <div className="grid min-h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
@@ -119,18 +119,18 @@ export function CrmReports() {
         </Card>
       </div>
 
-      {/* عملکرد پشتیبان‌ها */}
+      {/* عملکرد کارشناسان فروش */}
       {r.perSupporter.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-bold">عملکرد پشتیبان‌ها</CardTitle>
+            <CardTitle className="text-sm font-bold">عملکرد کارشناسان فروش</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b text-muted-foreground">
-                    <th className="py-2 pr-2 text-right font-medium">پشتیبان</th>
+                    <th className="py-2 pr-2 text-right font-medium">کارشناس فروش</th>
                     <th className="py-2 text-center font-medium">سرنخ</th>
                     <th className="py-2 text-center font-medium">وارد شدند</th>
                     <th className="py-2 text-center font-medium">ایمپورت</th>

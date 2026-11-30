@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * پوستهٔ «سی‌آرام دعوت» — پنل تیم فعال‌سازی کاربران باسکولی.
+ * پوستهٔ «پنل بازاریابی» — پنل تیم فعال‌سازی کاربران باسکولی.
  * جدا از «دیتا ایمپورت» (ابزارهای فنی مهاجرت) و پنل ادمین عمومی.
  *
- * بازیگر: مدیر ارشد (دید کل + انتخاب «بازی به‌جای پشتیبان») یا پشتیبان
+ * بازیگر: مدیر ارشد (دید کل + انتخاب «بازی به‌جای کارشناس فروش») یا کارشناس فروش
  * (AdminUser با role=SUPPORTER — دسته‌های سپرده‌شده و سرنخ‌های خودش).
  * زنگولهٔ اطلاع‌رسانی: رویدادهای خودکار کاربران دعوت‌شده (ورود/ایمپورت/قیمت).
- * منوی پشتیبان مینیمال است (خواستهٔ مالک ۳۰-۱۱): کارتابل (با شمار قرمز)،
+ * منوی کارشناس فروش مینیمال است (خواستهٔ مالک ۳۰-۱۱): کارتابل (با شمار قرمز)،
  * کاربران منتظر دعوت و گزارش‌ها — استخر کامل و سرنخ‌ها فقط برای مدیر.
  */
 
@@ -28,44 +28,49 @@ import {
   PhoneForwarded,
   UserCog,
   Users,
+  UsersRound,
+  Wallet,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { fetchAdminMe, type AdminProfile } from '@/lib/admin/api';
-import { crmApi, setActingSupporterId, type CrmMe } from '@/lib/crm/client';
+import { marketingApi, setActingSupporterId, type MarketingMe } from '@/lib/marketing/client';
 import { cn } from '@/lib/utils';
 import { toFa } from '@/lib/format';
 
-const LS_SIDEBAR_KEY = 'crm:sidebar-collapsed';
+const LS_SIDEBAR_KEY = 'marketing:sidebar-collapsed';
 
-/** ناوبری بر حسب نقش — پشتیبان: مینیمال؛ مدیر: کامل (خواستهٔ مالک ۳۰-۱۱) */
+/** ناوبری بر حسب نقش — کارشناس فروش: مینیمال؛ مدیر: کامل (خواستهٔ مالک ۳۰-۱۱)
+ *  + زیرمجموعه من / کیف پول (خواستهٔ مالک ۱-۱۲ — درآمد از خرید بستهٔ زیرمجموعه‌ها) */
 const SUPPORTER_NAV = [
-  { href: '/crm/tasks', label: 'کارتابل', Icon: ClipboardList },
-  { href: '/crm/waiting', label: 'کاربران منتظر دعوت', Icon: PhoneForwarded },
-  { href: '/crm/reports', label: 'گزارش‌ها', Icon: Phone },
+  { href: '/marketing/tasks', label: 'کارتابل', Icon: ClipboardList },
+  { href: '/marketing/waiting', label: 'کاربران منتظر دعوت', Icon: PhoneForwarded },
+  { href: '/marketing/team', label: 'زیرمجموعه من', Icon: UsersRound },
+  { href: '/marketing/wallet', label: 'کیف پول', Icon: Wallet },
+  { href: '/marketing/reports', label: 'گزارش‌ها', Icon: Phone },
 ];
 
 const MANAGER_HEAD = [
-  { href: '/crm', label: 'نمای کلی', Icon: LayoutDashboard },
-  { href: '/crm/leads', label: 'سرنخ‌ها و استخر دعوت', Icon: Users },
+  { href: '/marketing', label: 'نمای کلی', Icon: LayoutDashboard },
+  { href: '/marketing/leads', label: 'سرنخ‌ها و استخر دعوت', Icon: Users },
 ];
 
-const MANAGER_TAIL = [{ href: '/crm/supporters', label: 'پشتیبان‌ها', Icon: UserCog }];
+const MANAGER_TAIL = [{ href: '/marketing/supporters', label: 'کارشناسان فروش', Icon: UserCog }];
 
 /** اطلاع‌رسانی‌ها — دراپ‌داون زنگوله (نوبهٔ نیم‌دقیقه‌ای با react-query) */
-function NotificationsBell({ actor }: { actor: CrmMe }) {
+function NotificationsBell({ actor }: { actor: MarketingMe }) {
   const [open, setOpen] = useState(false);
   const notif = useQuery({
     queryKey: ['crm', 'notifications'],
-    queryFn: () => crmApi.notifications(),
+    queryFn: () => marketingApi.notifications(),
     refetchInterval: 60_000,
   });
   const unread = notif.data?.unread ?? 0;
   const rows = notif.data?.rows;
 
   const markAll = useMutation({
-    mutationFn: () => crmApi.notificationsRead(undefined, true),
+    mutationFn: () => marketingApi.notificationsRead(undefined, true),
     onSuccess: () => void notif.refetch(),
   });
 
@@ -119,11 +124,11 @@ function NotificationsBell({ actor }: { actor: CrmMe }) {
   );
 }
 
-export function CrmShell({ children }: { children: React.ReactNode }) {
+export function MarketingShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname() ?? '/crm';
+  const pathname = usePathname() ?? '/marketing';
   const [admin, setAdmin] = useState<AdminProfile | null>(null);
-  const [actor, setActor] = useState<CrmMe | null>(null);
+  const [actor, setActor] = useState<MarketingMe | null>(null);
   const [state, setState] = useState<'checking' | 'ready' | 'denied' | 'forbidden' | 'no-access'>('checking');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -139,12 +144,12 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
   /** بارگذاری بازیگر — هدر x-crm-supporter از localStorage می‌آید (انتخاب مدیر) */
   const loadActor = useCallback(async () => {
     try {
-      const me = await crmApi.me();
+      const me = await marketingApi.me();
       setActor(me);
       setState('ready');
     } catch (e) {
       const msg = String((e as Error).message);
-      if (msg.includes('پشتیبان فعال CRM نیست')) setState('no-access');
+      if (msg.includes('کارشناس فروش فعال پنل بازاریابی نیست')) setState('no-access');
       else setState('denied');
     }
   }, []);
@@ -170,7 +175,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
     };
   }, [loadActor, router]);
 
-  /** مدیر به‌جای پشتیبان بازی می‌کند — برای پیش‌نمایش/پشتیبانی خودش */
+  /** مدیر به‌جای کارشناس فروش بازی می‌کند — برای پیش‌نمایش/پشتیبانی خودش */
   const actAs = async (supporterId: string | null) => {
     setActingSupporterId(supporterId);
     await loadActor();
@@ -195,7 +200,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
   /** شمار قرمز کارتابل — تا وقتی حتی یک تسک هست عددش را نشان می‌دهد (خواستهٔ مالک ۳۰-۱۱) */
   const taskCounts = useQuery({
     queryKey: ['crm', 'task-counts'],
-    queryFn: () => crmApi.taskCounts(),
+    queryFn: () => marketingApi.taskCounts(),
     refetchInterval: 60_000,
   });
 
@@ -205,19 +210,19 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
         {state === 'checking' ? (
           <div className="flex flex-col items-center gap-3 text-muted-foreground">
             <Loader2 className="h-6 w-6 animate-spin" />
-            <p className="text-sm">در حال بازکردن نشست سی‌آرام دعوت…</p>
+            <p className="text-sm">در حال بازکردن نشست پنل بازاریابی…</p>
           </div>
         ) : state === 'no-access' ? (
           <div className="mx-auto max-w-sm space-y-3 rounded-xl border bg-background p-6 text-center">
             <UserCog className="mx-auto h-8 w-8 text-muted-foreground" />
-            <h2 className="text-base font-bold">حساب شما پشتیبان فعال CRM نیست</h2>
-            <p className="text-sm text-muted-foreground">با مدیر ایمچ هماهنگ کنید تا شما را به‌عنوان پشتیبان با دسته‌های مشخص ثبت کند.</p>
+            <h2 className="text-base font-bold">حساب شما کارشناس فروش فعال پنل بازاریابی نیست</h2>
+            <p className="text-sm text-muted-foreground">با مدیر ایمچ هماهنگ کنید تا شما را به‌عنوان کارشناس فروش با دسته‌های مشخص ثبت کند.</p>
           </div>
         ) : state === 'forbidden' ? (
           <div className="mx-auto max-w-sm space-y-3 rounded-xl border bg-background p-6 text-center">
             <UserCog className="mx-auto h-8 w-8 text-muted-foreground" />
             <h2 className="text-base font-bold">دسترسی محدود</h2>
-            <p className="text-sm text-muted-foreground">این پنل برای مدیر ارشد و پشتیبان‌های دعوت است.</p>
+            <p className="text-sm text-muted-foreground">این پنل برای مدیر ارشد و کارشناسان فروش دعوت است.</p>
           </div>
         ) : (
           <div className="mx-auto max-w-sm space-y-3 rounded-xl border bg-background p-6 text-center">
@@ -233,12 +238,12 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
 
   const nav = actor?.role === 'MANAGER' ? [...MANAGER_HEAD, ...SUPPORTER_NAV, ...MANAGER_TAIL] : SUPPORTER_NAV;
   const navBadge = (href: string): number | null => {
-    if (href !== '/crm/tasks') return null;
+    if (href !== '/marketing/tasks') return null;
     const open = taskCounts.data?.open ?? 0;
     return open > 0 ? open : null;
   };
 
-  const isActive = (href: string) => (href === '/crm' ? pathname === '/crm' : pathname === href || pathname.startsWith(`${href}/`));
+  const isActive = (href: string) => (href === '/marketing' ? pathname === '/marketing' : pathname === href || pathname.startsWith(`${href}/`));
 
   const actingSupporterName =
     actor?.role === 'SUPPORTER' ? actor.name : actor?.supporterId ? actor.name : null;
@@ -258,12 +263,12 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold leading-4">سی‌آرام دعوت</p>
+              <p className="truncate text-sm font-extrabold leading-4">پنل بازاریابی</p>
               <p className="truncate text-[10px] text-muted-foreground">فعال‌سازی فروشندگان باسکولی</p>
             </div>
           )}
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 px-2 py-2" aria-label="منوی CRM">
+        <nav className="flex flex-1 flex-col gap-0.5 px-2 py-2" aria-label="منوی پنل بازاریابی">
           {nav.map(({ href, label, Icon }) => {
             const active = isActive(href);
             const badge = navBadge(href);
@@ -333,7 +338,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
           </Button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">
-              {actor?.role === 'MANAGER' ? 'سی‌آرام دعوت — دید مدیر' : actor ? `سی‌آرام دعوت — ${actor.name}` : 'سی‌آرام دعوت'}
+              {actor?.role === 'MANAGER' ? 'پنل بازاریابی — دید مدیر' : actor ? `پنل بازاریابی — ${actor.name}` : 'پنل بازاریابی'}
             </p>
             <p className="hidden truncate text-[11px] text-muted-foreground sm:block">
               دعوت کاربران باسکول به ایمچ: تماس ← موافقت ← ورود ← ایمپورت ← آپدیت قیمت
@@ -351,7 +356,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
                 className="h-9 rounded-md border bg-background px-2 text-xs text-muted-foreground"
                 value={actor.supporterId ?? 'none'}
                 onChange={(e) => void actAs(e.target.value === 'none' ? null : e.target.value)}
-                aria-label="بازی به‌جای پشتیبان"
+                aria-label="بازی به‌جای کارشناس فروش"
               >
                 <option value="none">دید مدیر</option>
                 {actor.supporters?.map((s) => (
@@ -374,7 +379,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
           <div className="absolute inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
           <div className="absolute inset-y-0 right-0 flex w-64 flex-col border-l bg-background">
             <div className="flex h-14 items-center justify-between border-b px-3">
-              <p className="text-sm font-extrabold">سی‌آرام دعوت</p>
+              <p className="text-sm font-extrabold">پنل بازاریابی</p>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDrawerOpen(false)} aria-label="بستن">
                 <X size={16} />
               </Button>

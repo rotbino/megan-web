@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
-import { WaitingList } from '@/components/crm/waiting';
+import { LeadsBrowser } from '@/components/marketing/leads-browser';
 
-/** کاربران منتظر دعوت — فیلتر استان/شهر در مرورگر پشتیبان می‌ماند */
-export default function CrmWaitingPage() {
+/** سرنخ‌ها و استخر دعوت — فیلترها در URL می‌مانند */
+export default function MarketingLeadsPage() {
   return (
     <Suspense
       fallback={
@@ -12,7 +12,7 @@ export default function CrmWaitingPage() {
         </div>
       }
     >
-      <WaitingList />
+      <LeadsBrowser />
     </Suspense>
   );
 }

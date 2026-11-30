@@ -697,6 +697,13 @@ export async function verifyOtp(input: {
  *   برمی‌گردد تا UI فیلد رمز را نشان دهد.
  * کاربر جدید → isNewUser برای هدایت به /register?step=info.
  */
+/** خواندن کد معرف از کوکی imach_ref (لینک دعوت ?ref=…) — ۹۰ روزه */
+function readReferralCookie(): string | null {
+  if (typeof document === 'undefined') return null;
+  const m = document.cookie.match(/(?:^|;\s*)imach_ref=(\d{3,8})(?:;|$)/);
+  return m?.[1] ?? null;
+}
+
 export async function loginWithSession(input: {
   phone: string;
   password?: string;
@@ -708,7 +715,14 @@ export async function loginWithSession(input: {
 }> {
   let data: { isNewUser: boolean; hasPassword: boolean; accessToken: string; refreshToken: string };
   try {
-    data = await apiFetch('/auth/login', input, { auth: false, retryOn401: false });
+    // کد معرف از لینک دعوت (کوکی imach_ref) — هنگام ثبت‌نام خودکار،
+    // کاربر تازه زیرمجموعهٔ صاحب کد (کارشناس فروش) ثبت می‌شود
+    const refCode = readReferralCookie();
+    data = await apiFetch(
+      '/auth/login',
+      refCode ? { ...input, refCode } : input,
+      { auth: false, retryOn401: false },
+    );
   } catch (err) {
     if (err instanceof ApiError && err.code === 'PASSWORD_REQUIRED') {
       return { ok: false, requiresPassword: true };
