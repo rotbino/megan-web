@@ -32,8 +32,8 @@ export function TeamPanel() {
           </h1>
           <p className="text-xs text-muted-foreground">
             {team.data
-              ? `${toFa(rows.length)} زیرمجموعه — ثبت‌نام‌شده با لینک دعوت شما؛ سهم شما از خرید بسته‌هایشان: ${toFa(team.data.commissionPercent)}٪`
-              : 'ثبت‌نام‌شده‌ها با لینک دعوت شما + درآمد از خرید بسته‌هایشان'}
+              ? `${toFa(rows.length)} زیر مجموعه `
+              : ''}
           </p>
         </div>
       </div>

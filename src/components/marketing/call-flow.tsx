@@ -313,7 +313,7 @@ export function RecordCallDialog({
                 <Textarea
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder="مثلاً: معرفی ایمچ؛ گفت فردا ظهر بهتر است / قیمت‌ها را باید آپدیت کند…"
+                  placeholder="مثلاً: آیمچ را معرفی کردم و لینک دعوت را ارسال کردم. تشکر کرد و گفت وارد میشم."
                   className="mt-1.5 min-h-20 text-xs"
                 />
               </div>

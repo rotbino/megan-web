@@ -39,7 +39,7 @@ function TaskCard({ title, tasks, tone }: { title: string; tasks: TaskRow[]; ton
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        {tasks.length === 0 && <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">موردی نیست — خوش به حالتان!</p>}
+        {tasks.length === 0 && <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">فعلا تسکی وجود ندارد!</p>}
         {tasks.slice(0, 40).map((t) => {
           const overdue = new Date(t.dueAt).getTime() < new Date().setHours(0, 0, 0, 0);
           return (
@@ -115,7 +115,7 @@ export function Worklist() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-extrabold">کارتابل</h1>
-          <p className="text-xs text-muted-foreground">کارها تا انجام نشوند همین‌جا می‌مانند — سر‌رسی‌ها بالا می‌مانند</p>
+          <p className="text-xs text-muted-foreground">کارها تا انجام نشوند همین‌جا می‌مانند</p>
         </div>
         {/* تماس‌های امروز — بدون سهمیه؛ هر تعداد که کارشناس فروش برسد آزاد است */}
         <Badge variant="outline" className="gap-1.5 border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700">
@@ -129,38 +129,8 @@ export function Worklist() {
         {t.overdue.length === 0 && <TaskCard title="آینده" tasks={t.upcoming} tone="slate" />}
       </div>
 
-      {/* پیشنهاد تماس امروز — سرِ «کاربران منتظر دعوت»؛ هر که ثبت شود نفر بعدی می‌آید */}
-      {t.suggestions.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center justify-between gap-2 text-sm font-bold">
-              <span className="flex items-center gap-2">
-                <PhoneForwarded size={15} className="text-emerald-600" /> پیشنهاد تماس امروز — منتظر دعوت
-              </span>
-              <Link href="/marketing/waiting" className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline">
-                لیست کامل و فیلتر شهر <ArrowLeft size={12} />
-              </Link>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
-              {t.suggestions.slice(0, 6).map((s) => (
-                <WaitingCard
-                  key={s.id}
-                  row={s}
-                  compact
-                  onRecorded={() => {
-                    void tasks.refetch();
-                  }}
-                />
-              ))}
-            </div>
-            <p className="mt-2 text-center text-[10px] text-muted-foreground">
-              با ثبت نتیجهٔ هر تماس، نفر بعدی جایگزین می‌شود — ادامه تا زمانی که کاربران دامنهٔ شما تمام شوند.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+
+
     </div>
   );
 }

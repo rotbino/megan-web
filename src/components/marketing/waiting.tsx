@@ -10,7 +10,7 @@
 import { useCallback, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Loader2, MapPin, RotateCcw, Users } from 'lucide-react';
+import {ArrowLeft, Loader2, MapPin, RefreshCcw, RotateCcw, Users} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { reportsApi } from '@/lib/importer/client';
@@ -112,12 +112,10 @@ export function WaitingList() {
           <p className="text-xs text-muted-foreground">
             {noCategories
               ? 'دامنهٔ دسته‌ای برای شما ثبت نشده است'
-              : `${waiting.data ? `${toFa(Math.min(10, rows.length))} نفر از ${toFa((waiting.data.total ?? 0).toLocaleString('fa-IR'))} کاربر دامنه — مرتب با بیشترین امتیاز` : 'مرتب با بیشترین امتیاز اهمیت'}`}
+              : `${waiting.data ? `${toFa(Math.min(10, rows.length))} نفر از ${toFa((waiting.data.total ?? 0).toLocaleString('fa-IR'))} کاربر دامنه — مرتب با بیشترین ارزش دعوت` : 'مرتب با بیشترین امتیاز اهمیت'}`}
           </p>
         </div>
-        <p className="hidden max-w-xs text-left text-[10px] leading-4 text-muted-foreground md:block">
-          با ثبت نتیجهٔ هر تماس، نفر بعدی جایگزین می‌شود؛ جواب‌نداده‌ها سرجایشان می‌مانند تا دوباره زنگ بزنید.
-        </p>
+
       </div>
 
       {/* فیلتر استان/شهر — انتخاب کارشناس فروش در مرورگرش می‌ماند */}
@@ -156,7 +154,7 @@ export function WaitingList() {
             <RotateCcw size={12} /> پاک‌سازی فیلتر
           </Button>
         )}
-        <span className="hidden text-[10px] text-muted-foreground lg:inline">— فیلتر در مرورگر شما می‌ماند: یک شهر را تمام کنید و بروید سراغ بعدی</span>
+
       </div>
 
       {/* کارشناس فروش بدون دسته */}
@@ -194,9 +192,8 @@ export function WaitingList() {
       {/* پانوشت */}
       {rows.length > 0 && (
         <div className="flex items-center justify-between rounded-xl border border-dashed p-2.5 text-[11px] text-muted-foreground">
-          <p>هر بار بیشتر از {toFa(10)} نفر نشان داده نمی‌شود — تماس بگیرید، نتیجه را ثبت کنید، نفر بعدی بیاید.</p>
           <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[11px] text-primary" onClick={() => void waiting.refetch()}>
-            <ArrowLeft size={12} className="rotate-180" /> تازه‌سازی
+            <RefreshCcw size={12} className="rotate-180" /> تازه‌سازی
           </Button>
         </div>
       )}
