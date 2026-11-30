@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Crown, Home, LogIn, Loader2 } from 'lucide-react';
 import { PanelSidebar, BUYER_NAV, SELLER_NAV } from '@/components/panel/panel-sidebar';
-import { PasswordBanner, PasswordLock } from '@/components/panel/password-banner';
+import { PasswordBanner } from '@/components/panel/password-banner';
 import { TasksBell } from '@/components/shared/tasks-bell';
 import { usePanelProfile, useMyPackage, useChatSocketEvents } from '@/lib/mock/hooks';
 import { useAuth } from '@/lib/mock/auth';
@@ -94,18 +94,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
   );
   const [collapsed, setCollapsed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  /** مودال رمز — دست این پوسته است تا با ورود به هر صفحهٔ پنل بدون رمز،
-   *  خودکار باز شود (خواسته مالک: «اگر لینک پنل را زد، به او بگوییم
-   *  قبل از هر کاری رمز تعیین کند») و صفحهٔ قفل هم محتوا را جایگزین کند. */
-  const [passwordOpen, setPasswordOpen] = useState(false);
-  const needsPassword = Boolean(user && !user.hasPassword);
 
-  useEffect(() => {
-    // نشست پس از هیدریشن به‌صورت غیرهمگام می‌رسد (fetchAuthUser) — باز شدن
-    // خودکار مودال رمز واکنش به دادهٔ بیرونی است، نه state مشتق‌پذیر
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- الگوی استاندارد واکنش به نشستِ غیرهمگام (همانند auth.tsx)
-    if (needsPassword) setPasswordOpen(true);
-  }, [needsPassword]);
 
   useEffect(() => {
     // نشست ورود پس از هیدریشن بازیابی می‌شود — تا آن لحظه اسکلت نشان می‌دهیم
@@ -158,8 +147,10 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
         {user && <TasksBell breakpoint="lg" variant="plain" className="ms-auto" />}
       </header>
 
-      {/* بنر قرمز + مودال «رمز عبور تعیین کنید» — تا تعیین رمز در همه صفحات پنل می‌ماند */}
-      <PasswordBanner open={passwordOpen} onOpenChange={setPasswordOpen} />
+      {/* نوار قرمز تپش‌دارِ امنیت حساب (۱-۲ نهایی): رمز موقت دعوت را نشان
+          می‌دهد یا تعیین رمز را یادآوری می‌کند — بدون هیچ اجباری؛ محتوای
+          پنل آزاد است و نوار فقط با کلیک کاربر مودال را باز می‌کند */}
+      <PasswordBanner />
 
       {/* ناحیهٔ محتوا — آفست سایدبار روی همین پوشش است تا هدر دسکتاپ تمام‌عرض
           (بدون پدینگ دو طرف) بین سایدبار و لبهٔ چپ کشیده شود و خط جداکننده
@@ -244,12 +235,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
           )}
         >{hydrated ? (
           user ? (
-            // بدون رمز پنل = قفل محتوا (خواسته مالک — «قبل از هر کاری رمز تعیین کن»)
-            needsPassword ? (
-              <PasswordLock onOpen={() => setPasswordOpen(true)} />
-            ) : (
-              children
-            )
+            children
           ) : (
             <LoginGate onOpen={() => requireAuth('login')} buyersLock={pathname === '/panel/buyers'} />
           )

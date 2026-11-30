@@ -69,6 +69,8 @@ function normalizeCachedUser(raw: unknown): SessionUser | null {
     avatarUrl: u.avatarUrl ?? null,
     role: u.role === 'seller' ? 'seller' : 'buyer',
     hasPassword: u.hasPassword === true,
+    // رمز موقتِ سیستمِ دعوت — نوار قرمز پنل نشانش می‌دهد (خواستهٔ مالک ۱-۲)
+    tempPassword: typeof u.tempPassword === 'string' ? u.tempPassword : null,
   };
 }
 

@@ -1,23 +1,34 @@
 'use client';
 
 /**
- * گیت رمز عبور پنل (خواسته مالک ۱-۱۱ دور هشتم — «ترفند مجبور کردن کاربر»):
+ * نوار قرمز تپش‌دارِ امنیت حساب (خواستهٔ مالک ۱-۲ نهایی — کم‌اصطکاک‌ترین حالت).
  *
- * ۱) بنر قرمز چسبان «قبل از هر کاری، برای پنل خود رمز عبور تعیین کنید» —
- *    با تپش ملایم؛ تا تعیین رمز در همهٔ صفحات پنل می‌ماند.
- * ۲) مودال تعیین رمز (موبایل: بات‌شیت / دسکتاپ: مودال مرکزی — قانون §۲):
- *    • پیام گیت: «قبل از هر کاری، برای پنل خود رمز عبور تعیین کنید.»
- *    • شماره موبایلی که کاربر با آن وارد شده — درشت (font-num)، دقیقاً بالای
- *      باکس رمز + مداد ویرایش کنارش؛ با زدن مداد شماره به تکست‌باکس تبدیل
- *      می‌شود و کاربر می‌تواند آن را اصلاح کند (مثلاً غلط تایپی ورود سشن).
- *    • شمارهٔ ویرایش‌شده اگر از قبل رمزدار باشد → خطای دقیق + شماره پشتیبانی
- *      (پیام از بک‌اند می‌آید — PHONE_HAS_PASSWORD).
- *    • پس از موفقیت کاربر ورد نمی‌خورد (خواستهٔ مالک ۱-۱۲ عصر: «فقط رمزش را
- *      تعیین کند و وارد بمانَد و تمام») — توکن تازه در همان پاسخ جایگزین می‌شود،
- *      پروفایل تازه می‌شود و بنر همان لحظه کنار می‌رود.
+ * هیچ اجباری در کار نیست — کاربر آزادانه در پنل کار می‌کند (محتوای پنل هرگز
+ * قفل نمی‌شود)؛ فقط همین نوار در بالای همهٔ صفحات پنل، با تپش ملایم (نه آنقدر
+ * آرام که بی‌تفاوت شود، نه آنقدر تند که روی اعصاب باشد — soft-blink ۲.۴s)،
+ * یادآور امنیت حساب است. دو حالت دارد:
  *
- * منطق: SessionUser.hasPassword (از getProfile بک‌اند — has_password).
- * باز/بسته شدن مودال دست PanelShell است (auto-open هنگام ورود به پنل).
+ * ۱) دعوت‌شدهٔ رمزموقت: با کلیک روی لینک دعوت، سیستم برایش رمز موقت ۴ رقمی
+ *    ساخته (tempPassword) و همین نوار آن را به خودش نشان می‌دهد:
+ *    «رمز عبور موقت شما ۲۶۷۵ می‌باشد؛ برای امنیت حساب خود همین الان رمز
+ *    عبور خود را تغییر دهید.» — اگر عوضش نکند، دفعات بعد هم با همین رمزِ
+ *    نوار وارد می‌شود. موبایلش هم تایید شده است (لینک دعوت = مالک شماره).
+ * ۲) بی‌رمز (ورود خودشود مثل گوگل — جدید یا قدیم): «جهت امنیت حساب خود همین
+ *    الان برای حساب خود رمز عبور تعیین کنید.» — با سشن موقت وارد شده و
+ *    فعلاً رمزی ندارد؛ موبایلش هم تایید نشده می‌ماند.
+ *
+ * کلیک روی نوار → مودال (موبایل: بات‌شیت / دسکتاپ: مودال مرکزی):
+ *  • شمارهٔ موبایل مشتری درشت بالای فرم (در حالت تعیین، با مداد ویرایش —
+ *    خواستهٔ مالک ۱-۱۱ برای غلط تایپیِ ورود سشن؛ در حالت دعوت شماره تایید
+ *    شده است و بدون مداد نمایش داده می‌شود).
+ *  • رمز دلخواه + تکرار — بدون پرسیدن رمز فعلی (رمز موقت را خود نوار به
+ *    او نشان می‌دهیم؛ بک‌اند برای رمز موقت گیتِ رمز فعلی را رد می‌کند).
+ *  • پس از موفقیت کاربر بیرون نمی‌رود (خواستهٔ مالک ۱-۱۲ عصر): توکن تازه
+ *    در همان پاسخ جایگزین می‌شود، پروفایل تازه می‌شود و نوار همان لحظه
+ *    کنار می‌رود + اعلان «رمز عبور شما تغییر کرد/تعیین شد».
+ *
+ * منطق: SessionUser.hasPassword + SessionUser.tempPassword (پروفایل بک‌اند —
+ * has_password/temp_password). رمز حقیقی = بدون نوار.
  */
 
 import { useState } from 'react';
@@ -26,30 +37,30 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BottomSheet } from '@/components/shared/bottom-sheet';
+import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/lib/mock/auth';
 import { useSetPassword } from '@/lib/mock/hooks';
 
 const PHONE_RE = /^09\d{9}$/;
 
-export function PasswordBanner({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+export function PasswordBanner() {
   const { user, refreshUser } = useAuth();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
-  /** تعیین موفق — پیام آرام بالای فرم تا دوباره باز نشود */
-  const [saved, setSaved] = useState(false);
   const mutation = useSetPassword();
 
-  // گیت فقط برای کاربر واردشده‌ای که هنوز رمز پنل تعیین نکرده است
-  if (!user || user.hasPassword) return null;
+  /** حالت ۱ (تغییر): دعوت‌شده‌ای که رمزش هنوز موقتِ سیستم است */
+  const tempPassword = user?.tempPassword ?? null;
+  const isChange = tempPassword !== null;
+  /** حالت ۲ (تعیین): بی‌رمز. رمز حقیقی → هیچ نوار. */
+  const show = Boolean(user && (isChange || !user.hasPassword));
+
+  if (!show || !user) return null;
 
   // شمارهٔ مؤثر — تا وقتی ویرایش نشده همان شمارهٔ نشست است
   const effectivePhone = phoneDraft || user.phone;
@@ -71,85 +82,95 @@ export function PasswordBanner({
       return;
     }
     try {
+      // بدون currentPassword — رمز موقت سیستم است و بک‌اند گیتش را رد می‌کند
       await mutation.mutateAsync({
         password,
         // شمارهٔ ویرایش‌شده فقط وقتی فرستاده می‌شود که واقعاً عوض شده است
         newPhone: phoneChanged ? effectivePhone : undefined,
       });
       // موفق — بی‌خروج (خواستهٔ مالک ۱-۱۲ عصر): توکن تازه در setPasswordRemote
-      // جایگزین شده؛ پروفایل تازه → hasPassword=true و بنر/مودال کنار می‌روند.
-      setSaved(true);
-      onOpenChange(false);
+      // جایگزین شده؛ پروفایل تازه → hasPassword=true و tempPassword=null →
+      // نوار همین لحظه کنار می‌رود.
+      setOpen(false);
+      setPassword('');
+      setConfirm('');
+      toast({ title: isChange ? 'رمز عبور شما تغییر کرد.' : 'رمز عبور شما تعیین شد.' });
       await refreshUser();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعیین رمز عبور ناموفق بود — دوباره تلاش کنید.');
     }
   };
 
-  const body = (
+  /** فرم مودال — با پسوند شناسهٔ یکتا رندر می‌شود چون بات‌شیت موبایل و مودال
+   *  دسکتاپ هم‌زمان در DOM هستند (هرکدام روی صفحهٔ دیگری پنهان) و id
+   *  تکراری مجاز HTML نیست */
+  const formBody = (idSuffix: string) => (
     <form onSubmit={submit} className="space-y-4">
-      {/* پیام موفقیت — رمز تعیین شد و همان‌جا داخل می‌ماند (خواستهٔ ۱-۱۲) */}
-      {saved && (
-        <p
-          className="flex items-center gap-2 rounded-md bg-success-soft px-3 py-2.5 text-xs font-bold leading-5 text-success-deep"
-          role="status"
-        >
-          <Check size={15} className="shrink-0" aria-hidden />
-          رمز عبور شما تعیین شد — همین حالا داخل پنل هستید.
-        </p>
-      )}
-
-      {/* پیام گیت — جملهٔ دقیق خواستهٔ مالک */}
+      {/* پیام نوار — جملهٔ همان حالت؛ ساده و کوتاه */}
       <p
         className="flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2.5 text-xs font-bold leading-5 text-destructive"
         role="alert"
       >
         <ShieldAlert size={16} className="shrink-0" aria-hidden />
-        قبل از هر کاری، برای پنل خود رمز عبور تعیین کنید.
+        {isChange ? (
+          <span>
+            برای امنیت حساب خود، همین الان رمز عبور خود را تغییر دهید — جایگزین رمز موقت{' '}
+            <span dir="ltr" className="font-num tracking-widest">
+              {tempPassword}
+            </span>{' '}
+            می‌شود.
+          </span>
+        ) : (
+          <span>جهت امنیت حساب خود، همین الان برای حساب خود رمز عبور تعیین کنید.</span>
+        )}
       </p>
 
-      {/* شماره موبایل — درشت، دقیقاً بالای باکس رمز + مداد ویرایش (خواسته مالک) */}
+      {/* شماره موبایل مشتری — درشت، دقیقاً بالای باکس رمز (خواستهٔ مالک)؛
+          مداد ویرایش فقط در حالت تعیین (غلط تایپی ورود سشن) — دعوتی شماره‌اش
+          تاییدشده است و بدون مداد نمایش می‌شود */}
       <div className="rounded-lg border bg-secondary/50 p-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-bold text-muted-foreground">شماره موبایل شما</span>
-          {!editingPhone ? (
-            <button
-              type="button"
-              onClick={() => {
-                setPhoneDraft(user.phone);
-                setEditingPhone(true);
-              }}
-              aria-label="ویرایش شماره موبایل"
-              title="ویرایش شماره موبایل"
-              className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <Pencil size={15} />
-            </button>
-          ) : (
-            <span className="flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => setEditingPhone(false)}
-                aria-label="تایید شماره موبایل"
-                title="تایید شماره موبایل"
-                className="flex size-9 items-center justify-center rounded-md text-success-deep transition-colors hover:bg-success-soft"
-              >
-                <Check size={16} />
-              </button>
+          {!isChange ? (
+            !editingPhone ? (
               <button
                 type="button"
                 onClick={() => {
                   setPhoneDraft(user.phone);
-                  setEditingPhone(false);
+                  setEditingPhone(true);
                 }}
-                aria-label="انصراف از ویرایش"
-                title="انصراف از ویرایش"
+                aria-label="ویرایش شماره موبایل"
+                title="ویرایش شماره موبایل"
                 className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
-                <X size={16} />
+                <Pencil size={15} />
               </button>
-            </span>
-          )}
+            ) : (
+              <span className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setEditingPhone(false)}
+                  aria-label="تایید شماره موبایل"
+                  title="تایید شماره موبایل"
+                  className="flex size-9 items-center justify-center rounded-md text-success-deep transition-colors hover:bg-success-soft"
+                >
+                  <Check size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhoneDraft(user.phone);
+                    setEditingPhone(false);
+                  }}
+                  aria-label="انصراف از ویرایش"
+                  title="انصراف از ویرایش"
+                  className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  <X size={16} />
+                </button>
+              </span>
+            )
+          ) : null}
         </div>
         {!editingPhone ? (
           <p
@@ -179,9 +200,9 @@ export function PasswordBanner({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="panel-password">رمز عبور</Label>
+        <Label htmlFor={`panel-password-${idSuffix}`}>{isChange ? 'رمز عبور جدید' : 'رمز عبور'}</Label>
         <Input
-          id="panel-password"
+          id={`panel-password-${idSuffix}`}
           type="password"
           dir="ltr"
           value={password}
@@ -192,9 +213,9 @@ export function PasswordBanner({
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="panel-password-confirm">تکرار رمز عبور</Label>
+        <Label htmlFor={`panel-password-confirm-${idSuffix}`}>تکرار رمز عبور</Label>
         <Input
-          id="panel-password-confirm"
+          id={`panel-password-confirm-${idSuffix}`}
           type="password"
           dir="ltr"
           value={confirm}
@@ -204,9 +225,7 @@ export function PasswordBanner({
           className="rounded-md"
         />
       </div>
-      {error && (
-        <p className="text-xs leading-5 text-destructive font-num">{error}</p>
-      )}
+      {error && <p className="text-xs leading-5 text-destructive font-num">{error}</p>}
       {/* هم‌قدِ اینپوت‌های فرم — قانون تناسب RULES.md §۱ (h-12 / md:h-13) */}
       <Button
         type="submit"
@@ -215,15 +234,17 @@ export function PasswordBanner({
         disabled={mutation.isPending}
       >
         {mutation.isPending ? <Loader2 className="animate-spin" size={18} /> : <KeyRound size={17} />}
-        {mutation.isPending ? 'در حال ذخیره…' : 'تعیین رمز عبور'}
+        {mutation.isPending ? 'در حال ذخیره…' : isChange ? 'تغییر رمز عبور' : 'تعیین رمز عبور'}
       </Button>
     </form>
   );
 
+  const modalTitle = isChange ? 'تغییر رمز عبور' : 'تعیین رمز عبور پنل';
+
   return (
     <>
-      {/* بنر قرمز چسبان — یادآور همیشگی تا تعیین رمز (top-14 = هم‌قدِ هدر
-          موبایل ۵۶px جدید — خواسته مالک ۷-۱۱ دور هفدهم) */}
+      {/* نوار قرمز تپش‌دار — یادآور ملایمِ همیشگی (top-14 = هم‌قدِ هدر موبایل
+          ۵۶px جدید — خواسته مالک ۷-۱۱ دور هفدهم) */}
       <div
         className="animate-soft-blink sticky top-14 z-20 bg-red-600 text-white shadow-sm lg:top-0"
         role="alert"
@@ -233,24 +254,34 @@ export function PasswordBanner({
           <p className="flex min-w-0 items-center gap-2 text-xs font-bold leading-5 sm:text-[13px]">
             <ShieldAlert size={17} className="shrink-0" aria-hidden />
             <span className="min-w-0">
-              قبل از هر کاری، برای پنل خود رمز عبور تعیین کنید تا در صورت خروج بتوانید دوباره وارد شوید.
+              {isChange ? (
+                <>
+                  رمز عبور موقت شما{' '}
+                  <span dir="ltr" className="mx-0.5 rounded bg-white/20 px-1.5 py-0.5 font-num tracking-widest">
+                    {tempPassword}
+                  </span>{' '}
+                  می‌باشد؛ برای امنیت حساب خود همین الان رمز عبور خود را تغییر دهید.
+                </>
+              ) : (
+                <>جهت امنیت حساب خود همین الان برای حساب خود رمز عبور تعیین کنید.</>
+              )}
             </span>
           </p>
           <Button
             size="sm"
             variant="secondary"
             className="h-7 gap-1.5 rounded-sm px-3 text-[11px] font-bold text-red-700 hover:bg-white/90"
-            onClick={() => onOpenChange(true)}
+            onClick={() => setOpen(true)}
           >
             <KeyRound size={13} />
-            تعیین رمز عبور
+            {isChange ? 'تغییر رمز عبور' : 'تعیین رمز عبور'}
           </Button>
         </div>
       </div>
 
       {/* موبایل — بات‌شیت پایین‌رونده (قانون §۲) */}
-      <BottomSheet open={open} onClose={() => onOpenChange(false)} title="تعیین رمز عبور پنل">
-        <div className="p-1">{body}</div>
+      <BottomSheet open={open} onClose={() => setOpen(false)} title={modalTitle}>
+        <div className="p-1">{formBody('sheet')}</div>
       </BottomSheet>
 
       {/* دسکتاپ — مودال مرکزی */}
@@ -259,48 +290,25 @@ export function PasswordBanner({
           className="fixed inset-0 z-[60] hidden items-center justify-center p-4 nav-desktop:flex"
           role="dialog"
           aria-modal="true"
-          aria-label="تعیین رمز عبور پنل"
+          aria-label={modalTitle}
         >
-          <div className="animate-sheet-fade absolute inset-0 bg-black/40" onClick={() => onOpenChange(false)} />
+          <div className="animate-sheet-fade absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
           <div className="relative w-full max-w-sm rounded-xl bg-card p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-border/70 pb-3">
-              <h2 className="text-base font-bold">تعیین رمز عبور پنل</h2>
+              <h2 className="text-base font-bold">{modalTitle}</h2>
               <button
                 type="button"
-                onClick={() => onOpenChange(false)}
+                onClick={() => setOpen(false)}
                 aria-label="بستن"
                 className="flex size-8 items-center justify-center rounded-lg text-foreground hover:bg-accent"
               >
                 <X size={20} />
               </button>
             </div>
-            {body}
+            {formBody('desktop')}
           </div>
         </div>
       )}
     </>
-  );
-}
-
-/** صفحهٔ قفل پنل — محتوای پنل تا تعیین رمز با همین جایگزین می‌شود (اجبار ملایم:
- *  کاربر می‌تواند مودال را ببندد اما تا رمز تعیین نکند به داده‌های پنل نمی‌رسد). */
-export function PasswordLock({ onOpen }: { onOpen: () => void }) {
-  return (
-    <div className="grid min-h-[60vh] place-items-center p-6">
-      <div className="w-full max-w-sm rounded-lg border bg-card p-8 text-center shadow-sm">
-        <span className="mx-auto grid size-14 place-items-center rounded-full bg-destructive/10 text-destructive">
-          <ShieldAlert size={26} />
-        </span>
-        <h1 className="mt-4 text-lg font-extrabold">پنل شما منتظر رمز عبور است</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          قبل از هر کاری، برای پنل خود رمز عبور تعیین کنید تا در صورت خروج بتوانید دوباره وارد شوید.
-        </p>
-        {/* هم‌قدِ اینپوت‌ها — قانون تناسب §۱ */}
-        <Button className="mt-5 h-12 w-full rounded-md md:h-13" onClick={onOpen}>
-          <KeyRound size={17} />
-          تعیین رمز عبور
-        </Button>
-      </div>
-    </div>
   );
 }

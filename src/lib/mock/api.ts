@@ -641,6 +641,8 @@ interface RawProfileUser {
   sex: string | null;
   role: string;
   has_password: boolean;
+  /// رمز موقتِ سیستمِ دعوت — فقط تا وقتی موقت است؛ null = رمز حقیقی/بی‌رمز
+  temp_password?: string | null;
   is_verified: boolean;
   is_buyer: boolean;
   is_seller: boolean;
@@ -755,14 +757,16 @@ export async function loginWithSession(input: {
 /** ورود مستقیم با توکنِ لینک دعوت کارشناس فروش (خواستهٔ مالک ۱-۲ نهایی):
  *  فروشنده فقط روی لینک کلیک می‌کند؛ توکن پشت صحنه معتبر می‌شود (POST
  *  /auth/inviteLogin)، نشست صادر و همین‌جا ذخیره می‌شود و فرانت او را
- *  مستقیم به فهرست محصولات خودش می‌فرستد — بدون شماره و بدون رمز؛
- *  در پنل، بنر قرمز از او رمز می‌خواهد و دیگر بیرونش نمی‌کند. */
+ *  مستقیم به فهرست محصولات خودش می‌فرستد — بدون شماره و بدون رمز.
+ *  بی‌رمز باشد بک‌اند رمز موقت ۴ رقمی سیستم برایش می‌سازد که نوار قرمز
+ *  پنل به خودش نشان می‌دهد؛ اجباری برای تغییرش وجود ندارد. */
 export async function inviteTokenLogin(token: string): Promise<{ ok: boolean; user?: SessionUser }> {
-  const data = await apiFetch<{ hasPassword: boolean; accessToken: string; refreshToken: string }>(
-    '/auth/inviteLogin',
-    { token },
-    { auth: false, retryOn401: false },
-  );
+  const data = await apiFetch<{
+    hasPassword: boolean;
+    tempPassword?: string | null;
+    accessToken: string;
+    refreshToken: string;
+  }>('/auth/inviteLogin', { token }, { auth: false, retryOn401: false });
   setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
 
   // کاربر نشست — از پروفایل واقعی؛ اگر موقتاً نرسید، حداقلِ قابل‌نمایش
@@ -774,6 +778,7 @@ export async function inviteTokenLogin(token: string): Promise<{ ok: boolean; us
     avatarUrl: null,
     role: 'seller',
     hasPassword: data.hasPassword,
+    tempPassword: data.tempPassword ?? null,
   };
   try {
     const profile = await apiFetch<{ user: RawProfileUser }>('/users/getProfile', {});
@@ -819,6 +824,7 @@ export function mapSessionUser(u: RawProfileUser): SessionUser {
     // (is_buyer=true و is_seller=false) پنل خریدار باز می‌شود؛ انتخاب در بک‌اند ماندگار است.
     role: u.is_buyer && !u.is_seller ? 'buyer' : 'seller',
     hasPassword: Boolean(u.has_password),
+    tempPassword: u.temp_password ?? null,
   };
 }
 

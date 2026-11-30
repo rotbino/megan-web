@@ -230,8 +230,13 @@ export interface SessionUser {
   lastName: string;
   avatarUrl: string | null;
   role: 'seller' | 'buyer';
-  /** رمز پنل تعیین شده؟ false → بنر قرمز «رمز عبور تعیین کنید» فعال می‌ماند */
+  /** رمز پنل تعیین شده؟ false → نوار قرمز امنیت حساب فعال می‌ماند */
   hasPassword: boolean;
+  /** رمز موقتِ سیستمِ دعوت (خواستهٔ مالک ۱-۲ نهایی): دعوت‌شده‌ای که هنوز
+   *  رمز خودش را نکرده، رمز ۴ رقمی دارد که همین نوار قرمز پنل به خودش نشان
+   *  می‌دهد — تا عوضش نکند دفعات بعد هم با همان وارد می‌شود؛ null = رمز
+   *  حقیقی است (یا اصلاً رمزی ندارد → حالت تعیین رمز) */
+  tempPassword?: string | null;
 }
 
 export interface PanelProfile {
