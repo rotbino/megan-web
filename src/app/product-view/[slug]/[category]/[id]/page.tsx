@@ -411,7 +411,7 @@ export default async function ProductViewPage({ params }: Props) {
               <Button asChild variant="outline" className="mt-2 h-11 w-full rounded-md">
                 <Link href={`/c/${product.seller.userName}`}>
                   <BookOpen size={16} />
-                  کاتالوگ کاربر
+                  کاتالوگ محصولات
                 </Link>
               </Button>
               <p className="mt-3 text-[11px] leading-5 text-muted-foreground">

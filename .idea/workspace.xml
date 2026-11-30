@@ -3,10 +3,6 @@
   <component name="ChangeListManager">
     <list default="true" id="b57b9563-642f-4984-b0bc-f25a190ca8df" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/marketing/call-flow.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/marketing/call-flow.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/marketing/team-panel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/marketing/team-panel.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/marketing/waiting.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/marketing/waiting.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/marketing/worklist.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/marketing/worklist.tsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -87,7 +83,7 @@
       <workItem from="1795423037153" duration="404000" />
       <workItem from="1795590509804" duration="119000" />
       <workItem from="1795678201276" duration="31000" />
-      <workItem from="1796049711540" duration="1641000" />
+      <workItem from="1796049711540" duration="3053000" />
     </task>
     <servers />
   </component>
