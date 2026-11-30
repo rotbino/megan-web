@@ -9,7 +9,7 @@
  * کارشناسان فروش با موبایل کار می‌کنند — دکمه‌ها پهن و لمس‌پذیر (h-9).
  */
 
-import { Copy, ExternalLink, MessageCircle, MessageSquare, Send, Share2 } from 'lucide-react';
+import { Copy, ExternalLink, Link2, MessageCircle, MessageSquare, Send, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -80,6 +80,16 @@ export function ShareButtons({
     );
   };
 
+  /** کپی فقطِ لینک ورود مستقیم (خواستهٔ مالک ۱-۱۲): جداست از متن؛ برای
+   *  پیام‌رسان‌هایی که متن بلند را نمی‌خواهند یا جا کم است */
+  const copyLink = () => {
+    if (!link) return;
+    void navigator.clipboard.writeText(link).then(
+      () => toast({ title: 'لینک ورود مستقیم کپی شد', description: 'فقط لینک — بدون متن؛ برای ارسال در پیام‌رسان دلخواه بچسبانید.' }),
+      () => toast({ title: 'کپی نشد — دستی انتخاب و کپی کنید', variant: 'destructive' }),
+    );
+  };
+
   const btn = 'h-9 flex-1 min-w-[74px] gap-1 px-2.5 text-[11px]';
 
   return (
@@ -87,6 +97,11 @@ export function ShareButtons({
       <Button size="sm" className={cn(btn, 'bg-emerald-600 hover:bg-emerald-700')} onClick={() => copy()}>
         <Copy size={13} /> کپی متن
       </Button>
+      {link && (
+        <Button size="sm" variant="outline" className={cn(btn, 'border-emerald-200 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100')} onClick={copyLink}>
+          <Link2 size={13} /> کپی لینک
+        </Button>
+      )}
       <Button size="sm" variant="outline" className={btn} asChild>
         <a href={smsHref(phone, text)} target="_blank" rel="noopener" aria-label="ارسال با پیامک">
           <MessageSquare size={13} /> پیامک

@@ -1,87 +1,23 @@
-'use client';
-
 /**
- * /invite-login — ورود مستقیم دعوت (خواستهٔ مالک ۱-۲ نهایی).
+ * /invite-login — مسیر قدیمیِ لینک دعوت (۳۰-۱۱ تا ۱-۱۲).
  *
- * لینکی که کارشناس فروش برای فروشنده می‌فرستد توکن‌دار است (?t=…)؛ کلیک روی
- * آن همین صفحه را باز می‌کند و پشت صحنه POST /auth/inviteLogin توکن را
- * معتبر می‌کند → نشست صادر و ذخیره می‌شود → کاربر مستقیم به فهرست
- * محصولات خودش می‌رود و کالاهایش را حاضر و آماده می‌بیند (بدون شماره و
- * بدون رمز؛ در پنل، نوار قرمز امنیت، رمز موقتِ سیستم را به خودش نشان می‌دهد).
- *
- * لینک‌های قدیمیِ بدون توکن (?ref=کد) → صفحهٔ اصلی سایت تا کوکی دعوت
- * (ReferralCapture) نشیند و کاربر مثل بقیه با «ورود» و شمارهٔ خودش وارد شود.
+ * خواستهٔ مالک ۱-۱۲: لینک دعوت تا حد امکان کوتاه شود (هزینهٔ پیامک؛ ترسِ
+ * لینک طولانی) → لینک اصلی الان https://imach.ir/i/<توکن> است. این مسیر قدیمی
+ * فقط برای لینک‌هایی که پیش از کوتاه‌سازی ارسال شده‌اند می‌ماند و سمت
+ * سرور به مسیر کوتاه ۳۰۱ می‌شود. لینک‌های بدون توکن (?ref=کد) مثل قبل به
+ * صفحهٔ اصلی سایت می‌روند تا کوکی دعوت (ReferralCapture) بنشیند.
  */
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Loader2, ShieldAlert } from 'lucide-react';
-import { Header } from '@/components/layout/header';
-import { Button } from '@/components/ui/button';
-import { inviteTokenLogin } from '@/lib/mock/api';
-import { useAuth } from '@/lib/mock/auth';
+import { permanentRedirect } from 'next/navigation';
 
-export default function InviteLoginPage() {
-  const router = useRouter();
-  const { login } = useAuth();
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const t = params.get('t');
-    if (!t) {
-      // لینک قدیمی بدون توکن → صفحهٔ اصلی (کد دعوت با ReferralCapture در کوکی می‌نشیند)
-      const ref = params.get('ref') ?? '';
-      router.replace(/^\d{3,8}$/.test(ref) ? `/?ref=${ref}` : '/');
-      return;
-    }
-    let cancelled = false;
-    void inviteTokenLogin(t)
-      .then((res) => {
-        if (cancelled) return;
-        if (res.ok && res.user) {
-          login(res.user);
-          // مستقیم به فهرست محصولات خودش — بدون هیچ صفحهٔ واسط (خواستهٔ مالک)
-          router.replace('/panel/products');
-        } else {
-          setFailed(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- ورود خودکار فقط یک‌بار روی لود
-  }, []);
-
-  if (failed) {
-    return (
-      <>
-        <Header />
-        <main className="grid min-h-[60vh] place-items-center px-4 py-10">
-          <div className="w-full max-w-sm space-y-3 rounded-md border bg-card p-6 text-center shadow-sm">
-            <span className="mx-auto grid size-12 place-items-center rounded-md bg-destructive/10 text-destructive">
-              <ShieldAlert size={22} />
-            </span>
-            <h1 className="text-base font-bold">لینک دعوت اعتبار ندارد</h1>
-            <p className="text-xs leading-6 text-muted-foreground">
-              این لینک منقضی یا نامعتبر است. می‌توانید مثل همیشه با شمارهٔ موبایل خودتان وارد آیمچ شوید.
-            </p>
-            <Button asChild size="sm" className="w-full rounded-md text-xs">
-              <Link href="/">رفتن به صفحهٔ اصلی آیمچ</Link>
-            </Button>
-          </div>
-        </main>
-      </>
-    );
-  }
-
-  return (
-    <div className="grid min-h-[50vh] place-items-center" aria-live="polite">
-      <Loader2 className="h-7 w-7 animate-spin text-primary" />
-    </div>
-  );
+export default async function LegacyInviteLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ t?: string; ref?: string }>;
+}) {
+  const { t, ref } = await searchParams;
+  // توکن دارد → مسیر کوتاه جدید (ورود مستقیم)
+  if (t) permanentRedirect(`/i/${encodeURIComponent(t)}`);
+  // لینک قدیمیِ بدون توکن → صفحهٔ اصلی (کد دعوت با ReferralCapture در کوکی می‌نشیند)
+  permanentRedirect(ref && /^\d{3,8}$/.test(ref) ? `/?ref=${ref}` : '/');
 }
