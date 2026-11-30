@@ -38,7 +38,7 @@ export function MobileContactBar({
         sellerName={sellerName}
         productName={productName}
         className="flex h-12 flex-1 items-center justify-center gap-2 rounded-md border border-primary bg-card text-sm font-bold text-primary transition-colors hover:bg-primary/5"
-        buttonLabel="چت با فروشنده"
+        buttonLabel="گفتگو با فروشنده"
       />
       <PhoneReveal sellerName={sellerName} productId={productId}>
         <button

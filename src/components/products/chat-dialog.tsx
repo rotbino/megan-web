@@ -35,7 +35,7 @@ export function ChatDialog({
   sellerAvatarUrl,
   productName,
   className,
-  buttonLabel = 'چت با فروشنده',
+  buttonLabel = 'گفتگو با فروشنده',
   buttonVariant = 'outline',
   buttonSize = 'default',
   threadId,
