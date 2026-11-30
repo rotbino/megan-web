@@ -715,8 +715,8 @@ export async function loginWithSession(input: {
 }> {
   let data: { isNewUser: boolean; hasPassword: boolean; accessToken: string; refreshToken: string };
   try {
-    // کد معرف از لینک دعوت (کوکی imach_ref) — هنگام ثبت‌نام خودکار،
-    // کاربر تازه زیرمجموعهٔ صاحب کد (کارشناس فروش) ثبت می‌شود
+    // کد معرف از لینک دعوت (کوکی imach_ref) — هنگام ثبت‌نام خودکار یا ورود
+    // کاربر موجود، زیرمجموعهٔ صاحب کد (کارشناس فروش) ثبت و موبایلش تایید می‌شود
     const refCode = readReferralCookie();
     data = await apiFetch(
       '/auth/login',
@@ -752,21 +752,58 @@ export async function loginWithSession(input: {
   return { ok: true, isNewUser: data.isNewUser, user };
 }
 
+/** ورود مستقیم با توکنِ لینک دعوت کارشناس فروش (خواستهٔ مالک ۱-۲ نهایی):
+ *  فروشنده فقط روی لینک کلیک می‌کند؛ توکن پشت صحنه معتبر می‌شود (POST
+ *  /auth/inviteLogin)، نشست صادر و همین‌جا ذخیره می‌شود و فرانت او را
+ *  مستقیم به فهرست محصولات خودش می‌فرستد — بدون شماره و بدون رمز؛
+ *  در پنل، بنر قرمز از او رمز می‌خواهد و دیگر بیرونش نمی‌کند. */
+export async function inviteTokenLogin(token: string): Promise<{ ok: boolean; user?: SessionUser }> {
+  const data = await apiFetch<{ hasPassword: boolean; accessToken: string; refreshToken: string }>(
+    '/auth/inviteLogin',
+    { token },
+    { auth: false, retryOn401: false },
+  );
+  setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+
+  // کاربر نشست — از پروفایل واقعی؛ اگر موقتاً نرسید، حداقلِ قابل‌نمایش
+  let user: SessionUser = {
+    phone: '',
+    userName: '',
+    firstName: '',
+    lastName: '',
+    avatarUrl: null,
+    role: 'seller',
+    hasPassword: data.hasPassword,
+  };
+  try {
+    const profile = await apiFetch<{ user: RawProfileUser }>('/users/getProfile', {});
+    user = mapSessionUser(profile.user);
+  } catch {
+    /* پروفایل اختیاری است — ورود موفق بوده */
+  }
+
+  return { ok: true, user };
+}
+
 /** تعیین رمز پنل — از مودال رمز پنل؛ تغییرهای بعدی currentPassword می‌خواهد.
  *  newPhone (خواسته مالک ۱-۱۱): شماره موبایل ویرایش‌شده در همان مودال —
  *  فقط وقتی فرستاده می‌شود که تغییر کرده باشد. بک‌اند:
- *  شمارهٔ رمزدار → خطای PHONE_HAS_PASSWORD؛ شمارهٔ بی‌رمز → جذب حساب؛
- *  پس از موفقیت همهٔ نشست‌ها باطل می‌شوند (ورود دوباره با رمز جدید). */
+ *  شمارهٔ رمزدار → خطای PHONE_HAS_PASSWORD؛ شمارهٔ بی‌رمز → جذب حساب.
+ *  خواستهٔ مالک ۱-۱۲ عصر — «فقط رمزش را تعیین کند و وارد بمانَد و تمام»:
+ *  بک‌اند نشست‌های دیگر را باطل و جفت توکن تازه برمی‌گرداند؛ همین‌جا
+ *  توکن‌ها عوض می‌شوند و کاربر بی‌خروج در همان صفحه می‌ماند. */
 export async function setPasswordRemote(input: {
   password: string;
   currentPassword?: string;
   newPhone?: string;
 }): Promise<{ phone: string }> {
-  const data = await apiFetch<{ hasPassword: boolean; phone: string }>(
-    '/auth/setPassword',
-    input,
-    { auth: true },
-  );
+  const data = await apiFetch<{
+    hasPassword: boolean;
+    phone: string;
+    accessToken: string;
+    refreshToken: string;
+  }>('/auth/setPassword', input, { auth: true });
+  setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
   return { phone: data.phone };
 }
 
@@ -832,8 +869,6 @@ import type {
   PanelProfile,
   ProductStatus,
   SuggestedBuyer,
-  WebImportMode,
-  WebImportProgress,
 } from '@/lib/types';
 
 /** پروفایل پنل — واقعی از بک‌اند */
@@ -882,6 +917,8 @@ export async function getPanelProfile(): Promise<PanelProfile> {
       createdAt: (raw.user.created_at ?? '').slice(0, 10),
       // امکان تماس (خواسته مالک ۴-۱۱) — اسناد قدیمی بدون فیلد = روشن
       allowCalls: (raw.user as { allow_calls?: boolean }).allow_calls !== false,
+      // «عدم نمایش محصولات» (خواستهٔ مالک ۱-۱۲) — اسناد قدیمی بدون فیلد = نمایش
+      productsHidden: (raw.user as { products_hidden?: boolean }).products_hidden === true,
     },
   };
 }
@@ -898,6 +935,8 @@ export async function updatePanelProfile(
     avatar_url?: string;
     /** امکان تماس (خواسته مالک ۴-۱۱) — خاموش = فقط چت */
     allow_calls?: boolean;
+    /** «عدم نمایش محصولات» (خواستهٔ مالک ۱-۱۲) — روشن = محصولات از جستجو/دسته کنارند */
+    products_hidden?: boolean;
   },
 ): Promise<{ ok: true }> {
   const body: Record<string, unknown> = {};
@@ -911,6 +950,7 @@ export async function updatePanelProfile(
   }
   if (input.avatar_url !== undefined) body.avatar_url = input.avatar_url;
   if (input.allow_calls !== undefined) body.allow_calls = input.allow_calls;
+  if (input.products_hidden !== undefined) body.products_hidden = input.products_hidden;
   if (input.description !== undefined) body.business_desc = input.description;
   await apiFetch('/users/updateProfile', {
     ...body,
@@ -2364,28 +2404,3 @@ export async function getMySavedBuyerBooks(): Promise<SavedBuyerBookRow[]> {
 }
 
 // ─── ایمپورت از وب (۱۸-۱۱) ─────────────────────────────────────────────────
-
-/**
- * وضعیت «ایمپورت از وب» کاربر (بک: عضو سابقِ از پیش ثبت‌شده).
- * eligible = این امکان برای حسابش فعال است؛ imported = دست‌کم یک جلسهٔ
- * ایمپورت را تمام کرده («ثبت محصول جدید» تا آن لحظه قفل است — ۱۸-۱۱ دور ۲).
- * 401/خطا → بی‌صدا eligible:false — کاربر لاگین‌نشده این امکان را نمی‌بیند.
- */
-export async function getWebImportStatus(): Promise<{ eligible: boolean; imported: boolean }> {
-  try {
-    return await apiFetch<{ eligible: boolean; imported: boolean }>('/products/webImportStatus', {});
-  } catch {
-    return { eligible: false, imported: false };
-  }
-}
-
-/** شروع جلسهٔ ایمپورت از وب — full (کالای جدید + به‌روزرسانی + پروفایل)
- *  یا prices (فقط به‌روزرسانی قیمت/موجودی/حداقل سفارش) */
-export async function startWebImport(mode: WebImportMode): Promise<WebImportProgress> {
-  return apiFetch<WebImportProgress>('/products/webImportStart', { mode });
-}
-
-/** پردازش تکهٔ بعدی جلسه — فرانت در حلقه صدا می‌زند تا done/failed */
-export async function stepWebImport(): Promise<WebImportProgress> {
-  return apiFetch<WebImportProgress>('/products/webImportStep', {});
-}

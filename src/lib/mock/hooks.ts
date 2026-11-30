@@ -284,18 +284,6 @@ export function useMyProducts(enabled = true) {
   });
 }
 
-/** وضعیت «ایمپورت از وب» (۱۸-۱۱) — فقط اعضای سابقِ از پیش ثبت‌شده؛
- * imported = ایمپورت را تمام کرده و «ثبت محصول جدید» باز است.
- * خطا/401 بی‌صدا eligible:false است. */
-export function useWebImportStatus() {
-  return useQuery({
-    queryKey: ['web-import-status'],
-    queryFn: api.getWebImportStatus,
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-}
-
 // ─── پیگیری‌ها — CRM کوچک ایمچ ────────────────────────────────────────
 
 /** پرونده‌های پیگیری من — تعداد و خلاصه قیف هر پرونده؛ kind: فقط همان

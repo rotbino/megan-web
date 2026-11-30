@@ -4,15 +4,15 @@
  * تغییر رمز عبور — کارت انتهای «ویرایش پروفایل» (خواسته مالک ۲-۱۱):
  * بنر قرمز پنل فقط «اولین تعیین رمز» را انجام می‌دهد؛ از آن به بعد، تغییر
  * رمز از همین کارت است. جریان همان POST /auth/setPassword بک‌اند است:
- *  • رمز فعلی الزامی است (خطای دقیق PASSWORD_WRONG از بک‌یند می‌آید)؛
- *  • پس از موفقیت همهٔ نشست‌ها باطل می‌شوند → خروج خودکار + مودال ورود با
- *    شمارهٔ پیش‌پر و اعلان «رمز عبور شما تغییر کرد…» (forceRelogin — همان
- *    الگوی password-banner).
+ *  • رمز فعلی الزامی است (خطای دقیق PASSWORD_WRONG از بک‌اند می‌آید)؛
+ *  • خواستهٔ مالک ۱-۱۲ عصر — «فقط رمزش را تعیین کند و وارد بمانَد و تمام»:
+ *    پس از تغییر، کاربر ورد نمی‌خورد؛ توکن تانه جایگزین و پروفایل تازه
+ *    می‌شود (نشست‌های دستگاه‌های دیگر باطل‌اند — امنیت حفظ می‌شود).
  * فقط برای کاربرِ رمزدار رندر می‌شود — بی‌رمزها را گیت بنر قرمز پوشش می‌دهد.
  */
 
 import { useState } from 'react';
-import { KeyRound, Loader2 } from 'lucide-react';
+import { CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,11 +21,12 @@ import { useAuth } from '@/lib/mock/auth';
 import { useSetPassword } from '@/lib/mock/hooks';
 
 export function PasswordChangeCard() {
-  const { user, forceRelogin } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
   const mutation = useSetPassword();
 
   // بی‌رمزها گیت بنر قرمز را می‌بینند — این کارت فقط «تغییر» رمز موجود است
@@ -47,9 +48,14 @@ export function PasswordChangeCard() {
       return;
     }
     try {
-      const res = await mutation.mutateAsync({ password, currentPassword });
-      // موفق: همهٔ نشست‌ها باطل شده‌اند → خروج خودکار + ورود دوباره با رمز جدید
-      forceRelogin(res.phone, 'رمز عبور شما تغییر کرد. لطفاً با رمز جدید وارد شوید.');
+      await mutation.mutateAsync({ password, currentPassword });
+      // موفق — بی‌خروج (خواستهٔ مالک ۱-۱۲): توکن تازه جایگزین شد؛ همین‌جا
+      // داخل می‌ماند — پیام آرام + فرم خالی + پروفایل تازه
+      setSaved(true);
+      setCurrentPassword('');
+      setPassword('');
+      setConfirm('');
+      await refreshUser();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تغییر رمز عبور ناموفق بود — دوباره تلاش کنید.');
     }
@@ -61,8 +67,14 @@ export function PasswordChangeCard() {
         <KeyRound size={17} className="text-primary" /> تغییر رمز عبور
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">
-        پس از تغییر رمز، از همهٔ دستگاه‌ها خارج می‌شوید و باید با رمز جدید وارد شوید.
+        پس از تغییر رمز، از دستگاه‌های دیگر خارج می‌شوید؛ این‌جا همین‌جا داخل می‌مانید.
       </p>
+      {saved && (
+        <p className="mt-3 flex items-center gap-2 rounded-md bg-success-soft px-3 py-2.5 text-xs font-bold leading-5 text-success-deep" role="status">
+          <CheckCircle2 size={15} className="shrink-0" aria-hidden />
+          رمز عبور شما تغییر کرد.
+        </p>
+      )}
       <form onSubmit={submit} className="mt-4 space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="current-password">رمز عبور فعلی</Label>

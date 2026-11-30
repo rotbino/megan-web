@@ -1,15 +1,16 @@
 'use client';
 
 /**
- * جریان تماس — اجزای مشترکِ «کاربران منتظر دعوت» و کارتابل (بازطراحی ۱-۱۲ شب):
+ * جریان تماس — اجزای مشترکِ «کاربران منتظر دعوت» و کارتابل (بازطراحی ۱-۱۲ عصر):
  *  · WaitingCard — کارت کاربر: نام/شهر-استان/امتیاز + تماس مستقیم + ثبت نتیجه +
- *    کاتالوگ (لینک مستقیم به /c/{id} در تب جدید — خواستهٔ مالک) + ارسال لینک پنل
+ *    کاتالوگ (لینک مستقیم به /c/{id} در تب جدید — خواستهٔ مالک) + ارسال لینک
  *  · RecordCallDialog — نتیجهٔ تماس: جواب نداد | جواب داد (زمان بعدی) | موافقت
- *    (همان‌جا مدال «ارسال لینک پنل» باز می‌شود) + ثبت پیامرسان‌های کاربر
+ *    (همان‌جا مدال «ارسال لینک دعوت» باز می‌شود) + ثبت پیامرسان‌های کاربر
  *    («لینک را کجا بفرستم؟ روی چه پیامرسانی دارید؟»)
- *  · PanelLinkDialog — رمز موقت ۴ رقمی تولید می‌شود + متن آمادهٔ پیامک/پیامرسان
- *    با لینک invite-login + لینک کاتالوگ فروشنده با کد دعوت — کپی/پیامک/واتس‌اپ/
- *    تلگرام/بله/ایتا/روبیکا (خواستهٔ مالک ۱-۱۲ شب)
+ *  · PanelLinkDialog — مینیمال (خواستهٔ مالک ۱-۱۲ عصر): یک لینک اصلی = سایت با
+ *    کد رفرال + متن آماده (لینک آخر متن) + دکمه‌های ارسال؛ پایین‌تر «لینک‌های
+ *    دیگر» (پنل/کاتالوگ با کد دعوت) فقط برای کپی، بدون هیچ توضیحی. بدون رمز
+ *    موقت — فروشنده با «ورود» و شمارهٔ خودش وارد می‌شود و تاییدش پشت صحنه است.
  */
 
 import { useEffect, useState } from 'react';
@@ -19,14 +20,12 @@ import {
   BookOpen,
   ClipboardEdit,
   Copy,
-  KeyRound,
   Loader2,
   MapPin,
   MessageCircle,
-  Package,
   Phone,
   Send,
-  Store,
+  Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -135,7 +134,7 @@ export function WaitingCard({
           </Button>
         )}
         <Button size="sm" variant="outline" className="h-9 gap-1.5 bg-sky-600 text-xs text-white hover:bg-sky-700" onClick={() => openPanel()}>
-          <Send size={13} /> لینک پنل
+          <Send size={13} /> ارسال لینک
         </Button>
       </div>
 
@@ -169,7 +168,7 @@ export interface RecordCallTarget {
 const OUTCOME_CARDS = [
   { v: 'NO_ANSWER', label: 'جواب نداد', hint: 'در لیست «کاربران منتظر دعوت» می‌ماند — بعداً دوباره تماس' },
   { v: 'ANSWERED', label: 'جواب داد', hint: 'زمان تماس بعدی را مشخص کن؛ در کارتابل ظاهر می‌شود' },
-  { v: 'AGREED', label: 'موافقت کرد', hint: 'لینک پنل + رمز موقت آماده می‌شود تا برایش بفرستی' },
+  { v: 'AGREED', label: 'موافقت کرد', hint: 'لینک دعوت آماده می‌شود تا برایش بفرستی' },
 ] as const;
 
 export function RecordCallDialog({
@@ -222,8 +221,8 @@ export function RecordCallDialog({
       }),
     onSuccess: (d) => {
       if (outcome === 'AGREED') {
-        // موافقت — مدال «ارسال لینک پنل» از سمت والد باز می‌شود (رمز موقت + متن آماده).
-        // باطل‌سازی/رفرش عمداً به «بستنِ مدال لینک پنل» موکول می‌شود: رفرشِ فوری
+        // موافقت — مدال «ارسال لینک دعوت» از سمت والد باز می‌شود (متن آماده).
+        // باطل‌سازی/رفرش عمداً به «بستنِ مدال لینک دعوت» موکول می‌شود: رفرشِ فوری
         // کارت را از لیست برمی‌دارد و مدالِ داخل همان کارت هم‌زمان unmount می‌شد.
         onOpenChange(false);
         onAgreed?.(d.leadId);
@@ -365,13 +364,36 @@ export function RecordCallDialog({
   );
 }
 
-/* ═══════════════ ارسال لینک پنل — رمز موقت + متن آماده (۱-۱۲ شب) ═══════════════ */
+/* ═══════════════ ارسال لینک دعوت — مینیمال (۱-۱۲ عصر) ═══════════════ */
 
 export interface PanelLinkTarget {
   userId?: string;
   leadId?: string | null;
   name: string;
   phone: string;
+}
+
+/** ردیف کپیِ «لینک‌های دیگر» — فقط لیبل + لینک + دکمهٔ کپی؛ بی‌توضیح */
+function OtherLinkRow({ label, url }: { label: string; url: string }) {
+  const { toast } = useToast();
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="w-14 shrink-0 text-[11px] font-bold text-muted-foreground">{label}</span>
+      <span className="min-w-0 flex-1 truncate rounded-md border bg-background px-2 py-1.5 font-mono text-[10px]" dir="ltr" title={url}>
+        {url}
+      </span>
+      <button
+        className="grid size-7 shrink-0 place-items-center rounded-md border text-muted-foreground transition-colors hover:bg-secondary/70"
+        aria-label={`کپی ${label}`}
+        title={`کپی ${label}`}
+        onClick={() => {
+          void navigator.clipboard.writeText(url).then(() => toast({ title: `${label} کپی شد` }));
+        }}
+      >
+        <Copy size={12} />
+      </button>
+    </div>
+  );
 }
 
 export function PanelLinkDialog({
@@ -386,16 +408,10 @@ export function PanelLinkDialog({
   /** باطل‌کردن کش‌های والد */
   onDone?: () => void;
 }) {
-  const { toast } = useToast();
   const qc = useQueryClient();
-  /** هر باز شدن = رمز موقت تازه — nonce در کلید کوئری تا کش قدیمی نیاید */
-  const [nonce, setNonce] = useState(0);
-  useEffect(() => {
-    if (open) setNonce((n) => n + 1);
-  }, [open]);
 
   const link = useQuery({
-    queryKey: ['marketing', 'panel-link', target?.userId ?? target?.leadId ?? 'x', nonce],
+    queryKey: ['marketing', 'panel-link', target?.userId ?? target?.leadId ?? 'x'],
     queryFn: () => marketingApi.panelLink({ userId: target?.userId, leadId: target?.leadId ?? undefined }),
     enabled: open && !!target && Boolean(target.userId || target.leadId),
     staleTime: 0,
@@ -418,19 +434,19 @@ export function PanelLinkDialog({
       <DialogContent dir="rtl" className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
-            <Send size={16} className="text-sky-600" /> ارسال لینک پنل — {target.name || target.phone}
+            <Send size={16} className="text-sky-600" /> ارسال لینک دعوت — {target.name || target.phone}
           </DialogTitle>
         </DialogHeader>
         {link.isLoading ? (
-          <div className="grid place-items-center py-10">
+          <div className="grid place-items-center py-8">
             <div className="flex flex-col items-center gap-2 text-muted-foreground">
               <Loader2 className="h-6 w-6 animate-spin" />
-              <p className="text-xs">در حال ساخت رمز موقت و متن آماده…</p>
+              <p className="text-xs">در حال ساخت لینک ورود مستقیم…</p>
             </div>
           </div>
         ) : link.error || !link.data ? (
           <div className="space-y-2">
-            <p className="rounded-lg border bg-rose-50 p-3 text-center text-xs text-rose-700">ساخت لینک پنل ناموفق بود — دوباره تلاش کنید.</p>
+            <p className="rounded-lg border bg-rose-50 p-3 text-center text-xs text-rose-700">ساخت لینک دعوت ناموفق بود — دوباره تلاش کنید.</p>
             <div className="flex justify-center gap-1.5">
               <Button size="sm" variant="outline" className="h-8" onClick={() => void link.refetch()}>تلاش دوباره</Button>
               <Button size="sm" variant="ghost" className="h-8" onClick={() => close(false)}>بستن</Button>
@@ -438,28 +454,18 @@ export function PanelLinkDialog({
           </div>
         ) : (
           <div className="space-y-3">
-            {/* رمز موقت — جایگزین رمز قبلی؛ فروشنده با شمارهٔ خودش و همین رمز وارد می‌شود */}
-            <p className="flex items-center justify-center gap-2 rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-xs font-bold text-sky-800">
-              <KeyRound size={14} /> رمز موقت جدید: <span className="font-num text-sm" dir="ltr">{toFa(link.data.tempPassword)}</span>
-              <button
-                className="flex items-center gap-1 rounded-md border border-sky-300 bg-background px-2 py-1 text-[10px] font-bold text-sky-700 hover:bg-white"
-                onClick={() => {
-                  void navigator.clipboard.writeText(link.data!.tempPassword);
-                  toast({ title: 'رمز موقت کپی شد' });
-                }}
-              >
-                <Copy size={11} /> کپی
-              </button>
-            </p>
-
-            {/* متن آماده — لینک بالا + سلام و معرفی و راهنما (متن زیر لینک، مثل پیامک) */}
+            {/* متن آماده — سلام + معرفی + منفعت؛ لینک (توکن‌دارِ ورود مستقیم) آخر متن */}
             <div>
-              <p className="mb-1 text-[11px] font-bold text-muted-foreground">متن آمادهٔ پیامک/پیامرسان — فروشنده با شمارهٔ خودش و رمز موقت وارد می‌شود</p>
+              <p className="mb-1 text-[11px] font-bold text-muted-foreground">متن آمادهٔ پیامک/پیامرسان</p>
+              <p className="mb-1.5 flex items-center gap-1 text-[10px] leading-4 text-muted-foreground">
+                <Zap size={11} className="shrink-0 text-emerald-600" />
+                با کلیک فروشنده روی لینک، او بدون شماره و رمز مستقیم وارد پنل می‌شود و محصولاتش را حاضر می‌بیند.
+              </p>
               <div className="rounded-lg border bg-secondary/40 p-2.5">
                 <textarea
                   readOnly
                   value={link.data.smsText}
-                  className="h-40 w-full resize-none bg-transparent text-[11px] leading-5 outline-none"
+                  className="h-36 w-full resize-none bg-transparent text-[11px] leading-5 outline-none"
                   dir="rtl"
                   aria-label="متن دعوت"
                 />
@@ -467,30 +473,12 @@ export function PanelLinkDialog({
               <ShareButtons className="mt-1.5" text={link.data.smsText} link={link.data.link} phone={target.phone} />
             </div>
 
-            {/* لینک کاتالوگ فروشنده با کد دعوت — برای پیامک کاتالوگ (خواستهٔ مالک) */}
-            {link.data.catalogLink && link.data.catalogSmsText && (
-              <div className="rounded-lg border border-dashed p-2.5">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
-                  <Store size={13} className="text-primary" /> لینک کاتالوگ این فروشنده (با کد دعوت شما) — برای پیامک کاتالوگ
-                </p>
-                <div className="mt-1.5 rounded-md border bg-background px-2 py-1.5 font-mono text-[10px]" dir="ltr">
-                  {link.data.catalogLink}
-                </div>
-                <div className="mt-1.5 rounded-md border bg-secondary/40 p-2">
-                  <textarea
-                    readOnly
-                    value={link.data.catalogSmsText}
-                    className="h-28 w-full resize-none bg-transparent text-[11px] leading-5 outline-none"
-                    dir="rtl"
-                    aria-label="متن پیامک کاتالوگ"
-                  />
-                </div>
-                <ShareButtons className="mt-1.5" compact text={link.data.catalogSmsText} link={link.data.catalogLink} phone={target.phone} />
-                <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
-                  <Package size={10} /> کلیک فروشنده روی این لینک هم کد دعوت شما را در کوکی مرورگرش ثبت می‌کند.
-                </p>
-              </div>
-            )}
+            {/* لینک‌های دیگر — فقط برای کپی، بدون توضیح (خواستهٔ مالک) */}
+            <div className="space-y-1.5 rounded-lg border border-dashed p-2.5">
+              <p className="text-[11px] font-bold text-muted-foreground">لینک‌های دیگر</p>
+              <OtherLinkRow label="پنل" url={link.data.panelLink} />
+              {link.data.catalogLink && <OtherLinkRow label="کاتالوگ" url={link.data.catalogLink} />}
+            </div>
           </div>
         )}
         <DialogFooter dir="rtl">

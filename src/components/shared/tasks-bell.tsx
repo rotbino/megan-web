@@ -23,7 +23,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   FilePlus2,
-  Globe,
   ListChecks,
   ListTodo,
   MessageSquareReply,
@@ -44,11 +43,10 @@ type TaskIcon = typeof Bell;
 
 /** آیکون و رنگ کاشی هر تسک — کلیدهای بک‌اند؛ ناشناخته = لیستوی خاکستری.
  *  دور ۶ (خواستهٔ مالک): موتور «دیتای کامل» — پاسخ به مشتری/قیمت منقضی/
- *  ایمپورت یک‌دقیقه‌ای/قیمت از وب/تکمیل ویژگی‌ها + پروفایل/سرنخ/احراز */
+ *  قیمت هرگز-آپدیت‌نشده/تکمیل ویژگی‌ها + پروفایل/سرنخ/احراز */
 const TASK_META: Record<string, { icon: TaskIcon; tone: string }> = {
   reply_customers: { icon: MessageSquareReply, tone: 'bg-sky-100 text-sky-600' },
   price_expired: { icon: RefreshCw, tone: 'bg-amber-100 text-amber-600' },
-  import_pending: { icon: Globe, tone: 'bg-emerald-100 text-emerald-600' },
   price_stale: { icon: RefreshCw, tone: 'bg-amber-100 text-amber-600' },
   attrs_missing: { icon: Tags, tone: 'bg-violet-100 text-violet-600' },
   follow_due_buy: { icon: BellRing, tone: 'bg-amber-100 text-amber-600' },

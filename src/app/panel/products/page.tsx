@@ -5,9 +5,9 @@
  * تب‌های خالی (شمار ۰) اصلاً رندر نمی‌شوند؛ تب فعال با خط نارنجی زیرین و
  * کل نوار با خط جداکننده از لیست جدا می‌شود. کادر تبلیغ نردبان از بالای
  * لیست حذف شد (به مودال نردبان رفت) تا فرم خلوت‌تر باشد.
- * «ثبت گروهی» حذف شد: دکمهٔ «ثبت محصول» برای اعضای واجد شرایط مدال
- * «ثبت محصول» (ایمپورت از وب + ثبت محصول جدید قفل‌شده تا اولین ایمپورت)
- * را باز می‌کند؛ کاربر عادی مستقیم به فرم می‌رود.
+ * (خواستهٔ مالک ۱-۲) گام «ایمپورت از وب» حذف شد: کالاهای ایمپورتی از قبل
+ * روی پنل مالک‌شان دیده می‌شوند و دکمهٔ «ثبت محصول» برای همه مستقیم به
+ * فرم ثبت دستی می‌رود.
  * کارت خلوت (خواسته مالک ۷-۱۱ دور هفدهم): بج وضعیت، خط دسته/موقعیت،
  * بازدید و «به‌روزرسانی … پیش» حذف شدند؛ اگر قیمت از پنجرهٔ اعتبارش
  * گذشته باشد بج قابل‌کلیک «قیمت منقضی شده» می‌نشیند.
@@ -22,32 +22,29 @@ import {
   BarChart3,
   Eye,
   EyeOff,
-  Globe,
   ImageIcon,
   Layers,
   MoreVertical,
   Pencil,
   Plus,
   RefreshCw,
-  Sparkles,
   Tags,
   Trash2,
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { useDeleteMyProduct, useMyProducts, usePanelProfile, useSetMyProductVisibility, useWebImportStatus } from '@/lib/mock/hooks';
+import { useDeleteMyProduct, useMyProducts, usePanelProfile, useSetMyProductVisibility } from '@/lib/mock/hooks';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { PanelCard, PanelEmptyState } from '@/components/panel/panel-parts';
 import { LadderPayDialog } from '@/components/panel/ladder-pay-dialog';
 import { DeleteProductDialog } from '@/components/panel/delete-product-dialog';
 import { QuickPriceModal } from '@/components/panel/quick-price-modal';
-import { WebImportModal } from '@/components/panel/web-import-modal';
 import { CatalogSettingsButton } from '@/components/panel/catalog/catalog-settings-button';
 import { REJECTION_REASONS } from '@/lib/mock/data';
 import { priceFa, stockFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { Product, ProductStatus, WebImportMode } from '@/lib/types';
+import type { Product, ProductStatus } from '@/lib/types';
 
 const TABS: { key: ProductStatus; label: string }[] = [
   { key: 'confirmed', label: 'تایید شده' },
@@ -170,22 +167,6 @@ function MyProductsPageInner() {
   const { data: profile } = usePanelProfile();
   const { toast } = useToast();
   const remove = useDeleteMyProduct();
-  // «ایمپورت از وب» (۱۸-۱۱) — فقط اعضای سابقِ از پیش ثبت‌شده؛ بقیه
-  // دکمهٔ «ثبت محصول»شان مستقیم به فرم می‌رود
-  const { data: webImportStatus } = useWebImportStatus();
-  const importEligible = webImportStatus?.eligible === true;
-  const [webImportOpen, setWebImportOpen] = useState(false);
-  // حالت شروع خودکار مدال — CTA حالت خالی مستقیم full می‌زند؛ دکمهٔ
-  // «ثبت محصول» نمای انتخاب را نشان می‌دهد (undefined)
-  const [webImportAuto, setWebImportAuto] = useState<WebImportMode | undefined>(undefined);
-  const openImport = (mode?: WebImportMode) => {
-    setWebImportAuto(mode);
-    setWebImportOpen(true);
-  };
-  const closeImport = () => {
-    setWebImportOpen(false);
-    setWebImportAuto(undefined);
-  };
 
   const tabParam = searchParams.get('tab');
   // فیلتر لینک تسک‌های «کارهای مهم من» (دور ۶ — خواستهٔ مالک):
@@ -194,18 +175,6 @@ function MyProductsPageInner() {
   const filterParam = searchParams.get('filter');
   const taskFilter: 'expired' | 'attrs' | null =
     filterParam === 'expired' || filterParam === 'attrs' ? filterParam : null;
-  // ?import=1 (دور ۶ — تسک «ایمپورت یک‌دقیقه‌ای»): مودال ایمپورت خودکار باز
-  // می‌شود — فقط برای کاربر واجد شرایط و وقتی مودال از قبل باز نیست
-  const importParam = searchParams.get('import') === '1';
-  const [importAutoDone, setImportAutoDone] = useState(false);
-  useEffect(() => {
-    if (!importParam || !importEligible || importAutoDone || webImportOpen) return;
-    setImportAutoDone(true);
-    openImport();
-    // پارامتر را از URL پاک می‌کنیم تا refresh دوباره مودال را باز نکند
-    router.replace('/panel/products', { scroll: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [importParam, importEligible, importAutoDone, webImportOpen]);
   const [tab, setTab] = useState<TabKey>(isTabKey(tabParam) ? tabParam : 'confirmed');
   // لینک عمقی ?tab=pending (دکمه موفقیت ثبت) — الگوی «تنظیم state هنگام رندر»
   // برای همگام‌سازی با URL بدون effect (مثل فرم‌های دیگر ایمچ)
@@ -279,10 +248,6 @@ function MyProductsPageInner() {
   // دکمهٔ «تغییر قیمت گروهی» فقط با بیش از یک آگهی (خواسته مالک ۴-۱۱) —
   // با یک آگهی ویرایش تکی خودش کفایت می‌کند
   const activeCount = data.items.filter((p) => p.status !== 'deleted').length;
-  // کاربر واجد شرایطی که هنوز ایمپورت نزده با صفر کالای نمایشی → CTA بزرگ
-  // ایمپورت (به‌جای حالت خالی)؛ بعد از ایمپورت، حالت خالی معمولی می‌آید
-  const showImportCta =
-    importEligible && webImportStatus?.imported !== true && data.items.length === 0;
 
   const changeTab = (key: TabKey) => {
     setTab(key);
@@ -307,26 +272,14 @@ function MyProductsPageInner() {
           {/* تنظیمات کاتالوگ (خواستهٔ ۱۰-۱۱ دور ۳) — آیدی لینک/برند/رنگ/آیکون
               کاتالوگ (همان صفحهٔ عمومی فروشنده) */}
           <CatalogSettingsButton />
-          {/* ثبت محصول (۱۸-۱۱ دور ۲): عضو واجد شرایط → مدال (ایمپورت از وب /
-              ثبت جدید قفل‌شده تا اولین ایمپورت)؛ کاربر عادی → مستقیم فرم */}
-          {importEligible ? (
-            <Button
-              size="sm"
-              onClick={() => openImport()}
-              title="روش ثبت را انتخاب کنید — ایمپورت از وب یا ثبت دستی"
-              className="h-9 rounded-md text-xs"
-            >
+          {/* ثبت محصول — برای همه مستقیم به فرم (خواستهٔ مالک ۱-۲:
+              کالاهای ایمپورتی از قبل در پنل است؛ گام ایمپورت حذف شد) */}
+          <Button asChild size="sm" className="rounded-md text-xs h-9">
+            <Link href="/panel/products/new">
               <Plus size={16} />
               ثبت محصول
-            </Button>
-          ) : (
-            <Button asChild size="sm" className="rounded-md text-xs h-9">
-              <Link href="/panel/products/new">
-                <Plus size={16} />
-                ثبت محصول
-              </Link>
-            </Button>
-          )}
+            </Link>
+          </Button>
         </div>
       </div>
 
@@ -411,45 +364,13 @@ function MyProductsPageInner() {
 
       {/* لیست آگهی‌ها */}
       {shown.length === 0 ? (
-        showImportCta ? (
-          /* کاربر واجد شرایط با پنل خالی — طعم‌دهی به «ایمپورت از وب» (۱۸-۱۱):
-             انگار ایمچ کل وب را برایش می‌گرداند؛ بدون نام هیچ منبعی */
-          <div className="relative overflow-hidden rounded-lg border border-emphasis/25 bg-emphasis-soft p-5 sm:p-6">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 start-1/2 w-40 -translate-x-1/2 text-emphasis/10"
-            >
-              <Globe className="size-full" strokeWidth={0.6} />
-            </div>
-            <div className="relative flex flex-col items-center gap-4 text-center sm:flex-row sm:justify-between sm:text-start">
-              <div className="min-w-0">
-                <h2 className="flex items-center justify-center gap-2 text-base font-extrabold text-emphasis-deep sm:justify-start">
-                  <Sparkles size={18} className="shrink-0" />
-                  کالاهایتان را از وب بیاورید
-                </h2>
-                <p className="mt-1.5 max-w-xl text-xs leading-6 text-muted-foreground sm:text-[13px]">
-                اگر در سایت‌ها و پلتفرم‌های عمده‌فروشی کالایی ثبت کرده‌اید، ایمچ آن‌ها را پیدا می‌کند و با قیمت، موجودی، حداقل سفارش و تصاویر، یک‌جا همین‌جا ثبت می‌کند.
-                </p>
-              </div>
-              <Button
-                size="sm"
-                onClick={() => openImport('full')}
-                className="h-10 shrink-0 rounded-md bg-emphasis px-5 text-sm font-bold text-emphasis-foreground shadow-[0_2px_10px_rgba(249,115,22,0.4)] transition-all hover:bg-emphasis-deep"
-              >
-                <Globe size={16} />
-                جستجو و ایمپورت از وب
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <PanelEmptyState
-            icon={ImageIcon}
-            title={activeTab === 'confirmed' ? 'محصول تایید شده ای ندارید.' : `موردی در «${activeTab === 'paused' ? PAUSED_LABEL : STATUS_LABEL[activeTab]}» ندارید.`}
-            hint="برای ثبت محصول جدید در ایمچ، از طریق دکمه ثبت محصول اقدام کنید."
-            actionLabel="ثبت محصول"
-            actionHref="/panel/products/new"
-          />
-        )
+        <PanelEmptyState
+          icon={ImageIcon}
+          title={activeTab === 'confirmed' ? 'محصول تایید شده ای ندارید.' : `موردی در «${activeTab === 'paused' ? PAUSED_LABEL : STATUS_LABEL[activeTab]}» ندارید.`}
+          hint="برای ثبت محصول جدید در ایمچ، از طریق دکمه ثبت محصول اقدام کنید."
+          actionLabel="ثبت محصول"
+          actionHref="/panel/products/new"
+        />
       ) : (
         <div className="space-y-3">
           {shown.map((p) => {
@@ -648,23 +569,6 @@ function MyProductsPageInner() {
 
       {/* مدال سریع آپدیت قیمت (۷-۱۱ دور هفدهم) — از «آپدیت قیمت» و بج انقضا */}
       <QuickPriceModal product={priceTarget} onClose={() => setPriceTarget(null)} />
-
-      {/* مدال «ثبت محصول» (۱۸-۱۱ دور ۲) — ایمپورت از وب + ثبت جدیدِ
-          قفل‌شده تا اولین ایمپورت؛ فقط کاربر واجد شرایط */}
-      {importEligible && (
-        <WebImportModal
-          open={webImportOpen}
-          onClose={closeImport}
-          autoMode={webImportAuto}
-          onFinished={(counters) => {
-            // بعد از ایمپورت: اگر کالای تازه‌ای تاییدشده نیست، تب «در انتظار تایید»
-            // را خودکار انتخاب کن تا کاربر کالاهایش را همان‌جا ببیند
-            if (counters.created > 0 && counters.updated + counters.reassigned === 0) {
-              changeTab('pending');
-            }
-          }}
-        />
-      )}
 
       {/* دیالوگ تأیید حذف (خواسته مالک ۳-۱۱) — حذف نرم با حفظ سوابق */}
       <DeleteProductDialog

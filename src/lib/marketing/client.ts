@@ -199,17 +199,21 @@ export interface RecordCallResult {
   smsText?: string;
 }
 
-/** نتیجهٔ «ارسال لینک پنل» (خواستهٔ مالک ۱-۱۲ شب) — رمز موقت ۴ رقمی تولید
- * شد (جایگزین رمز قبلی کاربر) + متن آمادهٔ پیامک/پیامرسان + لینک کاتالوگ
- * عمومی فروشنده با کد دعوت بازاریاب */
+/** نتیجهٔ «ارسال لینک دعوت» (خواستهٔ مالک ۱-۱۲ عصر — ساده‌شده): لینک اصلی =
+ * صفحهٔ اصلی سایت با کد رفرال (فروشنده اول بازار را ببیند و با «ورود» و
+ * شمارهٔ خودش وارد شود — تایید پشت صحنه) + متن آمادهٔ پیامک/پیامرسان
+ * (لینک در انتها)؛ «لینک‌های دیگر» = پنل محصولات و کاتالوگ، هر دو با کد دعوت */
 export interface PanelLinkResult {
   ok: true;
   leadId: string;
-  tempPassword: string;
+  /** لینک اصلی دعوت — صفحهٔ اصلی سایت با کد رفرال */
   link: string;
+  /** متن آمادهٔ ارسال — لینک در انتهای متن */
   smsText: string;
+  /** لینک پنل محصولات با کد دعوت — «لینک‌های دیگر» */
+  panelLink: string;
+  /** لینک کاتالوگ عمومی فروشنده با کد دعوت — «لینک‌های دیگر» */
   catalogLink: string | null;
-  catalogSmsText: string | null;
 }
 
 export interface NotificationRow {
@@ -327,6 +331,9 @@ export interface TeamMemberRow {
   earnedFrom: number;
   /** آیدی عمومی کاتالوگ — لینک کاتالوگ با کد دعوت برای پیامک (۱-۱۲ شب) */
   catalogPublicId: string | null;
+  /** «عدم نمایش محصولات» (خواستهٔ مالک ۱-۱۲) — کاربر موقتاً محصولاتش را پنهان کرده */
+  productsHidden?: boolean;
+  mobileVerified?: boolean;
 }
 
 export interface TeamResult {

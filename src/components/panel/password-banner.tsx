@@ -12,8 +12,9 @@
  *      می‌شود و کاربر می‌تواند آن را اصلاح کند (مثلاً غلط تایپی ورود سشن).
  *    • شمارهٔ ویرایش‌شده اگر از قبل رمزدار باشد → خطای دقیق + شماره پشتیبانی
  *      (پیام از بک‌اند می‌آید — PHONE_HAS_PASSWORD).
- *    • پس از موفقیت: خروج خودکار + اعلان «رمز عبور شما تغییر کرد. لطفاً با
- *      رمز جدید وارد شوید.» و ورود دوباره با همان شماره (forceRelogin).
+ *    • پس از موفقیت کاربر ورد نمی‌خورد (خواستهٔ مالک ۱-۱۲ عصر: «فقط رمزش را
+ *      تعیین کند و وارد بمانَد و تمام») — توکن تازه در همان پاسخ جایگزین می‌شود،
+ *      پروفایل تازه می‌شود و بنر همان لحظه کنار می‌رود.
  *
  * منطق: SessionUser.hasPassword (از getProfile بک‌اند — has_password).
  * باز/بسته شدن مودال دست PanelShell است (auto-open هنگام ورود به پنل).
@@ -37,12 +38,14 @@ export function PasswordBanner({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { user, forceRelogin } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
+  /** تعیین موفق — پیام آرام بالای فرم تا دوباره باز نشود */
+  const [saved, setSaved] = useState(false);
   const mutation = useSetPassword();
 
   // گیت فقط برای کاربر واردشده‌ای که هنوز رمز پنل تعیین نکرده است
@@ -68,17 +71,16 @@ export function PasswordBanner({
       return;
     }
     try {
-      const res = await mutation.mutateAsync({
+      await mutation.mutateAsync({
         password,
         // شمارهٔ ویرایش‌شده فقط وقتی فرستاده می‌شود که واقعاً عوض شده است
         newPhone: phoneChanged ? effectivePhone : undefined,
       });
-      // موفق: خروج خودکار + ورود دوباره با رمز جدید (خواسته مالک)
+      // موفق — بی‌خروج (خواستهٔ مالک ۱-۱۲ عصر): توکن تازه در setPasswordRemote
+      // جایگزین شده؛ پروفایل تازه → hasPassword=true و بنر/مودال کنار می‌روند.
+      setSaved(true);
       onOpenChange(false);
-      forceRelogin(
-        res.phone,
-        'رمز عبور شما تغییر کرد. لطفاً با رمز جدید وارد شوید.',
-      );
+      await refreshUser();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعیین رمز عبور ناموفق بود — دوباره تلاش کنید.');
     }
@@ -86,6 +88,17 @@ export function PasswordBanner({
 
   const body = (
     <form onSubmit={submit} className="space-y-4">
+      {/* پیام موفقیت — رمز تعیین شد و همان‌جا داخل می‌ماند (خواستهٔ ۱-۱۲) */}
+      {saved && (
+        <p
+          className="flex items-center gap-2 rounded-md bg-success-soft px-3 py-2.5 text-xs font-bold leading-5 text-success-deep"
+          role="status"
+        >
+          <Check size={15} className="shrink-0" aria-hidden />
+          رمز عبور شما تعیین شد — همین حالا داخل پنل هستید.
+        </p>
+      )}
+
       {/* پیام گیت — جملهٔ دقیق خواستهٔ مالک */}
       <p
         className="flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2.5 text-xs font-bold leading-5 text-destructive"

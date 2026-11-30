@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, KeyRound, Loader2, MapPin, Smartphone, UserRound, UserRoundCheck } from 'lucide-react';
+import { ArrowRight, KeyRound, Loader2, MapPin, Smartphone, UserRound } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,13 +38,8 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
-
-  // کد معرف از کوکی imach_ref (لینک دعوت بازاریاب) — فقط سمت مرورگر
-  const [referrerCode, setReferrerCode] = useState<string | null>(null);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- خواندن کوکی مرورگر فقط بعد از مونت ممکن است (الگوی استاندارد هیدریشن)
-    setReferrerCode(readReferralCookie());
-  }, []);
+  // کد معرف (کوکی imach_ref) بی‌صدا در loginWithSession به بک‌اند می‌رود —
+  // بدون نمایش به کاربر (خواستهٔ مالک ۱-۱۲ عصر: بدون توضیحات اضافی)
 
   // مرحله اطلاعات — نام/نام‌خانوادگی + استان/شهر
   const [firstName, setFirstName] = useState('');
@@ -74,7 +69,7 @@ export default function RegisterPage() {
 
   // ورود/تکمیل موفق → نیت‌های معلق اجرا می‌شوند به ترتیب:
   // ۱) درخواست خرید صفحه اول → ثبت + پنل خرید ۲) مقصد بنر فروشگاه →
-  // /panel/products ۳) ?next= داده‌شده (مثل /invite-welcome از ورود دعوت) ۴) پنل عمومی
+  // /panel/products ۳) ?next= داده‌شده ۴) پنل عمومی
   const [nextDest, setNextDest] = useState('/panel');
   useEffect(() => {
     try {
@@ -205,15 +200,9 @@ export default function RegisterPage() {
 
               {step === 'phone' ? (
                 <form onSubmit={sendPhone} className="space-y-4">
-                  {/* کد معرف از کوکی — کاربر با لینک دعوت بازاریاب وارد شده؛
-                      هنگام ثبت‌نام به‌عنوان «دعوت‌شده» او ثبت می‌شود (بک‌اند: referredById) */}
-                  {referrerCode && (
-                    <p className="flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs leading-5 text-foreground/80">
-                      <UserRoundCheck size={15} className="shrink-0 text-primary" />
-                      شما با کد معرف <b className="font-num">{toFa(referrerCode)}</b> وارد ایمچ شده‌اید؛
-                      پس از ثبت‌نام، دعوت‌کننده شما ثبت می‌شود.
-                    </p>
-                  )}
+                  {/* کد معرف از کوکی بی‌صدا به بک‌اند می‌رود (referredById) —
+                      بدون نمایش به کاربر: سیاست داخلی به کاربر فاش نمی‌شود
+                      (خواستهٔ مالک ۱-۱۲ عصر: بدون توضیحات اضافی، مینیمال) */}
                   <div className="space-y-1.5">
                     <Label htmlFor="phone">شماره موبایل</Label>
                     <Input

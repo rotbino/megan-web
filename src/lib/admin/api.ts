@@ -285,6 +285,8 @@ export interface AdminUserRow {
   is_seller: boolean;
   is_active: boolean;
   has_password: boolean;
+  /** «عدم نمایش محصولات» (خواستهٔ مالک ۱-۱۲) — محصولات از جستجو/دسته کنارند */
+  products_hidden: boolean;
   wallet_balance: number;
   province_id: number | null;
   city_id: number | null;

@@ -23,6 +23,7 @@ import {
   ArrowRight,
   Building2,
   Camera,
+  EyeOff,
   FileCheck2,
   ImageIcon,
   Info,
@@ -42,6 +43,7 @@ import {
 } from '@/components/ui/select';
 import { uploadImage, deleteImage } from '@/lib/api/client';
 import { usePanelProfile, useUpdatePanelProfile, useProvinces, useCities } from '@/lib/mock/hooks';
+import { updatePanelProfile } from '@/lib/mock/api';
 import { useAuth } from '@/lib/mock/auth';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -135,7 +137,8 @@ function CardFooter({
 }
 
 export default function EditProfilePage() {
-  const { data: profile } = usePanelProfile();
+  const profileQuery = usePanelProfile();
+  const profile = profileQuery.data;
   const save = useUpdatePanelProfile();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -745,6 +748,9 @@ export default function EditProfilePage() {
       {/* تغییر رمز عبور — فقط کاربرِ رمزدار (خواسته مالک ۲-۱۱) */}
       <PasswordChangeCard />
 
+      {/* عدم نمایش محصولات — ته فرم (خواستهٔ مالک ۱-۱۲) */}
+      <ProductsVisibilityCard hidden={u.productsHidden} onChange={() => void profileQuery.refetch()} />
+
       {/* میانبر پروفایل عمومی */}
       <PanelCard className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">پروفایل عمومی شما برای طرف مقابل چطور دیده می‌شود؟</p>
@@ -755,5 +761,57 @@ export default function EditProfilePage() {
         </Button>
       </PanelCard>
     </div>
+  );
+}
+
+/* ═══════════════ عدم نمایش محصولات — ته فرم (خواستهٔ مالک ۱-۱۲) ═══════════════ */
+
+/**
+ * سوییچ «نمایش محصولات» — خاموش = محصولات موقتاً از نتایج جستجو و
+ * دسته‌بندی‌ها کنار می‌روند (اکانت و آگهی‌ها سالم می‌مانند؛ کاتالوگ/پروفایل
+ * مستقیم می‌ماند)؛ هر وقت خواست دوباره روشن می‌کند. ذخیرهٔ بی‌درنگ (بدون
+ * دکمه) + خبر به کارشناس فروش معرف در بک‌اند می‌رود.
+ */
+function ProductsVisibilityCard({ hidden, onChange }: { hidden: boolean; onChange: () => void }) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const [local, setLocal] = useState<boolean | null>(null); // بی‌درنگ تا رفرش بیاید
+  const isHidden = local ?? hidden;
+
+  const flip = async (visible: boolean) => {
+    setBusy(true);
+    setLocal(!visible);
+    try {
+      await updatePanelProfile({ products_hidden: !visible });
+      toast({
+        title: visible ? 'نمایش محصولات روشن شد' : 'نمایش محصولات خاموش شد',
+        description: visible ? 'محصولات شما دوباره در جستجو و دسته‌بندی‌ها دیده می‌شوند.' : 'محصولات شما موقتاً از جستجو و دسته‌بندی‌ها کنار می‌روند.',
+      });
+      onChange();
+      setLocal(null);
+    } catch (err) {
+      setLocal(null);
+      toast({
+        title: 'ذخیره نشد — دوباره تلاش کنید',
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <PanelCard className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="flex items-center gap-2 text-sm font-extrabold">
+          <EyeOff size={17} className="text-primary" /> نمایش محصولات
+        </h2>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          خاموش کنید تا محصولات شما موقتاً در نتایج جستجو و دسته‌بندی‌ها دیده نشوند؛ هر وقت خواستید دوباره روشن کنید.
+        </p>
+      </div>
+      <Switch checked={!isHidden} disabled={busy} onCheckedChange={(v) => void flip(v)} aria-label="نمایش محصولات" />
+    </PanelCard>
   );
 }

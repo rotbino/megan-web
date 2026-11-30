@@ -314,11 +314,21 @@ export default function AdminUsersPage() {
                     {u.last_login_at ? timeAgoFa(u.last_login_at) : 'هرگز'}
                   </td>
                   <td className="px-3 py-2.5">
-                    {u.is_active ? (
-                      <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-600">فعال</span>
-                    ) : (
-                      <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[9px] font-bold text-destructive">غیرفعال</span>
-                    )}
+                    <span className="flex flex-wrap items-center gap-1">
+                      {u.is_active ? (
+                        <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-600">فعال</span>
+                      ) : (
+                        <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[9px] font-bold text-destructive">غیرفعال</span>
+                      )}
+                      {u.products_hidden && (
+                        <span
+                          title="محصولات این کاربر موقتاً از جستجو و دسته‌بندی‌ها کنار رفته‌اند — اکانت سالم است"
+                          className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-700"
+                        >
+                          عدم نمایش
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-1.5">
@@ -383,8 +393,13 @@ export default function AdminUsersPage() {
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <RoleChips user={u} />
-                    <span className="text-[10px] text-muted-foreground">
-                      {toFa(u.product_count)} آگهی · {priceFa(u.wallet_balance)}
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                      {u.products_hidden && (
+                        <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-700">عدم نمایش</span>
+                      )}
+                      <span>
+                        {toFa(u.product_count)} آگهی · {priceFa(u.wallet_balance)}
+                      </span>
                     </span>
                   </div>
                 </Link>
