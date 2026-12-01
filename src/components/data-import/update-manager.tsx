@@ -331,6 +331,18 @@ export function UpdateManager() {
     return () => clearTimeout(t);
   }, [bulkPhone.countdown]);
 
+  // ── گارد ۵ ثانیه‌ای دکمه‌های «گرفتن موبایل» ردیف‌ها (۱-۱۲-۲ — قانون ۵
+  // ثانیه‌ای باسکول): بعد از هر گوشی‌گیری، دکمه‌های «گرفتن موبایل» همهٔ ردیف‌ها
+  // ۵ ثانیه قفل می‌شوند تا کلیک‌های تندِ پشت‌سرهم نتوانند اکانت را بسوزانند؛
+  // سرور هم همین ۵ ثانیه را الزام می‌کند (گارد بک‌اند) — حتی با دو تب ──
+  const [phoneGap, setPhoneGap] = useState(0);
+  useEffect(() => {
+    if (phoneGap <= 0) return;
+    const t = setTimeout(() => setPhoneGap((s) => Math.max(0, s - 1)), 1_000);
+    return () => clearTimeout(t);
+  }, [phoneGap]);
+  const armPhoneGate = useCallback(() => setPhoneGap(Math.ceil(GAP_MS / 1_000)), []);
+
   useEffect(
     () => () => {
       if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -699,6 +711,7 @@ export function UpdateManager() {
     while (pos < targets.length && !bulkStopRef.current) {
       const u = targets[pos];
       setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'phone' } }));
+      armPhoneGate(); // دکمه‌های «گرفتن موبایل» ردیف‌ها هم تا ۵ ثانیه قفل می‌شوند
       let advance = true;
       try {
         const res = await updateApi.fetchPhone({
@@ -798,7 +811,7 @@ export function UpdateManager() {
         variant: 'destructive',
       });
     }
-  }, [ensureCurrentIp, loadPending, patchPendingPhone, pendingUsers, rotateToNextCookie, toast]);
+  }, [armPhoneGate, ensureCurrentIp, loadPending, patchPendingPhone, pendingUsers, rotateToNextCookie, toast]);
 
   const stopBulkPhones = () => {
     bulkStopRef.current = true;
@@ -824,6 +837,7 @@ export function UpdateManager() {
   const takePhone = useCallback(
     async (u: PendingImportUser) => {
       setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'phone' } }));
+      armPhoneGate();
       try {
         const res = await updateApi.fetchPhone({
           adminPhone: ADMIN_PHONE,
@@ -848,7 +862,7 @@ export function UpdateManager() {
         setManualPhone({ open: true, mode: 'phone', user: u, reason: msg });
       }
     },
-    [patchPendingPhone, toast],
+    [armPhoneGate, patchPendingPhone, toast],
   );
 
   // ── دکمهٔ «ایمپورت»: موبایل داشت → مستقیم؛ نداشت → موبایل + بلافاصله ایمپورت ──
@@ -859,6 +873,7 @@ export function UpdateManager() {
         let phone = u.phone ?? undefined;
         if (!phone) {
           setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'phone' } }));
+          armPhoneGate();
           try {
             const res = await updateApi.fetchPhone({
               adminPhone: ADMIN_PHONE,
@@ -891,7 +906,7 @@ export function UpdateManager() {
         setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'error', message: msg } }));
       }
     },
-    [patchPendingPhone, pollJob, startImport, toast],
+    [armPhoneGate, patchPendingPhone, pollJob, startImport, toast],
   );
 
   // ── (۲۴-۱۱) ثبت شمارهٔ دستی مودال: اول در دیتابیس (رکورد انتظار) ذخیره،
@@ -1378,6 +1393,7 @@ export function UpdateManager() {
                           user={u}
                           state={st}
                           importBusy={importBusy}
+                          phoneGap={phoneGap}
                           onTakePhone={() => void takePhone(u)}
                           onImport={() => void importUser(u)}
                         />
@@ -1679,12 +1695,15 @@ function UserRowActions({
   user,
   state,
   importBusy,
+  phoneGap,
   onTakePhone,
   onImport,
 }: {
   user: PendingImportUser;
   state: UserState;
   importBusy: boolean;
+  /** ثانیه‌های ماندهٔ قانون ۵ ثانیه‌ای باسکول — دکمهٔ «گرفتن موبایل» قفل است */
+  phoneGap: number;
   onTakePhone: () => void;
   onImport: () => void;
 }) {
@@ -1717,6 +1736,8 @@ function UserRowActions({
                 variant="outline"
                 className="h-7 gap-1.5 rounded-md text-[11px]"
                 onClick={onTakePhone}
+                disabled={phoneGap > 0}
+                title={phoneGap > 0 ? `قانون ۵ ثانیه‌ای باسکول — بعدی در ${toFa(phoneGap)} ثانیه` : undefined}
               >
                 <Phone size={13} /> گرفتن موبایل
               </Button>
@@ -1737,6 +1758,8 @@ function UserRowActions({
               variant="outline"
               className="h-7 gap-1.5 rounded-md text-[11px]"
               onClick={onTakePhone}
+              disabled={phoneGap > 0}
+              title={phoneGap > 0 ? `قانون ۵ ثانیه‌ای باسکول — بعدی در ${toFa(phoneGap)} ثانیه` : undefined}
             >
               <Phone size={13} /> گرفتن موبایل
             </Button>
