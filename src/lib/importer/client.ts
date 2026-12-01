@@ -303,6 +303,35 @@ async function adminFetch(path: string, body?: unknown): Promise<Response> {
   });
 }
 
+/** لیست کوکی‌های باسکول — از روتِ محافظت‌شدهٔ خودِ فرانت (۱-۲):
+ *  فایل JSON سمتِ سرور (همان روت) خوانده می‌شود تا مقدار کوکی‌ها وارد باندل
+ *  مرورگر نشود؛ فقط با نشست مدیر ارشد برمی‌گردد. unauthorized=true یعنی نشست
+ *  منقضی/بدون دسترسی — خروجی خالیِ دیگر یعنی بک‌اند/شبکه در دسترس نبود. */
+export async function fetchBascolCookies(): Promise<{ cookies: string[]; unauthorized: boolean }> {
+  let token = '';
+  try {
+    token = localStorage.getItem(ADMIN_TOKEN_KEY) ?? '';
+  } catch {
+    /* SSR/حالت خصوصی */
+  }
+  try {
+    const r = await fetch('/api/importer/bascol-cookies', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: 'no-store',
+    });
+    if (!r.ok) {
+      return { cookies: [], unauthorized: r.status === 401 || r.status === 403 };
+    }
+    const j = (await r.json().catch(() => null)) as
+      | { status?: boolean; data?: { cookies?: unknown } }
+      | null;
+    const cookies = j?.data?.cookies;
+    return { cookies: Array.isArray(cookies) ? (cookies as string[]) : [], unauthorized: false };
+  } catch {
+    return { cookies: [], unauthorized: false };
+  }
+}
+
 /** سند رفتار کاربر در پاسکال — آینهٔ BUserData بک‌اند (b-user-data.ts) */
 export interface BUserDoc {
   source: 'buskool';

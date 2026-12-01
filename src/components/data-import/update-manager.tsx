@@ -82,6 +82,7 @@ import { useToast } from '@/hooks/use-toast';
 import { JobPanel } from '@/components/importer/job-panel';
 import {
   ADMIN_PHONE,
+  fetchBascolCookies,
   importerApi,
   phoneFetchErrorClass,
   updateApi,
@@ -89,7 +90,6 @@ import {
   type PendingImportUser,
   type ScanResult,
 } from '@/lib/importer/client';
-import { BASCOL_COOKIES } from '@/lib/importer/bascol-cookies';
 import { dateFa, timeAgoFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -148,7 +148,7 @@ function saveActiveCookieIdx(idx: number): void {
   try {
     window.localStorage.setItem(LS_ACTIVE_COOKIE, JSON.stringify({ day: localDay(), idx }));
   } catch {
-    /* همان وضعیتِ saveCookieList */
+    /* حافظهٔ پر/SSR — بی‌صدا */
   }
 }
 
@@ -243,10 +243,13 @@ export function UpdateManager() {
 
   // ── لیست کوکی‌های باسکول (۱-۱۲ شب — خواستهٔ مالک): هارد-کد در فایل
   // bascol-cookies.json — بدون UI/مدیریت در صفحه؛ کوکی جدید فقط با ویرایش فایل.
+  // (۱-۲) فایل فقط سمتِ روتِ محافظت‌شدهٔ سرور (api/importer/bascol-cookies)
+  // خوانده می‌شود تا مقدار کوکی‌ها وارد باندل عمومی مرورگر نشود — همین‌جا
+  // با نشست ادمین fetch می‌شود؛ ref همان‌طور برای حلقهٔ گرفتن گروهی.
   // گرفتن گروهی چندکوکیه — به‌ترتیب مصرف و قبل از هر کوکی بعدی، IP باید عوض
   // شده باشد (باسکول با یک IP و دو کوکی همهٔ شماره‌ها را بلاک می‌کند) ──
-  const cookieList = BASCOL_COOKIES;
-  const cookieListRef = useRef<string[]>(BASCOL_COOKIES);
+  const [cookieList, setCookieList] = useState<string[]>([]);
+  const cookieListRef = useRef<string[]>([]);
   const [activeCookieIdx, setActiveCookieIdx] = useState(0);
   const activeCookieIdxRef = useRef(0);
   /** مودال تعویض IP — {IP فعلی، کوکیِ صاحب IP تکراری، کوکی بعدیِ مقصد} */
@@ -335,11 +338,32 @@ export function UpdateManager() {
     [],
   );
 
-  // ── کوکی فعالِ امروز — لیست هارد-کد است؛ فقط idx امروز در localStorage ──
+  // ── کوکی فعالِ امروز — لیست از روتِ محافظت‌شدهٔ سرور می‌آید (نه import
+  // ایستا)؛ فقط idx امروز در localStorage می‌ماند ──
   useEffect(() => {
-    const idx = Math.min(loadActiveCookieIdx(), Math.max(0, BASCOL_COOKIES.length - 1));
-    activeCookieIdxRef.current = idx;
-    setActiveCookieIdx(idx);
+    let alive = true;
+    void (async () => {
+      const { cookies, unauthorized } = await fetchBascolCookies();
+      if (!alive) return;
+      if (unauthorized) {
+        toast({
+          title: 'لیست کوکی‌های باسکول دریافت نشد',
+          description: 'نشست مدیریت منقضی است یا دسترسی مدیر ارشد نیست — دوباره وارد شوید',
+          variant: 'destructive',
+        });
+        return;
+      }
+      if (!cookies.length) return; // بک‌اند/شبکه در دسترس نبود — چیپ «بدون کوکی» می‌ماند
+      cookieListRef.current = cookies;
+      setCookieList(cookies);
+      const idx = Math.min(loadActiveCookieIdx(), cookies.length - 1);
+      activeCookieIdxRef.current = idx;
+      setActiveCookieIdx(idx);
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── لیست «در انتظار ایمپورت» — با فیلتر روز و صفحهٔ جاری (۲۳-۱۱) ──
@@ -638,6 +662,13 @@ export function UpdateManager() {
 
   const runBulkPhones = useCallback(async () => {
     const cookies = cookieListRef.current;
+    if (!cookies.length) {
+      toast({
+        title: 'کوکی باسکول در دسترس نیست',
+        description: 'فایل src/lib/importer/bascol-cookies.json خالی است یا لیست هنوز از سرور نیامده/نشست منقضی است',
+      });
+      return;
+    }
     const take = bulkTakeCount(cookies.length);
     const targets = pendingUsers.filter((u) => !u.phone).slice(0, take);
     if (!targets.length) {
@@ -1144,10 +1175,12 @@ export function UpdateManager() {
               ایمپورت گروهی
             </Button>
             {/* لیست کوکی‌های باسکول (۱-۱۲ شب) — هارد-کد در فایل bascol-cookies.json؛
-                بدون UI — فقط نمایش وضعیت: N کوکی و کوکی فعالِ امروز */}
+                بدون UI — فقط نمایش وضعیت: N کوکی و کوکی فعالِ امروز.
+                (۱-۲) از روتِ محافظت‌شدهٔ سرور به این صفحه می‌رسد تا مقدار کوکی‌ها
+                وارد باندل مرورگر نشود. */}
             <span
               className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] text-muted-foreground"
-              title={`کوکی‌های باسکول هارد-کد در فایل src/lib/importer/bascol-cookies.json${cookieList.length ? ` — ${toFa(cookieList.length)} کوکی؛ فعالِ امروز: کوکی ${toFa(Math.min(activeCookieIdx + 1, cookieList.length))} (هر کوکی روزی ۳۰ شماره)` : ' — خالی است؛ گرفتن موبایل کار نمی‌کند تا کوکی اضافه کنید'}`}
+              title={`کوکی‌های باسکول هارد-کد در فایل src/lib/importer/bascol-cookies.json${cookieList.length ? ` — ${toFa(cookieList.length)} کوکی؛ فعالِ امروز: کوکی ${toFa(Math.min(activeCookieIdx + 1, cookieList.length))} (هر کوکی روزی ۳۰ شماره)` : ' — خالی است یا هنوز از سرور نیامده؛ گرفتن موبایل کار نمی‌کند تا کوکی اضافه کنید'}`}
             >
               <Globe size={12} />
               {cookieList.length
