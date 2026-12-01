@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
-import { WaitingList } from '@/components/marketing/waiting';
+import { UsersAndInvites } from '@/components/marketing/waiting';
 
-/** کاربران منتظر دعوت — فیلتر استان/شهر در مرورگر کارشناس فروش می‌ماند */
+/** «کاربران و دعوت» — تب‌دار: منتظر دعوت / وارد نشده / وارد شده / فعال شده / بدون پکیج / ویژه */
 export default function MarketingWaitingPage() {
   return (
     <Suspense
@@ -12,7 +12,7 @@ export default function MarketingWaitingPage() {
         </div>
       }
     >
-      <WaitingList />
+      <UsersAndInvites />
     </Suspense>
   );
 }

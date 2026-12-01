@@ -45,7 +45,7 @@ const LS_SIDEBAR_KEY = 'marketing:sidebar-collapsed';
  *  + زیرمجموعه من / کیف پول (خواستهٔ مالک ۱-۱۲ — درآمد از خرید بستهٔ زیرمجموعه‌ها) */
 const SUPPORTER_NAV = [
   { href: '/marketing/tasks', label: 'کارتابل', Icon: ClipboardList },
-  { href: '/marketing/waiting', label: 'کاربران منتظر دعوت', Icon: PhoneForwarded },
+  { href: '/marketing/waiting', label: 'کاربران و دعوت', Icon: PhoneForwarded },
   { href: '/marketing/team', label: 'زیرمجموعه من', Icon: UsersRound },
   { href: '/marketing/wallet', label: 'کیف پول', Icon: Wallet },
   { href: '/marketing/reports', label: 'گزارش‌ها', Icon: Phone },

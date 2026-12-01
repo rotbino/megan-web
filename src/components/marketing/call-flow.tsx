@@ -408,7 +408,12 @@ export function PanelLinkDialog({
   /** باطل‌کردن کش‌های والد */
   onDone?: () => void;
 }) {
+  const { toast } = useToast();
   const qc = useQueryClient();
+  /** تیک «لینک ورود به پنل را برای کاربر ارسال کردم» (خواستهٔ مالک ۱-۱۲-۴) —
+   *  کارشناس بعد از ارسالِ واقعی تیک می‌زند؛ مهر linkSentAt ثبت و تب «وارد نشده»
+   *  از همان ساخته می‌شود. بدون تیک، بستن مدال چیزی ثبت نمی‌کند. */
+  const [sentTick, setSentTick] = useState(false);
 
   const link = useQuery({
     queryKey: ['marketing', 'panel-link', target?.userId ?? target?.leadId ?? 'x'],
@@ -416,6 +421,25 @@ export function PanelLinkDialog({
     enabled: open && !!target && Boolean(target.userId || target.leadId),
     staleTime: 0,
     gcTime: 0,
+  });
+
+  useEffect(() => {
+    if (open) setSentTick(false);
+  }, [open]);
+
+  const confirmSent = useMutation({
+    mutationFn: (leadId: string) => marketingApi.linkSent(leadId),
+    onSuccess: (d) => {
+      void qc.invalidateQueries({ queryKey: ['crm'] });
+      void qc.invalidateQueries({ queryKey: ['marketing'] });
+      toast({
+        title: 'تیک «لینک ارسال شد» ثبت شد',
+        description: `مهر ارسال: ${new Date(d.linkSentAt).toLocaleDateString('fa-IR')} — کاربر در تب «وارد نشده» می‌ماند تا وارد شود`,
+      });
+      onDone?.();
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast({ title: 'ثبت تیک ارسال لینک ناموفق بود', description: e.message, variant: 'destructive' }),
   });
 
   const close = (v: boolean) => {
@@ -479,13 +503,35 @@ export function PanelLinkDialog({
               <OtherLinkRow label="پنل" url={link.data.panelLink} />
               {link.data.catalogLink && <OtherLinkRow label="کاتالوگ" url={link.data.catalogLink} />}
             </div>
+
+            {/* تیک «لینک را ارسال کردم» (خواستهٔ مالک ۱-۱۲-۴) — ثبت مهر linkSentAt */}
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5">
+              <input
+                type="checkbox"
+                checked={sentTick}
+                onChange={(e) => setSentTick(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-emerald-600"
+                disabled={confirmSent.isPending}
+              />
+              <span className="text-xs font-bold leading-5 text-emerald-800">
+                لینک ورود به پنل را برای این کاربر ارسال کردم
+                <span className="block text-[10px] font-normal text-emerald-700/80">
+                  تیک را فقط بعد از ارسالِ واقعی بزنید — ثبت می‌شود و کاربر تا وارد شدن، در تب «وارد نشده» می‌ماند.
+                </span>
+              </span>
+            </label>
           </div>
         )}
         <DialogFooter dir="rtl">
           <Button variant="outline" onClick={() => close(false)}>بستن</Button>
           {link.data && (
-            <Button className="gap-1 bg-emerald-600 hover:bg-emerald-700" onClick={() => close(false)}>
-              <MessageCircle size={14} /> ارسال کردم — تمام
+            <Button
+              className="gap-1 bg-emerald-600 hover:bg-emerald-700"
+              disabled={!sentTick || confirmSent.isPending}
+              title={sentTick ? undefined : 'اول تیک «لینک را ارسال کردم» را بزنید'}
+              onClick={() => confirmSent.mutate(link.data!.leadId)}
+            >
+              {confirmSent.isPending ? <Loader2 size={14} className="animate-spin" /> : <MessageCircle size={14} />} ارسال کردم — ثبت تیک
             </Button>
           )}
         </DialogFooter>

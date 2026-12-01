@@ -216,6 +216,42 @@ export interface PanelLinkResult {
   catalogLink: string | null;
 }
 
+/** ردیف تب‌های «کاربران و دعوت» (خواستهٔ مالک ۱-۱۲-۴) —
+ *  واردنشده/واردشده/فعال/بدون‌پکیج/ویژه */
+export interface InviteTabRow {
+  userId: string;
+  leadId: string | null;
+  phone: string;
+  name: string;
+  provinceName: string | null;
+  cityName: string | null;
+  adsCount: number;
+  createdAt: string;
+  lastLoginAt: string | null;
+  /** تیک «لینک ورود به پنل را ارسال کردم» — null یعنی هنوز تیک نخورده */
+  linkSentAt: string | null;
+  /** مهر ارسال لینک (تیک یا مرحله) — برای «X روز پیش» */
+  sentAt: string | null;
+  /** آخرین فعالیت خود کاربر (آپدیت قیمت/ایمپورت) */
+  activeAt: string | null;
+  packageTitle: string | null;
+  purchasesTotal: number;
+  /** دید مدیر: نام کارشناسی که این کاربر مالِ اوست */
+  supporterName: string | null;
+  catalogPublicId: string | null;
+}
+
+/** نتیجهٔ GET /invite-tabs — شمارش‌ها + ۱۰۰ ردیف اخیر هر تب */
+export interface InviteTabsResult {
+  managerView: boolean;
+  counts: { notLoggedIn: number; loggedIn: number; activated: number; noPackage: number; vip: number };
+  notLoggedIn: InviteTabRow[];
+  loggedIn: InviteTabRow[];
+  activated: InviteTabRow[];
+  noPackage: InviteTabRow[];
+  vip: InviteTabRow[];
+}
+
 export interface NotificationRow {
   id: string;
   type: string;
@@ -427,6 +463,13 @@ export const marketingApi = {
   /** ارسال لینک پنل — رمز موقت تولید می‌شود + متن آماده + لینک کاتالوگ با کد دعوت (۱-۱۲ شب) */
   panelLink: (target: { leadId?: string; userId?: string }) =>
     marketingFetch('/panel-link', target).then((r) => json<PanelLinkResult>(r)),
+
+  /** تیک «لینک ورود به پنل را برای کاربر ارسال کردم» (۱-۱۲-۴) — مهر linkSentAt */
+  linkSent: (leadId: string) =>
+    marketingFetch(`/leads/${leadId}/link-sent`, {}).then((r) => json<{ ok: true; linkSentAt: string }>(r)),
+
+  /** تب‌های «کاربران و دعوت» — واردنشده/واردشده/فعال/بدون‌پکیج/ویژه + شمارش‌ها (۱-۱۲-۴) */
+  inviteTabs: () => marketingFetch('/invite-tabs').then((r) => json<InviteTabsResult>(r)),
 
   /** کاتالوگ فروشنده — پیش از تماس */
   catalog: (userId: string) => marketingFetch(`/catalog/${userId}`).then((r) => json<CatalogResult>(r)),
