@@ -42,6 +42,10 @@
  *
  *   • «استخراج تک‌کاربر»: یوزرنیم پاسکال → موجود = توست با یوزرنیم آیمچ بدون
  *     تماس با پاسکال؛ غایب = شماره + ایمپورت کامل.
+ *
+ * نوسازی ۱-۱۲ (شب — خواستهٔ مالک): لیست کوکی‌های باسکول هارد-کد شد در فایل
+ * src/lib/importer/bascol-cookies.json — مودال‌های «تنظیم کوکی» و «کوکی‌ها» از
+ * UI حذف شدند؛ کوکی جدید/جایگزینیِ کوکی مرده فقط با ویرایش همان فایل است.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -54,22 +58,18 @@ import {
   CircleAlert,
   Database,
   Globe,
-  KeyRound,
   Loader2,
   Phone,
   Play,
-  Plus,
   RefreshCw,
   Search,
   Square,
-  Trash2,
   UserPlus,
   Users,
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -85,12 +85,11 @@ import {
   importerApi,
   phoneFetchErrorClass,
   updateApi,
-  isPascalCookieError,
   type ImportJob,
   type PendingImportUser,
   type ScanResult,
-  type SetPascalCookieResult,
 } from '@/lib/importer/client';
+import { BASCOL_COOKIES } from '@/lib/importer/bascol-cookies';
 import { dateFa, timeAgoFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -105,17 +104,14 @@ const PENDING_PAGE_SIZE = 50;
 
 // ── گرفتن گروهی موبایل — نسخهٔ ۱-۱۲ (خواستهٔ مالک) ─────────────────────────────
 /** باسکول به هر کوکی ۳۰ شماره می‌دهد (پیش‌تر ۲۰ تصور می‌شد)؛ با N کوکی در
- *  لیست، روزی N×۳۰ شماره می‌گیریم */
+ *  فایل bascol-cookies.json، روزی N×۳۰ شماره می‌گیریم */
 const PHONE_PER_COOKIE = 30;
 
-/** سقف گرفتن گروهی در یک دکمه — بدون لیست کوکی: ۳۰ (کوکی فعالِ بک‌اند)؛
- *  با N کوکی در لیست: N×۳۰ */
+/** سقف گرفتن گروهی در یک دکمه — با N کوکیِ فایل bascol-cookies.json: N×۳۰ */
 function bulkTakeCount(cookieCount: number): number {
   return Math.max(1, cookieCount) * PHONE_PER_COOKIE;
 }
-/** لیست کوکی‌ها در localStorage — لازم نیست در env باشد (خواستهٔ مالک) */
-const LS_COOKIES = 'imach:bascol:cookies:v1';
-/** شمارهٔ کوکی فعال (همان کلید لیست + پسوند) */
+/** شمارهٔ کوکی فعالِ امروز — لیست خودش هارد-کد است؛ فقط idx امروز در localStorage می‌ماند */
 const LS_ACTIVE_COOKIE = 'imach:bascol:active-cookie:v1';
 /** دفتر IP↔کوکی در localStorage: باسکول اگر یک IP را با دو کوکی ببیند، همهٔ
  *  شماره‌ها را بلاک می‌کند — قبل از هر کوکی جدید، تازه‌بودن IP همین‌جا چک می‌شود */
@@ -132,23 +128,6 @@ type IpLedger = { day: string; entries: IpLedgerEntry[] };
 /** تاریخ محلی YYYY-MM-DD — دفتر IP روزانه است (سهمیه‌ها هم روزانه ریست می‌شوند) */
 function localDay(): string {
   return new Date().toLocaleDateString('sv');
-}
-
-function loadCookieList(): string[] {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(LS_COOKIES) ?? '[]');
-    return Array.isArray(raw) ? raw.filter((c) => typeof c === 'string' && c.trim()) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveCookieList(cookies: string[]): void {
-  try {
-    window.localStorage.setItem(LS_COOKIES, JSON.stringify(cookies));
-  } catch {
-    /* پرشدن حافظه — مهم نیست؛ در حافظهٔ صفحه می‌مانیم */
-  }
 }
 
 function loadActiveCookieIdx(): number {
@@ -201,15 +180,6 @@ function cookieIdentity(cookie: string): string {
 /** برچسب کوتاه یک کوکی برای نمایش — پیشوند user_phone برای تشخیص چشمی */
 function cookieLabel(cookie: string): string {
   return `${cookieIdentity(cookie).slice(0, 10)}…`;
-}
-
-/** تقسیم متن پیست‌شده به چند کوکی — هر بلوک جدا با خط خالی (یک کوکی چندخطی
- *  کپی‌شده از پنل Cookies همچنان یک بلوک می‌ماند) */
-function splitPastedCookies(text: string): string[] {
-  return text
-    .split(/\n\s*\n/)
-    .map((s) => s.trim())
-    .filter(Boolean);
 }
 
 /** برچسب روز برای فیلتر لیست «در انتظار ایمپورت» — N=0 امروز، ۱ دیروز، … */
@@ -271,23 +241,14 @@ export function UpdateManager() {
   const [batchCount, setBatchCount] = useState(10);
   const [recentDays, setRecentDays] = useState(10);
 
-  // ── مودال کوکی پاسکال (۲۳-۱۱ عصر) — خواستهٔ مالک: به‌جای ویرایش .env و
-  // ری‌استارت، خطای کوکی خودش مودال «تنظیم کوکی» را باز می‌کند؛ بعد از ذخیرهٔ
-  // موفق، همان دکمه‌ای که خطا داد خودکار دوباره اجرا می‌شود ──
-  const [cookieDialog, setCookieDialog] = useState<{
-    open: boolean;
-    reason?: string;
-    retry?: { kind: 'phone' | 'import'; user: PendingImportUser };
-  }>({ open: false });
-
-  // ── لیست کوکی‌های باسکول (۱-۱۲ — خواستهٔ مالک) + مودال تعویض IP: گرفتن
-  // گروهی چندکوکیه — کوکی‌ها به‌ترتیب مصرف می‌شوند و قبل از هر کوکی بعدی،
-  // IP باید عوض شده باشد (باسکول با یک IP و دو کوکی همهٔ شماره‌ها را بلاک می‌کند) ──
-  const [cookieList, setCookieList] = useState<string[]>([]);
-  const cookieListRef = useRef<string[]>([]);
+  // ── لیست کوکی‌های باسکول (۱-۱۲ شب — خواستهٔ مالک): هارد-کد در فایل
+  // bascol-cookies.json — بدون UI/مدیریت در صفحه؛ کوکی جدید فقط با ویرایش فایل.
+  // گرفتن گروهی چندکوکیه — به‌ترتیب مصرف و قبل از هر کوکی بعدی، IP باید عوض
+  // شده باشد (باسکول با یک IP و دو کوکی همهٔ شماره‌ها را بلاک می‌کند) ──
+  const cookieList = BASCOL_COOKIES;
+  const cookieListRef = useRef<string[]>(BASCOL_COOKIES);
   const [activeCookieIdx, setActiveCookieIdx] = useState(0);
   const activeCookieIdxRef = useRef(0);
-  const [cookiesOpen, setCookiesOpen] = useState(false);
   /** مودال تعویض IP — {IP فعلی، کوکیِ صاحب IP تکراری، کوکی بعدیِ مقصد} */
   const [ipModal, setIpModal] = useState<{
     ip: string | null;
@@ -339,7 +300,7 @@ export function UpdateManager() {
 
   // ── گرفتن گروهی موبایل — چندکوکیه (۱-۱۲ — خواستهٔ مالک): دکمهٔ «ایمپورت»
   // کاربرانِ اولِ لیستِ بدون‌شماره را یکی‌یکی با وقفهٔ ۵ ثانیه‌ای شماره می‌گیرد؛
-  // کوکی‌ها از «کوکی‌ها» به‌ترتیب مصرف می‌شوند (هر کوکی روزی ۳۰) ──
+  // کوکی‌ها از فایل هارد-کد bascol-cookies.json به‌ترتیب مصرف می‌شوند (هر کوکی روزی ۳۰) ──
   const [bulkPhone, setBulkPhone] = useState<{
     running: boolean;
     done: number;
@@ -374,12 +335,9 @@ export function UpdateManager() {
     [],
   );
 
-  // ── لیست کوکی‌ها از localStorage (۱-۱۲) — فقط روی کلاینت ──
+  // ── کوکی فعالِ امروز — لیست هارد-کد است؛ فقط idx امروز در localStorage ──
   useEffect(() => {
-    const list = loadCookieList();
-    cookieListRef.current = list;
-    setCookieList(list);
-    const idx = Math.min(loadActiveCookieIdx(), Math.max(0, list.length - 1));
+    const idx = Math.min(loadActiveCookieIdx(), Math.max(0, BASCOL_COOKIES.length - 1));
     activeCookieIdxRef.current = idx;
     setActiveCookieIdx(idx);
   }, []);
@@ -584,8 +542,8 @@ export function UpdateManager() {
   }, [pollJob, toast]);
 
   // ── گرفتن گروهی چندکوکیه (۱-۱۲ — خواستهٔ مالک): شمارهٔ موبایل کاربرانِ
-  // اولِ لیستِ بدون‌شماره، یکی‌یکی با وقفهٔ ۵ ثانیه‌ای. کوکی‌ها از «کوکی‌ها»
-  // (لیست localStorage) به‌ترتیب مصرف می‌شوند — هر کوکی روزی ۳۰ شماره؛
+  // اولِ لیستِ بدون‌شماره، یکی‌یکی با وقفهٔ ۵ ثانیه‌ای. کوکی‌ها از فایل هارد-کد
+  // bascol-cookies.json به‌ترتیب مصرف می‌شوند — هر کوکی روزی ۳۰ شماره؛
   // سهمیهٔ کوکی فعلی تمام شد → قبل از کوکی بعدی IP باید تازه باشد و مودال
   // تعویض IP گرفتن را تا تایید مالک نگه می‌دارد. خطای سهمیه فقط بعد از دو
   // بارِ پیاپی می‌ایستد؛ هر خطای دیگر فقط همان کاربر را رد می‌کند ──
@@ -816,48 +774,6 @@ export function UpdateManager() {
     setBulkPhone((b) => ({ ...b, countdown: 0 }));
   };
 
-  // ── مدیریت لیست کوکی‌ها (۱-۱۲): افزودن چندکوکیه (جدا با خط خالی)، حذف،
-  // تعیین نقطهٔ شروع گرفتن گروهی — لیست در localStorage مرورگر ──
-  const addCookiesToList = useCallback((text: string): number => {
-    const parts = splitPastedCookies(text);
-    if (!parts.length) return 0;
-    const existing = new Set(cookieListRef.current.map(cookieIdentity));
-    const fresh: string[] = [];
-    for (const p of parts) {
-      const id = cookieIdentity(p);
-      if (existing.has(id)) continue;
-      existing.add(id);
-      fresh.push(p);
-    }
-    if (!fresh.length) return 0;
-    const next = [...cookieListRef.current, ...fresh];
-    cookieListRef.current = next;
-    setCookieList(next);
-    saveCookieList(next);
-    return fresh.length;
-  }, []);
-
-  const removeCookieFromList = useCallback((idx: number): void => {
-    const cur = cookieListRef.current;
-    if (idx < 0 || idx >= cur.length) return;
-    const next = cur.filter((_, i) => i !== idx);
-    cookieListRef.current = next;
-    setCookieList(next);
-    saveCookieList(next);
-    let ai = activeCookieIdxRef.current;
-    if (idx < ai) ai -= 1;
-    if (ai >= next.length) ai = Math.max(0, next.length - 1);
-    activeCookieIdxRef.current = ai;
-    setActiveCookieIdx(ai);
-    saveActiveCookieIdx(ai);
-  }, []);
-
-  const setStartCookie = useCallback((idx: number): void => {
-    activeCookieIdxRef.current = idx;
-    setActiveCookieIdx(idx);
-    saveActiveCookieIdx(idx);
-  }, []);
-
   /** جواب مودال تعویض IP — گرفتنِ نگه‌داشته‌شده ادامه می‌گیرد یا متوقف می‌شود */
   const resolveIpModal = useCallback((action: 'retry' | 'abort') => {
     const r = ipModalResolveRef.current;
@@ -883,6 +799,8 @@ export function UpdateManager() {
           sId: u.bUserId,
           pId: u.sampleProductId,
           bUserName: u.bUserName,
+          // کوکی از فایل هارد-کد — کوکی فعالِ امروز (۱-۱۲ شب)
+          cookie: cookieListRef.current[activeCookieIdxRef.current] || undefined,
         });
         setBudget(res.budget);
         patchPendingPhone(u.bUserId, res.phone, new Date().toISOString());
@@ -916,6 +834,7 @@ export function UpdateManager() {
               sId: u.bUserId,
               pId: u.sampleProductId,
               bUserName: u.bUserName,
+              cookie: cookieListRef.current[activeCookieIdxRef.current] || undefined,
             });
             setBudget(res.budget);
             patchPendingPhone(u.bUserId, res.phone, new Date().toISOString());
@@ -1006,17 +925,6 @@ export function UpdateManager() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.status, loadPending]);
 
-  /** بعد از ذخیرهٔ موفقِ کوکی: سهمیه تازه + تکرار خودکار همان دکمه‌ای که خطا داد */
-  const onCookieSaved = useCallback(
-    (r: SetPascalCookieResult) => {
-      if (r.budget) setBudget(r.budget);
-      const retry = cookieDialog.retry;
-      setCookieDialog({ open: false });
-      if (retry?.kind === 'phone') void takePhone(retry.user);
-      else if (retry?.kind === 'import') void importUser(retry.user);
-    },
-    [cookieDialog.retry, takePhone, importUser],
-  );
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -1235,27 +1143,17 @@ export function UpdateManager() {
               <UserPlus size={12} />
               ایمپورت گروهی
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1.5 rounded-md px-2 text-[11px]"
-              onClick={() => setCookieDialog({ open: true })}
-              title="کوکی مرورگرِ لاگین‌شدهٔ باسکول را همین‌جا بچسبانید — ذخیره و تست، بدون ری‌استارت"
-            >
-              <KeyRound size={12} />
-              تنظیم کوکی
-            </Button>
-            {/* لیست کوکی‌های باسکول (۱-۱۲) — گرفتن گروهی چندکوکیه: هر کوکی روزی ۳۰ شماره */}
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1.5 rounded-md px-2 text-[11px]"
-              onClick={() => setCookiesOpen(true)}
-              title="لیست کوکی‌های باسکول برای گرفتن گروهی — هر کوکی روزی ۳۰ شماره؛ به‌ترتیب مصرف می‌شوند و قبل از هر کوکی بعدی IP باید عوض شده باشد (مودال راهنمایی می‌کند)"
+            {/* لیست کوکی‌های باسکول (۱-۱۲ شب) — هارد-کد در فایل bascol-cookies.json؛
+                بدون UI — فقط نمایش وضعیت: N کوکی و کوکی فعالِ امروز */}
+            <span
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] text-muted-foreground"
+              title={`کوکی‌های باسکول هارد-کد در فایل src/lib/importer/bascol-cookies.json${cookieList.length ? ` — ${toFa(cookieList.length)} کوکی؛ فعالِ امروز: کوکی ${toFa(Math.min(activeCookieIdx + 1, cookieList.length))} (هر کوکی روزی ۳۰ شماره)` : ' — خالی است؛ گرفتن موبایل کار نمی‌کند تا کوکی اضافه کنید'}`}
             >
               <Globe size={12} />
-              کوکی‌ها{cookieList.length ? ` (${toFa(cookieList.length)})` : ''}
-            </Button>
+              {cookieList.length
+                ? `${toFa(cookieList.length)} کوکی · فعال ${toFa(Math.min(activeCookieIdx + 1, cookieList.length))}`
+                : 'بدون کوکی'}
+            </span>
             <Button
               size="sm"
               variant="ghost"
@@ -1516,20 +1414,20 @@ export function UpdateManager() {
           </p>
         )}
         <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
-          «ایمپورت» (گروهی): کاربرانِ اولِ همین لیست که هنوز شماره ندارند (بدون «کوکی‌ها»: ۳۰تا؛ با N کوکی: N×۳۰تا)،
-          یکی‌یکی با وقفهٔ ۵ ثانیه‌ای شماره‌شان گرفته و روی رکوردشان ذخیره می‌شود — هر کوکی پاسکال روزی ۳۰ شماره؛
-          سهمیهٔ کوکی فعلی تمام شد → خودکار کوکی بعدیِ لیست فعال می‌شود، اما اول IP باید عوض شده باشد (مودال باز
-          می‌شود و راهنمایی می‌کند — باسکول اگر یک IP را با دو کوکی ببیند همهٔ شماره‌ها را بلاک می‌کند). خطای سهمیه
-          فقط بعد از دو بارِ پیاپی می‌ایستد؛ هر خطای دیگر (شمارهٔ پنهان و…) فقط همان کاربر را رد می‌کند و ادامه
-          می‌دهد. «ایمپورت
-          گروهی»: همهٔ «در انتظار»هایی که موبایل دارند در یک جاب پشت‌سرهم کامل ایمپورت می‌شوند (دادهٔ کاربر، آگهی‌ها،
-          تصاویر، کامنت‌ها) — قدیمی‌ترین اول؛ با توقف/ادامه کنترل می‌شود و کاربر ایمپورت‌شده از این لیست خارج می‌شود.
-          «گرفتن موبایل» هر ردیف فقط شمارهٔ همان کاربر را می‌گیرد و ذخیره می‌کند. «ایمپورت» هر ردیف اول رکورد را
-          نگاه می‌کند: موبایل داشته باشد مستقیم ایمپورت کامل شروع می‌شود؛ نداشته باشد اول موبایل گرفته و ذخیره
-          می‌شود و بلافاصله ایمپورت کامل انجام می‌شود. اگر گرفتن خودکار شماره به هر دلیل نشد (کوکی/سهمیه/قفل و…)،
-          مودال «ورود دستی شماره» باز می‌شود — شماره را از پروفایل باسکول خودتان بگیرید و وارد کنید؛ اول در
-          دیتابیس ذخیره می‌شود و بعد بلافاصله ایمپورت شروع می‌شود (بدون مصرف سهمیهٔ کوکی). رفع مشکل کوکی هم داخل
-          همان مودال دکمهٔ جداگانه دارد.
+          «ایمپورت» (گروهی): کاربرانِ اولِ همین لیست که هنوز شماره ندارند (با N کوکیِ فایل: N×۳۰تا)، یکی‌یکی با
+          وقفهٔ ۵ ثانیه‌ای شماره‌شان گرفته و روی رکوردشان ذخیره می‌شود — هر کوکی باسکول روزی ۳۰ شماره؛ سهمیهٔ
+          کوکی فعلی تمام شد → خودکار کوکی بعدیِ فایل فعال می‌شود، اما اول IP باید عوض شده باشد (مودال باز می‌شود
+          و راهنمایی می‌کند — باسکول اگر یک IP را با دو کوکی ببیند همهٔ شماره‌ها را بلاک می‌کند). خطای سهمیه فقط
+          بعد از دو بارِ پیاپی می‌ایستد؛ هر خطای دیگر (شمارهٔ پنهان و…) فقط همان کاربر را رد می‌کند و ادامه می‌دهد.
+          «ایمپورت گروهی»: همهٔ «در انتظار»هایی که موبایل دارند در یک جاب پشت‌سرهم کامل ایمپورت می‌شوند (دادهٔ
+          کاربر، آگهی‌ها، تصاویر، کامنت‌ها) — قدیمی‌ترین اول؛ با توقف/ادامه کنترل می‌شود و کاربر ایمپورت‌شده از
+          این لیست خارج می‌شود. «گرفتن موبایل» هر ردیف فقط شمارهٔ همان کاربر را می‌گیرد و ذخیره می‌کند. «ایمپورت»
+          هر ردیف اول رکورد را نگاه می‌کند: موبایل داشته باشد مستقیم ایمپورت کامل شروع می‌شود؛ نداشته باشد اول
+          موبایل گرفته و ذخیره می‌شود و بلافاصله ایمپورت کامل انجام می‌شود. اگر گرفتن خودکار شماره به هر دلیل
+          نشد (کوکی/سهمیه/قفل و…)، مودال «ورود دستی شماره» باز می‌شود — شماره را از پروفایل باسکول خودتان بگیرید
+          و وارد کنید؛ اول در دیتابیس ذخیره می‌شود و بعد بلافاصله ایمپورت شروع می‌شود (بدون مصرف سهمیهٔ کوکی).
+          کوکی‌های باسکول هارد-کد هستند: فایل src/lib/importer/bascol-cookies.json — کوکی جدید یا جایگزینیِ کوکی
+          مرده فقط با ویرایش همان فایل است (در dev خودکار فوری اعمال می‌شود).
         </p>
       </section>
 
@@ -1537,7 +1435,6 @@ export function UpdateManager() {
         onPhone={(b) => setBudget(b)}
         onStartImport={startImport}
         pollJob={pollJob}
-        onCookieError={(msg) => setCookieDialog({ open: true, reason: msg })}
       />
 
       {/* مودال «ورود دستی شماره» (۲۴-۱۱) — گرفتن خودکار به هر دلیل نشد */}
@@ -1548,39 +1445,6 @@ export function UpdateManager() {
         reason={manualPhone.reason}
         onOpenChange={(o) => setManualPhone((d) => ({ ...d, open: o }))}
         onSubmit={(u, phone) => submitManualPhone(u, phone, manualPhone.mode)}
-        onOpenCookie={(reason) => {
-          // از داخل مودال دستی: رفع کوکی → بعد از ذخیرهٔ موفق، همان دکمه دوباره
-          setManualPhone((d) => ({ ...d, open: false }));
-          setCookieDialog({
-            open: true,
-            reason,
-            retry: manualPhone.user
-              ? { kind: manualPhone.mode, user: manualPhone.user }
-              : undefined,
-          });
-        }}
-      />
-
-      {/* مودال «تنظیم کوکی» — با خطای کوکی خودکار باز می‌شود؛ دکمهٔ «تنظیم کوکی» هم دارد */}
-      <PascalCookieDialog
-        open={cookieDialog.open}
-        onOpenChange={(o) => setCookieDialog((d) => ({ ...d, open: o }))}
-        reason={cookieDialog.reason}
-        retryLabel={
-          cookieDialog.retry ? (cookieDialog.retry.kind === 'phone' ? 'گرفتن موبایل' : 'ایمپورت') : undefined
-        }
-        onSaved={onCookieSaved}
-      />
-
-      {/* مودال «کوکی‌های باسکول» (۱-۱۲) — لیست چندکوکیه گرفتن گروهی */}
-      <BascolCookiesDialog
-        open={cookiesOpen}
-        onOpenChange={setCookiesOpen}
-        list={cookieList}
-        activeIdx={activeCookieIdx}
-        onAdd={addCookiesToList}
-        onRemove={removeCookieFromList}
-        onActivate={setStartCookie}
       />
 
       {/* مودال تعویض IP (۱-۱۲) — قبل از کوکی بعدی؛ گرفتن گروهی تا تایید مالک نگه داشته می‌شود */}
@@ -1596,162 +1460,6 @@ function totalsLabel(bs: BatchRow[]) {
   return t;
 }
 
-// ═══════════════════ مودال «تنظیم کوکی پاسکال» (۲۳-۱۱ عصر) ═══════════════════
-
-/**
- * خواستهٔ مالک: «اگر خطا داد یه مدال با تکست‌ایریا باز کن و از من بخوای
- * کوکی یا هر چیزی که لازمه رو اونجا پیست کنم. و اوکی کنم و خودت پشت صحنه
- * ست کنی. تا حد امکان کار منو راحت کن».
- *
- * • کوکی مرورگرِ لاگین‌شدهٔ باسکول همین‌جا بچسبد (هر سبک کپی: هدر کامل،
- *   خط‌به‌خط، با Cookie:، حتی رمزگشایی‌شده از پنل Cookies — بک‌اند همه را
- *   به یک شکل استاندارد می‌رساند).
- * • «ذخیره و آزمایش» → بک‌اند همان لحظه ست می‌کند (بدون ری‌استارت)، در
- *   .env ذخیره می‌کند و سنجش زندهٔ لاگین (/api/user) برمی‌گرداند.
- * • نتیجه همان‌جا نمایش داده می‌شود؛ اگر لاگین بود و این مودال به‌خاطر
- *   خطای «گرفتن موبایل / ایمپورت» باز شده باشد، همان کار «خودکار دوباره»
- *   امتحان می‌شود.
- */
-function PascalCookieDialog({
-  open,
-  onOpenChange,
-  reason,
-  retryLabel,
-  onSaved,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  /** پیام خطایی که مودال را باز کرد (خواندنش لازم نیست — فقط برای مرور) */
-  reason?: string;
-  /** اگر مودال به‌خاطر خطای یک دکمه باز شده، نام همان کار — بعد از ذخیرهٔ
-   *  موفق خودکار تکرار می‌شود */
-  retryLabel?: string;
-  /** loggedIn=true → فرانت عملِ شکست‌خورده را تکرار کند */
-  onSaved?: (r: SetPascalCookieResult) => void;
-}) {
-  const { toast } = useToast();
-  const [text, setText] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<SetPascalCookieResult | null>(null);
-
-  const save = useCallback(async () => {
-    const cookie = text.trim();
-    if (!cookie) return;
-    setSaving(true);
-    setResult(null);
-    try {
-      const r = await updateApi.setPascalCookie({ adminPhone: ADMIN_PHONE, cookie });
-      setResult(r);
-      if (r.loggedIn === true) {
-        toast({
-          title: 'کوکی پاسکال ذخیره شد',
-          description: `${r.message}${r.persisted ? ' — در .env هم ذخیره شد؛ ری‌استارت لازم نیست' : ''}`,
-        });
-        onSaved?.(r);
-        onOpenChange(false);
-        setText('');
-      } else {
-        toast({
-          title: 'کوکی ذخیره شد ولی هنوز مهمان شناخته می‌شود',
-          description: r.message,
-          variant: 'destructive',
-        });
-      }
-    } catch (err) {
-      toast({
-        title: 'ذخیرهٔ کوکی نشد',
-        description: err instanceof Error ? err.message : 'خطای نامشخص',
-        variant: 'destructive',
-      });
-    } finally {
-      setSaving(false);
-    }
-  }, [text, toast, onSaved, onOpenChange]);
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl" dir="rtl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <KeyRound size={17} className="text-primary" />
-            تنظیم کوکی پاسکال
-          </DialogTitle>
-          <DialogDescription asChild>
-            <div className="space-y-3 text-right">
-              {reason && (
-                <p className="rounded-md border border-red-200 bg-red-50 p-2.5 text-[11px] leading-5 text-red-700">
-                  دلیل باز شدن: {reason.slice(0, 220)}
-                  {reason.length > 220 ? '…' : ''}
-                </p>
-              )}
-              <div className="rounded-md border bg-secondary/40 p-3 text-[11px] leading-6 text-muted-foreground">
-                <b className="text-foreground">کوکی را این‌طور بگیرید:</b>
-                <br />
-                ۱. در باسکول لاگین هستید؟ همین مرورگر را باز نگه دارید
-                <br />
-                ۲. کلید <b>F12</b> → زبانهٔ <b>Network</b> → روی سایت هر درخواستی کلیک کنید
-                <br />
-                ۳. در <b>Request Headers</b> ردیف <b dir="ltr">cookie</b> را پیدا کنید → روی مقدارش
-                راست‌کلیک → <b>Copy value</b> (کل مقدار؛ سه جفت: user_phone و user_password و
-                laravel_session)
-                <br />
-                ۴. همین‌جا بچسبانید و «ذخیره و آزمایش» را بزنید — ذخیره می‌شود، همین‌جا تست
-                می‌شود و {retryLabel ? <b className="text-foreground">«{retryLabel}» خودکار دوباره امتحان می‌شود</b> : 'نیازی به ری‌استارت نیست'}
-                <br />
-                <span className="text-[10px]">
-                  ⚠️ از پنل Application→Cookies کپی نکنید (مقدارهایش رمزگشایی‌اند) — اگر باز کپی
-                  کنید، خودکار اصلاح می‌شود. جفت‌های user_phone و user_password یادآورِ لاگین‌اند و
-                  تا ماه‌ها کار می‌کنند؛ laravel_session فقط ۲ ساعت عمر دارد و خودش تمدید می‌شود.
-                </span>
-              </div>
-              <Textarea
-                dir="ltr"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder="user_phone=eyJ…%3D%3D; user_password=eyJ…%3D%3D; laravel_session=…"
-                className="min-h-[88px] rounded-md font-mono text-[11px] leading-5"
-                spellCheck={false}
-              />
-              {result && (
-                <div
-                  className={cn(
-                    'rounded-md border p-2.5 text-[11px] leading-6',
-                    result.loggedIn === true
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      : 'border-amber-200 bg-amber-50 text-amber-800',
-                  )}
-                >
-                  <b>{result.loggedIn === true ? '✓ سشن لاگین شناخته شد' : '✗ هنوز مهمان'}</b>
-                  {' — '}
-                  {result.message}
-                  <br />
-                  جفت‌ها: user_phone {result.hints.hasRemember ? '✓' : '✗'} · user_password{' '}
-                  {result.hints.hasRemember ? '✓' : '✗'} · laravel_session{' '}
-                  {result.hints.hasSession ? '✓' : '✗'}
-                  {result.budget != null && (
-                    <>
-                      {' '}· سهمیهٔ شماره‌ها: {toFa(result.budget.remaining)} از {toFa(result.budget.limit)}
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="gap-2">
-          <Button onClick={() => void save()} disabled={saving || !text.trim()} className="gap-2">
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
-            ذخیره و آزمایش
-          </Button>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            بستن
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 // ═══════════════════ مودال «ورود دستی شمارهٔ موبایل» (۲۴-۱۱) ═══════════════════
 
 /**
@@ -1764,7 +1472,6 @@ function PascalCookieDialog({
  * • reason = همان خطای گرفتن خودکار (خواندنش لازم نیست — فقط برای مرور)
  * • mode=import → دکمهٔ «ذخیره و شروع ایمپورت»؛ mode=phone → «ذخیره شماره»
  * • شماره اول در دیتابیس (رکورد انتظار) ذخیره می‌شود بعد ایمپورت شروع
- * • مسیر رفع کوکی هم داخل همین مودال دکمهٔ جداگانه دارد
  */
 function ManualPhoneDialog({
   open,
@@ -1773,7 +1480,6 @@ function ManualPhoneDialog({
   user,
   reason,
   onSubmit,
-  onOpenCookie,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -1784,8 +1490,6 @@ function ManualPhoneDialog({
   reason?: string;
   /** ثبت شماره — resolve یعنی موفق (مودال بسته می‌شود)؛ reject داخل مودال نمایش داده می‌شود */
   onSubmit: (user: PendingImportUser, phone: string) => Promise<void>;
-  /** باز کردن مودال «تنظیم کوکی» از داخل همین مودال */
-  onOpenCookie: (reason: string) => void;
 }) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -1865,6 +1569,8 @@ function ManualPhoneDialog({
                   ' روی رکورد ذخیره می‌شود'
                 )}
                 .
+                <br />
+                اگر خطا از کوکیِ مرده بود، در فایل src/lib/importer/bascol-cookies.json جایگزینش کنید — UI دیگری برای کوکی نیست.
               </div>
               <Input
                 dir="ltr"
@@ -1892,16 +1598,6 @@ function ManualPhoneDialog({
           <Button onClick={() => void save()} disabled={busy || !text.trim()} className="gap-2">
             {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
             {mode === 'import' ? 'ذخیره و شروع ایمپورت' : 'ذخیره شماره'}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => onOpenCookie(reason ?? 'گرفتن خودکار شماره از پاسکول ناموفق بود')}
-            disabled={busy}
-            className="gap-2"
-            title="کوکی مرورگرِ لاگین‌شدهٔ باسکول را در مودال جداگانه تنظیم می‌کنید"
-          >
-            <KeyRound size={14} />
-            رفع مشکل کوکی
           </Button>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             بستن
@@ -2032,13 +1728,10 @@ function SingleUserExtract({
   onPhone,
   onStartImport,
   pollJob,
-  onCookieError,
 }: {
   onPhone: (b: { limit: number; used: number; remaining: number }) => void;
   onStartImport: (userName: string, phone?: string) => Promise<string>;
   pollJob: (id: string) => void;
-  /** خطای کوکی → مودال «تنظیم کوکی» باز شود (کوکبک والد) */
-  onCookieError?: (message: string) => void;
 }) {
   const { toast } = useToast();
   const [userName, setUserName] = useState('');
@@ -2064,11 +1757,6 @@ function SingleUserExtract({
       setUserName('');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطای نامشخص';
-      if (isPascalCookieError(err) && onCookieError) {
-        // کوکی → مودال باز شود؛ یوزرنیم در کادر مانده و کاربر دوباره «استخراج» می‌زند
-        onCookieError(msg);
-        return;
-      }
       toast({
         title: 'استخراج ناموفق بود',
         description: msg,
@@ -2110,149 +1798,13 @@ function SingleUserExtract({
       <p className="mt-2.5 text-[10px] leading-5 text-muted-foreground">
         قبل از هر تماس با پاسکال، یوزرنیم با کلید پاسکالی (bUserName) در دیتابیس چک می‌شود — کاربر موجود
         هیچ درخواستی به پاسکال نمی‌دهد و شماره‌اش هم گرفته نمی‌شود. شماره‌گیری موبایل با کوکی انجام
-        می‌شود و هر کوکی روزی ۳۰ شماره می‌دهد. اگر خطای «کوکی لاگین نیست» آمد، مودال «تنظیم کوکی» خودش
-        باز می‌شود — کل هدر cookie مرورگرِ لاگین‌شده (هر سه جفت user_phone و user_password و
-        laravel_session) را همان‌جا بچسبانید؛ ذخیره و تست هم همان‌جا انجام می‌شود و ری‌استارت لازم نیست.
+        می‌شود و هر کوکی روزی ۳۰ شماره می‌دهد. کوکی‌ها هارد-کد هستند در فایل src/lib/importer/bascol-cookies.json —
+        اگر خطای «کوکی لاگین نیست» آمد، کوکی مرده را در همان فایل جایگزین کنید (در dev خودکار فوری اعمال می‌شود).
         سشنِ laravel_session فقط ۲ ساعت بی‌کار می‌ماند ولی بک‌اند مثل مرورگر هر تمدیدش را نگه می‌دارد
         و جفت‌های یادآور (user_phone/user_password) سشن مرده را خودشان ترمیم می‌کنند — برای همین
         برنامهٔ قدیمی با کوکی‌های ماه‌ها قدیمی هم کار می‌کرد.
       </p>
     </section>
-  );
-}
-
-// ═══════════════════ مودال «کوکی‌های باسکول» — لیست چندکوکیه (۱-۱۲) ═══════════════════
-
-/**
- * لیست کوکی‌های باسکول برای گرفتن گروهی چندکوکیه (خواستهٔ مالک ۱-۱۲):
- * • چند کوکی را با خط خالی از هم جدا بچسبانید → «افزودن به لیست» (تکراری‌ها
- *   خودکار رد می‌شوند — هویت = جفتِ user_password)
- * • هر کوکی روزی ۳۰ شماره — با N کوکی روزی N×۳۰؛ موقع گرفتن گروهی به‌ترتیب
- *   مصرف می‌شوند
- * • قبل از هر کوکی بعدی، IP باید عوض شده باشد — مودال تعویض IP خودش باز
- *   می‌شود و گرفتن تا تایید نگه داشته می‌شود
- * • «شروع از این» = نقطهٔ شروع گرفتن گروهی بعدی
- * لیست در localStorage مرورگر ذخیره می‌شود (خواستهٔ مالک: لازم نیست در env باشد).
- */
-function BascolCookiesDialog({
-  open,
-  onOpenChange,
-  list,
-  activeIdx,
-  onAdd,
-  onRemove,
-  onActivate,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  list: string[];
-  activeIdx: number;
-  /** متن پیست‌شده → تعداد کوکیِ تازه اضافه‌شده */
-  onAdd: (text: string) => number;
-  onRemove: (idx: number) => void;
-  onActivate: (idx: number) => void;
-}) {
-  const { toast } = useToast();
-  const [text, setText] = useState('');
-
-  const add = () => {
-    const n = onAdd(text);
-    if (n > 0) {
-      toast({
-        title: `${toFa(n)} کوکی به لیست اضافه شد`,
-        description: `با ${toFa(list.length + n)} کوکی، روزی تا ${toFa((list.length + n) * PHONE_PER_COOKIE)} شماره گرفته می‌شود`,
-      });
-      setText('');
-    } else {
-      toast({
-        title: 'کوکی تازه‌ای اضافه نشد',
-        description: 'متن خالی بود یا همهٔ کوکی‌ها از قبل در لیست بودند (تکراری رد شد)',
-        variant: 'destructive',
-      });
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" dir="rtl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Globe size={17} className="text-primary" />
-            کوکی‌های باسکول — گرفتن گروهی چندکوکیه
-          </DialogTitle>
-          <DialogDescription asChild>
-            <div className="space-y-3 text-right">
-              <div className="rounded-md border bg-secondary/40 p-3 text-[11px] leading-6 text-muted-foreground">
-                هر کوکی باسکول روزی <b className="text-foreground">۳۰ شماره</b> می‌دهد — با N کوکی در
-                لیست، روزی <b className="text-foreground">N×۳۰</b> شماره. کوکی‌ها موقع گرفتن گروهی{' '}
-                <b className="text-foreground">به‌ترتیب مصرف</b> می‌شوند و قبل از رفتن روی کوکی بعدی، IP
-                باید عوض شده باشد (مودال راهنمایی خودش باز می‌شود — باسکول اگر یک IP را با دو کوکی
-                ببیند، <b className="text-red-600">همهٔ شماره‌ها را بلاک می‌کند</b>). چند کوکی را با یک{' '}
-                <b>خط خالی</b> از هم جدا کنید. لیست در همین مرورگر ذخیره می‌شود.
-              </div>
-              <Textarea
-                dir="ltr"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder={'user_phone=eyJ…; user_password=eyJ…; laravel_session=…\n\n(کوکی بعدی را با یک خط خالی جدا کنید)'}
-                className="min-h-[96px] rounded-md font-mono text-[11px] leading-5"
-                spellCheck={false}
-              />
-              <Button onClick={() => add()} disabled={!text.trim()} className="gap-2">
-                <Plus size={14} />
-                افزودن به لیست
-              </Button>
-              {list.length > 0 ? (
-                <ul className="space-y-1.5">
-                  {list.map((c, i) => (
-                    <li
-                      key={`${cookieIdentity(c)}-${i}`}
-                      className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11px]"
-                    >
-                      <span className="font-bold tabular-nums text-muted-foreground">کوکی {toFa(i + 1)}</span>
-                      <span dir="ltr" className="font-mono">
-                        {cookieLabel(c)}
-                      </span>
-                      {i === activeIdx && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                          شروع از این
-                        </span>
-                      )}
-                      <span className="mr-auto flex items-center gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 rounded-md px-2 text-[10px]"
-                          onClick={() => onActivate(i)}
-                          disabled={i === activeIdx}
-                          title="گرفتن گروهی بعدی از همین کوکی شروع می‌شود"
-                        >
-                          شروع از این
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 rounded-md px-2 text-[10px] text-red-600 hover:text-red-700"
-                          onClick={() => onRemove(i)}
-                          title="حذف از لیست"
-                        >
-                          <Trash2 size={12} />
-                        </Button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-md border border-dashed p-3 text-center text-[11px] leading-6 text-muted-foreground">
-                  لیست خالی است — بدون لیست، گرفتن گروهی با همان کوکی فعالِ بک‌اند (دکمهٔ «تنظیم کوکی»)
-                  کار می‌کند و روزی ۳۰ شماره می‌گیرد.
-                </p>
-              )}
-            </div>
-          </DialogDescription>
-        </DialogHeader>
-      </DialogContent>
-    </Dialog>
   );
 }
 

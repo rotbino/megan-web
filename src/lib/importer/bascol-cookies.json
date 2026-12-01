@@ -1,0 +1,6 @@
+{
+  "_comment": "لیست کوکی‌های باسکول (هارد-کد — خواستهٔ مالک). هر کوکی روزی ۳۰ شماره می‌دهد و گرفتن گروهی به‌ترتیب مصرف‌شان می‌کند. کوکی جدید را مثل نمونهٔ موجود به آرایهٔ cookies اضافه کنید: مقدارِ cookie هدر مرورگرِ لاگین‌شدهٔ باسکول (F12 → Network → Request Headers → cookie → Copy value — کل مقدار، سه جفت user_phone و user_password و laravel_session). تکراری‌ها خودکار رد می‌شوند. کوکی مرده/لاگ‌اوت‌شده را حذف یا جایگزین کنید.",
+  "cookies": [
+    "user_phone=eyJpdiI6Im5yNE5sb2Z2bEp0aTFGZ0VlWGc4VGc9PSIsInZhbHVlIjoiZVdkSW1pZVpDWXZpd0IrVlQ2UU4rK0xuRjFOZTN3d0pZZDBIU245dFpiWng5REJqTkdvSXhhSEtyOCtHN05kUnpCZGVqR2RRY3pVZWJzRkl5ckNpNGc9PSIsIm1hYyI6IjkzNTk1MzcyMDFjMTJmZjQ4Nzg5MDAzYzk4MjBjOTAwNzI4MzMxNDg0NjQ3NDE3ZjNmZjU4MjU2OGZjYjMzNjkiLCJ0YWciOiIifQ%3D%3D; user_password=eyJpdiI6ImM0WHFJS1hzeGk3SW5qM1JRaUpoWHc9PSIsInZhbHVlIjoieG4zNk1iVzlPYkk1bTVpNy8xN2J0OWw2Mi9ReTZuOFYzOXJ1M0ZxQmdINjhOVGQ2bHowOTZ5TFovU1V5ODc2eEtWaFpLdUF1M2FWMGlWU055aGR3bXpXa0oxNjJGL00vbnpwVm5Da1VEb1lZYUt1YktBR1V2cEsydXZzS3N4WmwiLCJtYWMiOiJjZmZhMTM3NmEwZWQ2MDUyYjM4MjIwNWIwMDhjZjE2YTJhMTkxZTIyMDhhZWY5NzliMDc0YmI5ZjhmYTlmNzNmIiwidGFnIjoiIn0%3D; laravel_session=27rftU4fejq8hsBI4AJ85V9uuXFDA0wErjChzmmm"
+  ]
+}
