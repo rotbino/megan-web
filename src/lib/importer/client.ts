@@ -1011,6 +1011,21 @@ const PASCAL_COOKIE_ERROR_CODES = new Set([
   'BUSKOOL_BUDGET_EXHAUSTED',
 ]);
 
+/** «سهمیهٔ این کوکی تمام است» — باسکول به هر کوکی ۳۰ شماره می‌دهد (۱-۱۲) */
+export const PASCAL_QUOTA_EXHAUSTED = 'BUSKOOL_BUDGET_EXHAUSTED';
+
+/** رده‌بندی خطای گوشی‌گیری برای حلقهٔ گرفتن گروهی (۱-۱۲ — خواستهٔ مالک):
+ *  'quota' = سهمیهٔ کوکی تمام شده → فقط بعد از دو بار متوقف/تعویض کوکی می‌شود؛
+ *  'cookie' = کوکی مرده/نامعتبر → بعد از سه بار پیاپی تعویض/توقف؛
+ *  'other' = هر خطای رکوردی (شمارهٔ پنهان، قفل، …) → رد شدن و رفتن روی شمارهٔ بعدی */
+export function phoneFetchErrorClass(err: unknown): 'quota' | 'cookie' | 'other' {
+  if (err instanceof ApiError && err.code) {
+    if (err.code === PASCAL_QUOTA_EXHAUSTED) return 'quota';
+    if (PASCAL_COOKIE_ERROR_CODES.has(err.code)) return 'cookie';
+  }
+  return 'other';
+}
+
 /** آیا این خطا «کوکی پاسکال» است؟ — مودال «تنظیم کوکی» باید باز شود
  *  (کد پایدار اگر بود؛ وگرنه نشانه‌های متنی پیام) */
 export function isPascalCookieError(err: unknown): boolean {
@@ -1088,18 +1103,30 @@ export const updateApi = {
       }),
     }).then((r) => jsonClean<PendingListResult>(r)),
 
-  /** شمارهٔ موبایل یک فروشندهٔ پاسکال — هر کوکی ۲۰ شماره؛ سهمیه در پاسخ؛
-   *  با bUserName شماره روی رکورد «در انتظار ایمپورت» هم ذخیره می‌شود */
-  fetchPhone: (input: { adminPhone: string; sId: number; pId: number; bUserName?: string }) =>
+  /** شمارهٔ موبایل یک فروشندهٔ پاسکال — هر کوکی ۳۰ شماره (۱-۱۲: پیش‌تر ۲۰
+   *  تصور می‌شد)؛ سهمیه در پاسخ؛ cookie اختیاری = کوکی مشخص همین درخواست
+   *  (گرفتن گروهی چندکوکیه — ۱-۱۲)؛ با bUserName شماره روی رکورد «در انتظار
+   *  ایمپورت» هم ذخیره می‌شود */
+  fetchPhone: (input: { adminPhone: string; sId: number; pId: number; bUserName?: string; cookie?: string }) =>
     fetch(`${BASE}/update/fetch-phone`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     }).then((r) => jsonClean<{ phone: string; budget: PhoneBudgetInfo; saved: boolean }>(r)),
 
+  /** آی‌پی عام خروجی بک‌اند (۱-۱۲ — گرفتن گروهی چندکوکیه): همان IPای که باسکول
+   *  می‌بیند؛ قبل از رفتن روی کوکی بعدی چک می‌شود که برای هیچ کوکی دیگری
+   *  استفاده نشده باشد (باسکول با یک IP و دو کوکی، همهٔ شماره‌ها را بلاک می‌کند) */
+  myIp: (input: { adminPhone: string }) =>
+    fetch(`${BASE}/update/my-ip`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }).then((r) => jsonClean<{ ip: string | null; error?: string }>(r)),
+
   /** ثبت دستی شمارهٔ موبایل روی رکورد «در انتظار ایمپورت» (خواستهٔ مالک
    *  ۲۴-۱۱): گرفتن خودکار به هر دلیل نشد → مودال ورود شماره باز می‌شود؛
-   *  شماره اول در دیتابیس ذخیره می‌شود (بدون مصرف سهمیهٔ ۲۰تایی کوکی) و
+   *  شماره اول در دیتابیس ذخیره می‌شود (بدون مصرف سهمیهٔ ۳۰تایی کوکی) و
    *  فرانت بلافاصله ایمپورت کامل را شروع می‌کند */
   setPhone: (input: { adminPhone: string; bUserName: string; phone: string }) =>
     fetch(`${BASE}/update/set-phone`, {

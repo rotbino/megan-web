@@ -20,7 +20,7 @@
  *     جلسه‌ها/ریفرش‌ها؛ رکوردهای ایمپورت‌شدهٔ کامل موقع خواندن خودکار از
  *     لیست خارج می‌شوند (خودترمیمی).
  *   • دکمهٔ «گرفتن موبایل»: فقط شماره را از پاسکال می‌گیرد (کوکی — هر کوکی
- *     ۲۰ شماره؛ شمارندهٔ سهمیه روی صفحه) و روی رکورد همان کاربر ذخیره
+ *     روزی ۳۰ شماره؛ شمارندهٔ سهمیه روی صفحه) و روی رکورد همان کاربر ذخیره
  *     می‌کند.
  *   • دکمهٔ «ایمپورت»: اول رکورد کاربر را نگاه می‌کند — موبایل گرفته شده →
  *     مستقیم ایمپورت کامل (دادهٔ کاربر، آگهی‌ها، کامنت‌ها و بقیه)؛ نگرفته →
@@ -53,13 +53,16 @@ import {
   ChevronRight,
   CircleAlert,
   Database,
+  Globe,
   KeyRound,
   Loader2,
   Phone,
   Play,
+  Plus,
   RefreshCw,
   Search,
   Square,
+  Trash2,
   UserPlus,
   Users,
   Zap,
@@ -80,6 +83,7 @@ import { JobPanel } from '@/components/importer/job-panel';
 import {
   ADMIN_PHONE,
   importerApi,
+  phoneFetchErrorClass,
   updateApi,
   isPascalCookieError,
   type ImportJob,
@@ -98,10 +102,115 @@ const GAP_MS = 5_000;
 const MAX_BATCHES = 30;
 /** تعداد ردیف هر صفحهٔ لیست «در انتظار ایمپورت» — خواستهٔ مالک ۲۳-۱۱ */
 const PENDING_PAGE_SIZE = 50;
-/** تعداد شماره‌هایی که دکمهٔ «ایمپورت» (گرفتن گروهی — ۲۶-۱۱) می‌گیرد:
- *  ۲۰ کاربرِ اولِ لیست که هنوز شماره ندارند — یکی‌یکی با وقفهٔ ۵ ثانیه‌ای
- *  (سقف سهمیهٔ هر کوکی پاسکال هم ۲۰ شماره است) */
-const BULK_PHONE_TAKE = 20;
+
+// ── گرفتن گروهی موبایل — نسخهٔ ۱-۱۲ (خواستهٔ مالک) ─────────────────────────────
+/** باسکول به هر کوکی ۳۰ شماره می‌دهد (پیش‌تر ۲۰ تصور می‌شد)؛ با N کوکی در
+ *  لیست، روزی N×۳۰ شماره می‌گیریم */
+const PHONE_PER_COOKIE = 30;
+
+/** سقف گرفتن گروهی در یک دکمه — بدون لیست کوکی: ۳۰ (کوکی فعالِ بک‌اند)؛
+ *  با N کوکی در لیست: N×۳۰ */
+function bulkTakeCount(cookieCount: number): number {
+  return Math.max(1, cookieCount) * PHONE_PER_COOKIE;
+}
+/** لیست کوکی‌ها در localStorage — لازم نیست در env باشد (خواستهٔ مالک) */
+const LS_COOKIES = 'imach:bascol:cookies:v1';
+/** شمارهٔ کوکی فعال (همان کلید لیست + پسوند) */
+const LS_ACTIVE_COOKIE = 'imach:bascol:active-cookie:v1';
+/** دفتر IP↔کوکی در localStorage: باسکول اگر یک IP را با دو کوکی ببیند، همهٔ
+ *  شماره‌ها را بلاک می‌کند — قبل از هر کوکی جدید، تازه‌بودن IP همین‌جا چک می‌شود */
+const LS_IP_LEDGER = 'imach:bascol:ip-ledger:v1';
+
+/** رکورد دفتر IP: کوکی idx در این روز از ip استفاده کرده */
+interface IpLedgerEntry {
+  idx: number;
+  ip: string;
+  at: string;
+}
+type IpLedger = { day: string; entries: IpLedgerEntry[] };
+
+/** تاریخ محلی YYYY-MM-DD — دفتر IP روزانه است (سهمیه‌ها هم روزانه ریست می‌شوند) */
+function localDay(): string {
+  return new Date().toLocaleDateString('sv');
+}
+
+function loadCookieList(): string[] {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(LS_COOKIES) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((c) => typeof c === 'string' && c.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCookieList(cookies: string[]): void {
+  try {
+    window.localStorage.setItem(LS_COOKIES, JSON.stringify(cookies));
+  } catch {
+    /* پرشدن حافظه — مهم نیست؛ در حافظهٔ صفحه می‌مانیم */
+  }
+}
+
+function loadActiveCookieIdx(): number {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(LS_ACTIVE_COOKIE) ?? 'null') as {
+      day: string;
+      idx: number;
+    } | null;
+    if (raw && raw.day === localDay() && Number.isInteger(raw.idx)) return Math.max(0, raw.idx);
+  } catch {
+    /* خوانده نشد — از کوکی اول */
+  }
+  return 0;
+}
+
+/** ذخیرهٔ کوکی فعال — با روز؛ سهمیه‌ها روزانه‌اند و با روز تازه از کوکی اول شروع می‌کنیم */
+function saveActiveCookieIdx(idx: number): void {
+  try {
+    window.localStorage.setItem(LS_ACTIVE_COOKIE, JSON.stringify({ day: localDay(), idx }));
+  } catch {
+    /* همان وضعیتِ saveCookieList */
+  }
+}
+
+function loadIpLedger(): IpLedger {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(LS_IP_LEDGER) ?? 'null') as IpLedger | null;
+    if (raw && raw.day === localDay() && Array.isArray(raw.entries)) {
+      return { day: raw.day, entries: raw.entries.filter((e) => e && typeof e.ip === 'string') };
+    }
+  } catch {
+    /* دفتر قدیمی/خراب — روز تازه */
+  }
+  return { day: localDay(), entries: [] };
+}
+
+function saveIpLedger(ledger: IpLedger): void {
+  try {
+    window.localStorage.setItem(LS_IP_LEDGER, JSON.stringify(ledger));
+  } catch {
+    /* همان بالا */
+  }
+}
+
+/** هویت کوکی برای جلوگیری از دوبار ذخیرهٔ یک کوکی — جفت user_phone */
+function cookieIdentity(cookie: string): string {
+  return cookie.match(/user_phone=([^;]+)/i)?.[1] ?? cookie;
+}
+
+/** برچسب کوتاه یک کوکی برای نمایش — پیشوند user_phone برای تشخیص چشمی */
+function cookieLabel(cookie: string): string {
+  return `${cookieIdentity(cookie).slice(0, 10)}…`;
+}
+
+/** تقسیم متن پیست‌شده به چند کوکی — هر بلوک جدا با خط خالی (یک کوکی چندخطی
+ *  کپی‌شده از پنل Cookies همچنان یک بلوک می‌ماند) */
+function splitPastedCookies(text: string): string[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 /** برچسب روز برای فیلتر لیست «در انتظار ایمپورت» — N=0 امروز، ۱ دیروز، … */
 function dayLabelFa(days: number): string {
@@ -171,6 +280,22 @@ export function UpdateManager() {
     retry?: { kind: 'phone' | 'import'; user: PendingImportUser };
   }>({ open: false });
 
+  // ── لیست کوکی‌های باسکول (۱-۱۲ — خواستهٔ مالک) + مودال تعویض IP: گرفتن
+  // گروهی چندکوکیه — کوکی‌ها به‌ترتیب مصرف می‌شوند و قبل از هر کوکی بعدی،
+  // IP باید عوض شده باشد (باسکول با یک IP و دو کوکی همهٔ شماره‌ها را بلاک می‌کند) ──
+  const [cookieList, setCookieList] = useState<string[]>([]);
+  const cookieListRef = useRef<string[]>([]);
+  const [activeCookieIdx, setActiveCookieIdx] = useState(0);
+  const activeCookieIdxRef = useRef(0);
+  const [cookiesOpen, setCookiesOpen] = useState(false);
+  /** مودال تعویض IP — {IP فعلی، کوکیِ صاحب IP تکراری، کوکی بعدیِ مقصد} */
+  const [ipModal, setIpModal] = useState<{
+    ip: string | null;
+    usedByIdx?: number;
+    targetIdx: number;
+  } | null>(null);
+  const ipModalResolveRef = useRef<((action: 'retry' | 'abort') => void) | null>(null);
+
   // ── مودال ورود دستی شمارهٔ موبایل (۲۴-۱۱ — خواستهٔ مالک): رکورد موبایل
   // ندارد و گرفتن خودکار از پاسکال هم به هر دلیلی نشد → این مودال باز
   // می‌شود؛ شمارهٔ دستی اول در دیتابیس ذخیره و بعد (در حالت ایمپورت)
@@ -212,14 +337,17 @@ export function UpdateManager() {
   // ── جاب ایمپورت در جریان (کاربر لیست یا تک‌کاربر) ──
   const [job, setJob] = useState<ImportJob | null>(null);
 
-  // ── گرفتن گروهی موبایل (۲۶-۱۱ — خواستهٔ مالک): دکمهٔ «ایمپورت» ۲۰ کاربرِ
-  // اولِ لیستِ بدون‌شماره را یکی‌یکی با وقفهٔ ۵ ثانیه‌ای شماره می‌گیرد ──
-  const [bulkPhone, setBulkPhone] = useState<{ running: boolean; done: number; total: number; countdown: number }>({
-    running: false,
-    done: 0,
-    total: 0,
-    countdown: 0,
-  });
+  // ── گرفتن گروهی موبایل — چندکوکیه (۱-۱۲ — خواستهٔ مالک): دکمهٔ «ایمپورت»
+  // کاربرانِ اولِ لیستِ بدون‌شماره را یکی‌یکی با وقفهٔ ۵ ثانیه‌ای شماره می‌گیرد؛
+  // کوکی‌ها از «کوکی‌ها» به‌ترتیب مصرف می‌شوند (هر کوکی روزی ۳۰) ──
+  const [bulkPhone, setBulkPhone] = useState<{
+    running: boolean;
+    done: number;
+    total: number;
+    countdown: number;
+    /** برچسب کوکی فعالِ گرفتن گروهی (۱-۱۲ — چندکوکیه) */
+    cookieLabel?: string;
+  }>({ running: false, done: 0, total: 0, countdown: 0 });
   const bulkStopRef = useRef(false);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** جاب در حال اجراست؟ — دکمه‌های ایمپورت دیگر ردیف‌ها قفل می‌شوند */
@@ -245,6 +373,16 @@ export function UpdateManager() {
     },
     [],
   );
+
+  // ── لیست کوکی‌ها از localStorage (۱-۱۲) — فقط روی کلاینت ──
+  useEffect(() => {
+    const list = loadCookieList();
+    cookieListRef.current = list;
+    setCookieList(list);
+    const idx = Math.min(loadActiveCookieIdx(), Math.max(0, list.length - 1));
+    activeCookieIdxRef.current = idx;
+    setActiveCookieIdx(idx);
+  }, []);
 
   // ── لیست «در انتظار ایمپورت» — با فیلتر روز و صفحهٔ جاری (۲۳-۱۱) ──
   const loadPending = useCallback(
@@ -445,11 +583,105 @@ export function UpdateManager() {
     }
   }, [pollJob, toast]);
 
-  // ── دکمهٔ «ایمپورت» (۲۶-۱۱ — خواستهٔ مالک): گرفتن شمارهٔ موبایل ۲۰ کاربرِ
-  // اولِ لیست که هنوز شماره ندارند — یکی‌یکی با وقفهٔ ۵ ثانیه‌ای بین هر دو
-  // گرفتن (هر کوکی پاسکال ۲۰ شماره؛ سهمیه با هر پاسخ تازه می‌شود) ──
+  // ── گرفتن گروهی چندکوکیه (۱-۱۲ — خواستهٔ مالک): شمارهٔ موبایل کاربرانِ
+  // اولِ لیستِ بدون‌شماره، یکی‌یکی با وقفهٔ ۵ ثانیه‌ای. کوکی‌ها از «کوکی‌ها»
+  // (لیست localStorage) به‌ترتیب مصرف می‌شوند — هر کوکی روزی ۳۰ شماره؛
+  // سهمیهٔ کوکی فعلی تمام شد → قبل از کوکی بعدی IP باید تازه باشد و مودال
+  // تعویض IP گرفتن را تا تایید مالک نگه می‌دارد. خطای سهمیه فقط بعد از دو
+  // بارِ پیاپی می‌ایستد؛ هر خطای دیگر فقط همان کاربر را رد می‌کند ──
+
+  /** IP عام خروجی بک‌اند — همان IPای که باسکول می‌بیند؛ null = سنجش نشد */
+  const fetchMyIpSafe = useCallback(async (): Promise<string | null> => {
+    try {
+      const r = await updateApi.myIp({ adminPhone: ADMIN_PHONE });
+      return r.ip ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /** مودال تعویض IP — گرفتن گروهی نگه داشته می‌شود تا مالک مودم/IP را عوض کند */
+  const askUserChangeIp = useCallback(
+    (info: { ip: string | null; usedByIdx?: number; targetIdx: number }) =>
+      new Promise<'retry' | 'abort'>((resolve) => {
+        ipModalResolveRef.current = resolve;
+        setIpModal(info);
+      }),
+    [],
+  );
+
+  /** IP تازه برای کوکی idx — تکراری (مالِ کوکی دیگری) یا نامشخص → مودال تعویض
+   *  IP؛ 'abort' یعنی مالک توقف زد. دفتر IP در localStorage روزانه است. */
+  const obtainFreshIp = useCallback(
+    async (idx: number): Promise<'ok' | 'abort'> => {
+      for (;;) {
+        if (bulkStopRef.current) return 'abort';
+        const ip = await fetchMyIpSafe();
+        const ledger = loadIpLedger();
+        const clash = ip ? ledger.entries.find((e) => e.ip === ip && e.idx !== idx) : undefined;
+        if (ip && !clash) {
+          if (!ledger.entries.some((e) => e.idx === idx && e.ip === ip)) {
+            ledger.entries.push({ idx, ip, at: new Date().toISOString() });
+            saveIpLedger(ledger);
+          }
+          return 'ok';
+        }
+        const action = await askUserChangeIp({ ip, usedByIdx: clash?.idx, targetIdx: idx });
+        if (action === 'abort') return 'abort';
+        // 'retry' → مالک گفت IP عوض شد؛ دوباره می‌سنجیم
+      }
+    },
+    [askUserChangeIp, fetchMyIpSafe],
+  );
+
+  /** ثبت IP فعلی برای کوکی فعال در دفتر روزانه — موقع شروع گرفتن گروهی؛
+   *  اگر IP فعلی قبلاً با کوکی دیگری استفاده شده، قبل از هر گرفتن مودال تعویض باز می‌شود */
+  const ensureCurrentIp = useCallback(
+    async (idx: number): Promise<'ok' | 'abort'> => {
+      const ip = await fetchMyIpSafe();
+      if (!ip) {
+        toast({
+          title: 'سنجش IP ممکن نشد',
+          description: 'دفتر IP امروز خالی می‌ماند — موقع تعویض کوکی بعدی دوباره سنجیده می‌شود',
+        });
+        return 'ok';
+      }
+      const ledger = loadIpLedger();
+      const clash = ledger.entries.find((e) => e.ip === ip && e.idx !== idx);
+      if (!clash) {
+        if (!ledger.entries.some((e) => e.idx === idx && e.ip === ip)) {
+          ledger.entries.push({ idx, ip, at: new Date().toISOString() });
+          saveIpLedger(ledger);
+        }
+        return 'ok';
+      }
+      // IP فعلی قبلاً با کوکی دیگری استفاده شده — قبل از هر گرفتن باید عوض شود
+      const action = await askUserChangeIp({ ip, usedByIdx: clash.idx, targetIdx: idx });
+      if (action === 'abort') return 'abort';
+      return ensureCurrentIp(idx);
+    },
+    [askUserChangeIp, fetchMyIpSafe, toast],
+  );
+
+  /** تعویض به کوکی بعدیِ لیست — فقط بعد از تاییدِ IP تازه؛ 'none' = کوکی دیگری نیست */
+  const rotateToNextCookie = useCallback(
+    async (curIdx: number): Promise<'rotated' | 'none' | 'abort'> => {
+      const list = cookieListRef.current;
+      const next = curIdx + 1;
+      if (next >= list.length) return 'none';
+      if ((await obtainFreshIp(next)) === 'abort') return 'abort';
+      activeCookieIdxRef.current = next;
+      setActiveCookieIdx(next);
+      saveActiveCookieIdx(next);
+      return 'rotated';
+    },
+    [obtainFreshIp],
+  );
+
   const runBulkPhones = useCallback(async () => {
-    const targets = pendingUsers.filter((u) => !u.phone).slice(0, BULK_PHONE_TAKE);
+    const cookies = cookieListRef.current;
+    const take = bulkTakeCount(cookies.length);
+    const targets = pendingUsers.filter((u) => !u.phone).slice(0, take);
     if (!targets.length) {
       toast({
         title: 'کاربرِ بدون‌شماره‌ای در این لیست نیست',
@@ -457,51 +689,103 @@ export function UpdateManager() {
       });
       return;
     }
+    let ci = Math.min(Math.max(0, activeCookieIdxRef.current), Math.max(0, cookies.length - 1));
+    // ثبت/چک IP کوکی فعال — فقط وقتی کوکی بعدی برای تعویض هست (یک کوکی، بدون ریسک است)
+    if (cookies.length >= 2 && (await ensureCurrentIp(ci)) === 'abort') return;
+
     bulkStopRef.current = false;
-    setBulkPhone({ running: true, done: 0, total: targets.length, countdown: 0 });
+    setBulkPhone({
+      running: true,
+      done: 0,
+      total: targets.length,
+      countdown: 0,
+      cookieLabel: cookies.length ? cookieLabel(cookies[ci]) : undefined,
+    });
     let ok = 0;
     let fail = 0;
-    let consecFails = 0;
-    for (let i = 0; i < targets.length; i++) {
-      if (bulkStopRef.current) break;
-      const u = targets[i];
+    let quotaStreak = 0;
+    let cookieStreak = 0;
+    let stoppedReason: string | null = null;
+    let pos = 0;
+    while (pos < targets.length && !bulkStopRef.current) {
+      const u = targets[pos];
       setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'phone' } }));
+      let advance = true;
       try {
         const res = await updateApi.fetchPhone({
           adminPhone: ADMIN_PHONE,
           sId: u.bUserId,
           pId: u.sampleProductId,
           bUserName: u.bUserName,
+          cookie: cookies.length ? cookies[ci] : undefined,
         });
         setBudget(res.budget);
         patchPendingPhone(u.bUserId, res.phone, new Date().toISOString());
         ok++;
-        consecFails = 0;
-        setBulkPhone((b) => ({ ...b, done: b.done + 1 }));
+        quotaStreak = 0;
+        cookieStreak = 0;
       } catch (err) {
-        fail++;
-        consecFails++;
-        setBulkPhone((b) => ({ ...b, done: b.done + 1 }));
         const msg = err instanceof Error ? err.message : 'خطای نامشخص';
-        toast({
-          title: `گرفتن شمارهٔ @${u.bUserName} ناموفق بود`,
-          description: msg,
-          variant: 'destructive',
-        });
-        // دو خطای پیاپی = احتمالاً کوکی/سهمیه تمام شده — ادامه بی‌فایده است
-        if (consecFails >= 2) {
+        const cls = phoneFetchErrorClass(err);
+        if (cls === 'quota') {
+          // خطای سهمیه — فقط بعد از دو بارِ پیاپی متوقف می‌شود (خواستهٔ مالک)
+          quotaStreak++;
+          if (quotaStreak >= 2) {
+            stoppedReason = `دو خطای پیاپی سهمیه — ${msg}`;
+            break;
+          }
+          const rot = await rotateToNextCookie(ci);
+          if (rot === 'rotated') {
+            ci++;
+            setBulkPhone((b) => ({ ...b, cookieLabel: cookieLabel(cookies[ci]) }));
+            advance = false;
+            toast({
+              title: `کوکی ${toFa(ci + 1)} فعال شد`,
+              description: 'سهمیهٔ کوکی قبلی تمام شده بود — همین کاربر با کوکی تازه دوباره امتحان می‌شود',
+            });
+          } else if (rot === 'abort') {
+            stoppedReason = 'تعویض IP لغو شد — گرفتن گروهی متوقف شد';
+            break;
+          } else {
+            // کوکی دیگری نیست — این کاربر رد؛ خطای سهمیهٔ بعدی (دوم) متوقف می‌کند
+            fail++;
+            toast({
+              title: `گرفتن شمارهٔ @${u.bUserName} رد شد`,
+              description: msg,
+              variant: 'destructive',
+            });
+          }
+        } else if (cls === 'cookie') {
+          // کوکی مرده/نامعتبر — بعد از سه بارِ پیاپی متوقف؛ وگرنه فقط همین کاربر رد
+          cookieStreak++;
+          if (cookieStreak >= 3) {
+            stoppedReason = `سه خطای پیاپی کوکی مرده — ${msg}`;
+            break;
+          }
+          fail++;
           toast({
-            title: 'گرفتن گروهی متوقف شد',
-            description: 'دو خطای پیاپی — احتمالاً کوکی منقضی یا سهمیهٔ ۲۰تایی تمام شده؛ کوکی را تازه کنید و دوباره بزنید',
+            title: `گرفتن شمارهٔ @${u.bUserName} رد شد`,
+            description: msg,
             variant: 'destructive',
           });
-          break;
+        } else {
+          // هر خطای دیگر (شمارهٔ پنهان، قفل و…) — رد شدن و رفتن روی کاربر بعدی
+          fail++;
+          toast({
+            title: `گرفتن شمارهٔ @${u.bUserName} رد شد`,
+            description: msg,
+            variant: 'destructive',
+          });
         }
       } finally {
-        setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'idle' } }));
+        setUserStates((s) => (s[u.bUserId]?.kind === 'phone' ? { ...s, [u.bUserId]: { kind: 'idle' } } : s));
       }
-      // وقفهٔ ۵ ثانیه‌ای بین هر دو گرفتن — به‌جز بعد از آخری
-      if (i < targets.length - 1 && !bulkStopRef.current) {
+      if (advance) {
+        pos++;
+        setBulkPhone((b) => ({ ...b, done: b.done + 1 }));
+      }
+      // وقفهٔ ۵ ثانیه‌ای بین هر دو تلاش — به‌جز بعد از آخری
+      if (pos < targets.length && !bulkStopRef.current) {
         setBulkPhone((b) => ({ ...b, countdown: Math.ceil(GAP_MS / 1_000) }));
         const until = Date.now() + GAP_MS;
         while (Date.now() < until && !bulkStopRef.current) {
@@ -515,18 +799,79 @@ export function UpdateManager() {
     if (ok > 0) {
       toast({
         title: 'گرفتن گروهی موبایل تمام شد',
-        description: `${toFa(ok)} شماره گرفته و روی رکوردها ذخیره شد${fail ? ` — ${toFa(fail)} خطا` : ''}؛ حالا «ایمپورت گروهی» را بزنید تا کامل ایمپورت شوند`,
+        description: `${toFa(ok)} شماره گرفته و روی رکوردها ذخیره شد${fail ? ` — ${toFa(fail)} رد شده` : ''}؛ حالا «ایمپورت گروهی» را بزنید تا کامل ایمپورت شوند`,
       });
     }
-  }, [loadPending, patchPendingPhone, pendingUsers, toast]);
+    if (stoppedReason) {
+      toast({
+        title: 'گرفتن گروهی متوقف شد',
+        description: stoppedReason,
+        variant: 'destructive',
+      });
+    }
+  }, [ensureCurrentIp, loadPending, patchPendingPhone, pendingUsers, rotateToNextCookie, toast]);
 
   const stopBulkPhones = () => {
     bulkStopRef.current = true;
     setBulkPhone((b) => ({ ...b, countdown: 0 }));
   };
 
+  // ── مدیریت لیست کوکی‌ها (۱-۱۲): افزودن چندکوکیه (جدا با خط خالی)، حذف،
+  // تعیین نقطهٔ شروع گرفتن گروهی — لیست در localStorage مرورگر ──
+  const addCookiesToList = useCallback((text: string): number => {
+    const parts = splitPastedCookies(text);
+    if (!parts.length) return 0;
+    const existing = new Set(cookieListRef.current.map(cookieIdentity));
+    const fresh: string[] = [];
+    for (const p of parts) {
+      const id = cookieIdentity(p);
+      if (existing.has(id)) continue;
+      existing.add(id);
+      fresh.push(p);
+    }
+    if (!fresh.length) return 0;
+    const next = [...cookieListRef.current, ...fresh];
+    cookieListRef.current = next;
+    setCookieList(next);
+    saveCookieList(next);
+    return fresh.length;
+  }, []);
+
+  const removeCookieFromList = useCallback((idx: number): void => {
+    const cur = cookieListRef.current;
+    if (idx < 0 || idx >= cur.length) return;
+    const next = cur.filter((_, i) => i !== idx);
+    cookieListRef.current = next;
+    setCookieList(next);
+    saveCookieList(next);
+    let ai = activeCookieIdxRef.current;
+    if (idx < ai) ai -= 1;
+    if (ai >= next.length) ai = Math.max(0, next.length - 1);
+    activeCookieIdxRef.current = ai;
+    setActiveCookieIdx(ai);
+    saveActiveCookieIdx(ai);
+  }, []);
+
+  const setStartCookie = useCallback((idx: number): void => {
+    activeCookieIdxRef.current = idx;
+    setActiveCookieIdx(idx);
+    saveActiveCookieIdx(idx);
+  }, []);
+
+  /** جواب مودال تعویض IP — گرفتنِ نگه‌داشته‌شده ادامه می‌گیرد یا متوقف می‌شود */
+  const resolveIpModal = useCallback((action: 'retry' | 'abort') => {
+    const r = ipModalResolveRef.current;
+    ipModalResolveRef.current = null;
+    setIpModal(null);
+    if (action === 'abort') bulkStopRef.current = true;
+    r?.(action);
+  }, []);
+
   /** کاربرانِ بدون شماره در صفحهٔ جاری — دکمهٔ «ایمپورت» وقتی صفر است خاموش می‌ماند */
   const phonelessCount = useMemo(() => pendingUsers.filter((u) => !u.phone).length, [pendingUsers]);
+
+  /** سقف گرفتن گروهی در یک دکمه — بدون لیست کوکی: ۳۰؛ با N کوکی: N×۳۰ */
+  const bulkTake = bulkTakeCount(cookieList.length);
 
   // ── دکمهٔ «گرفتن موبایل»: فقط شماره می‌گیرد و روی رکورد ذخیره می‌کند ──
   const takePhone = useCallback(
@@ -855,15 +1200,16 @@ export function UpdateManager() {
             <p className="hidden xl:block text-[11px] text-muted-foreground">
               تازه‌ثبت‌نام‌های پاسکال — «بدون موبایل» ثبت و ماندگارند؛ «ایمپورت» شماره می‌گیرد، «ایمپورت گروهی» کامل ایمپورت می‌کند
             </p>
-            {/* دکمهٔ «ایمپورت» (۲۶-۱۱): گرفتن گروهی شماره — ۲۰ کاربرِ اولِ
-                لیستِ بدون‌شماره، یکی‌یکی با وقفهٔ ۵ ثانیه‌ای */}
+            {/* دکمهٔ «ایمپورت» (گرفتن گروهی چندکوکیه — ۱-۱۲): کاربرانِ اولِ
+                لیستِ بدون‌شماره (بدون لیست کوکی: ۳۰تا؛ با N کوکی: N×۳۰)،
+                یکی‌یکی با وقفهٔ ۵ ثانیه‌ای؛ کوکی‌ها به‌ترتیب مصرف می‌شوند */}
             <Button
               size="sm"
               variant="outline"
               className="h-7 gap-1.5 rounded-md px-2 text-[11px]"
               onClick={() => void runBulkPhones()}
               disabled={bulkPhone.running || pendingLoading || phonelessCount === 0}
-              title={`گرفتن شمارهٔ موبایل ${toFa(Math.min(BULK_PHONE_TAKE, phonelessCount))} کاربرِ اولِ این لیست که هنوز شماره ندارند — یکی‌یکی با وقفهٔ ۵ ثانیه‌ای (هر کوکی پاسکال ۲۰ شماره)${pendingDay != null ? '؛ فیلتر روز فعالی است' : ''}`}
+              title={`گرفتن شمارهٔ موبایل ${toFa(Math.min(bulkTake, phonelessCount))} کاربرِ اولِ این لیست که هنوز شماره ندارند — یکی‌یکی با وقفهٔ ۵ ثانیه‌ای (هر کوکی پاسکال روزی ۳۰ شماره${cookieList.length ? `؛ ${toFa(cookieList.length)} کوکی در لیست = تا ${toFa(bulkTake)} شماره` : ''})${pendingDay != null ? '؛ فیلتر روز فعالی است' : ''}`}
             >
               {bulkPhone.running ? (
                 <>
@@ -873,7 +1219,7 @@ export function UpdateManager() {
               ) : (
                 <>
                   <Phone size={12} />
-                  ایمپورت{phonelessCount > 0 ? ` (${toFa(Math.min(BULK_PHONE_TAKE, phonelessCount))})` : ''}
+                  ایمپورت{phonelessCount > 0 ? ` (${toFa(Math.min(bulkTake, phonelessCount))})` : ''}
                 </>
               )}
             </Button>
@@ -899,6 +1245,17 @@ export function UpdateManager() {
               <KeyRound size={12} />
               تنظیم کوکی
             </Button>
+            {/* لیست کوکی‌های باسکول (۱-۱۲) — گرفتن گروهی چندکوکیه: هر کوکی روزی ۳۰ شماره */}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1.5 rounded-md px-2 text-[11px]"
+              onClick={() => setCookiesOpen(true)}
+              title="لیست کوکی‌های باسکول برای گرفتن گروهی — هر کوکی روزی ۳۰ شماره؛ به‌ترتیب مصرف می‌شوند و قبل از هر کوکی بعدی IP باید عوض شده باشد (مودال راهنمایی می‌کند)"
+            >
+              <Globe size={12} />
+              کوکی‌ها{cookieList.length ? ` (${toFa(cookieList.length)})` : ''}
+            </Button>
             <Button
               size="sm"
               variant="ghost"
@@ -920,6 +1277,11 @@ export function UpdateManager() {
             <span className="tabular-nums text-muted-foreground">
               {toFa(bulkPhone.done)} از {toFa(bulkPhone.total)}
             </span>
+            {bulkPhone.cookieLabel && (
+              <span className="text-muted-foreground">
+                — کوکی فعال: <b dir="ltr" className="text-foreground">{bulkPhone.cookieLabel}</b>
+              </span>
+            )}
             {bulkPhone.countdown > 0 && (
               <span className="tabular-nums text-muted-foreground">— بعدی در {toFa(bulkPhone.countdown)} ثانیه</span>
             )}
@@ -1154,8 +1516,12 @@ export function UpdateManager() {
           </p>
         )}
         <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
-          «ایمپورت» (گروهی): ۲۰ کاربرِ اولِ همین لیست که هنوز شماره ندارند، یکی‌یکی با وقفهٔ ۵ ثانیه‌ای شماره‌شان
-          گرفته و روی رکوردشان ذخیره می‌شود — هر کوکی پاسکال ۲۰ شماره؛ سهمیهٔ باقی‌مانده بالای صفحه است. «ایمپورت
+          «ایمپورت» (گروهی): کاربرانِ اولِ همین لیست که هنوز شماره ندارند (بدون «کوکی‌ها»: ۳۰تا؛ با N کوکی: N×۳۰تا)،
+          یکی‌یکی با وقفهٔ ۵ ثانیه‌ای شماره‌شان گرفته و روی رکوردشان ذخیره می‌شود — هر کوکی پاسکال روزی ۳۰ شماره؛
+          سهمیهٔ کوکی فعلی تمام شد → خودکار کوکی بعدیِ لیست فعال می‌شود، اما اول IP باید عوض شده باشد (مودال باز
+          می‌شود و راهنمایی می‌کند — باسکول اگر یک IP را با دو کوکی ببیند همهٔ شماره‌ها را بلاک می‌کند). خطای سهمیه
+          فقط بعد از دو بارِ پیاپی می‌ایستد؛ هر خطای دیگر (شمارهٔ پنهان و…) فقط همان کاربر را رد می‌کند و ادامه
+          می‌دهد. «ایمپورت
           گروهی»: همهٔ «در انتظار»هایی که موبایل دارند در یک جاب پشت‌سرهم کامل ایمپورت می‌شوند (دادهٔ کاربر، آگهی‌ها،
           تصاویر، کامنت‌ها) — قدیمی‌ترین اول؛ با توقف/ادامه کنترل می‌شود و کاربر ایمپورت‌شده از این لیست خارج می‌شود.
           «گرفتن موبایل» هر ردیف فقط شمارهٔ همان کاربر را می‌گیرد و ذخیره می‌کند. «ایمپورت» هر ردیف اول رکورد را
@@ -1205,6 +1571,20 @@ export function UpdateManager() {
         }
         onSaved={onCookieSaved}
       />
+
+      {/* مودال «کوکی‌های باسکول» (۱-۱۲) — لیست چندکوکیه گرفتن گروهی */}
+      <BascolCookiesDialog
+        open={cookiesOpen}
+        onOpenChange={setCookiesOpen}
+        list={cookieList}
+        activeIdx={activeCookieIdx}
+        onAdd={addCookiesToList}
+        onRemove={removeCookieFromList}
+        onActivate={setStartCookie}
+      />
+
+      {/* مودال تعویض IP (۱-۱۲) — قبل از کوکی بعدی؛ گرفتن گروهی تا تایید مالک نگه داشته می‌شود */}
+      <IpChangeDialog info={ipModal} onRetry={() => resolveIpModal('retry')} onAbort={() => resolveIpModal('abort')} />
     </div>
   );
 }
@@ -1475,7 +1855,7 @@ function ManualPhoneDialog({
                 <span dir="ltr">{user?.bUserName ?? ''}</span>) → دکمهٔ «نمایش شمارهٔ تماس» را بزنید →
                 شماره را کپی و همین‌جا وارد کنید.
                 <br />
-                ثبت شماره <b className="text-foreground">سهمیهٔ ۲۰تایی کوکی را مصرف نمی‌کند</b> و
+                ثبت شماره <b className="text-foreground">سهمیهٔ ۳۰تایی کوکی را مصرف نمی‌کند</b> و
                 {mode === 'import' ? (
                   <>
                     {' '}
@@ -1730,7 +2110,7 @@ function SingleUserExtract({
       <p className="mt-2.5 text-[10px] leading-5 text-muted-foreground">
         قبل از هر تماس با پاسکال، یوزرنیم با کلید پاسکالی (bUserName) در دیتابیس چک می‌شود — کاربر موجود
         هیچ درخواستی به پاسکال نمی‌دهد و شماره‌اش هم گرفته نمی‌شود. شماره‌گیری موبایل با کوکی انجام
-        می‌شود و هر کوکی فقط ۲۰ شماره می‌دهد. اگر خطای «کوکی لاگین نیست» آمد، مودال «تنظیم کوکی» خودش
+        می‌شود و هر کوکی روزی ۳۰ شماره می‌دهد. اگر خطای «کوکی لاگین نیست» آمد، مودال «تنظیم کوکی» خودش
         باز می‌شود — کل هدر cookie مرورگرِ لاگین‌شده (هر سه جفت user_phone و user_password و
         laravel_session) را همان‌جا بچسبانید؛ ذخیره و تست هم همان‌جا انجام می‌شود و ری‌استارت لازم نیست.
         سشنِ laravel_session فقط ۲ ساعت بی‌کار می‌ماند ولی بک‌اند مثل مرورگر هر تمدیدش را نگه می‌دارد
@@ -1738,5 +2118,223 @@ function SingleUserExtract({
         برنامهٔ قدیمی با کوکی‌های ماه‌ها قدیمی هم کار می‌کرد.
       </p>
     </section>
+  );
+}
+
+// ═══════════════════ مودال «کوکی‌های باسکول» — لیست چندکوکیه (۱-۱۲) ═══════════════════
+
+/**
+ * لیست کوکی‌های باسکول برای گرفتن گروهی چندکوکیه (خواستهٔ مالک ۱-۱۲):
+ * • چند کوکی را با خط خالی از هم جدا بچسبانید → «افزودن به لیست» (تکراری‌ها
+ *   خودکار رد می‌شوند — هویت = جفتِ user_password)
+ * • هر کوکی روزی ۳۰ شماره — با N کوکی روزی N×۳۰؛ موقع گرفتن گروهی به‌ترتیب
+ *   مصرف می‌شوند
+ * • قبل از هر کوکی بعدی، IP باید عوض شده باشد — مودال تعویض IP خودش باز
+ *   می‌شود و گرفتن تا تایید نگه داشته می‌شود
+ * • «شروع از این» = نقطهٔ شروع گرفتن گروهی بعدی
+ * لیست در localStorage مرورگر ذخیره می‌شود (خواستهٔ مالک: لازم نیست در env باشد).
+ */
+function BascolCookiesDialog({
+  open,
+  onOpenChange,
+  list,
+  activeIdx,
+  onAdd,
+  onRemove,
+  onActivate,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  list: string[];
+  activeIdx: number;
+  /** متن پیست‌شده → تعداد کوکیِ تازه اضافه‌شده */
+  onAdd: (text: string) => number;
+  onRemove: (idx: number) => void;
+  onActivate: (idx: number) => void;
+}) {
+  const { toast } = useToast();
+  const [text, setText] = useState('');
+
+  const add = () => {
+    const n = onAdd(text);
+    if (n > 0) {
+      toast({
+        title: `${toFa(n)} کوکی به لیست اضافه شد`,
+        description: `با ${toFa(list.length + n)} کوکی، روزی تا ${toFa((list.length + n) * PHONE_PER_COOKIE)} شماره گرفته می‌شود`,
+      });
+      setText('');
+    } else {
+      toast({
+        title: 'کوکی تازه‌ای اضافه نشد',
+        description: 'متن خالی بود یا همهٔ کوکی‌ها از قبل در لیست بودند (تکراری رد شد)',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Globe size={17} className="text-primary" />
+            کوکی‌های باسکول — گرفتن گروهی چندکوکیه
+          </DialogTitle>
+          <DialogDescription asChild>
+            <div className="space-y-3 text-right">
+              <div className="rounded-md border bg-secondary/40 p-3 text-[11px] leading-6 text-muted-foreground">
+                هر کوکی باسکول روزی <b className="text-foreground">۳۰ شماره</b> می‌دهد — با N کوکی در
+                لیست، روزی <b className="text-foreground">N×۳۰</b> شماره. کوکی‌ها موقع گرفتن گروهی{' '}
+                <b className="text-foreground">به‌ترتیب مصرف</b> می‌شوند و قبل از رفتن روی کوکی بعدی، IP
+                باید عوض شده باشد (مودال راهنمایی خودش باز می‌شود — باسکول اگر یک IP را با دو کوکی
+                ببیند، <b className="text-red-600">همهٔ شماره‌ها را بلاک می‌کند</b>). چند کوکی را با یک{' '}
+                <b>خط خالی</b> از هم جدا کنید. لیست در همین مرورگر ذخیره می‌شود.
+              </div>
+              <Textarea
+                dir="ltr"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={'user_phone=eyJ…; user_password=eyJ…; laravel_session=…\n\n(کوکی بعدی را با یک خط خالی جدا کنید)'}
+                className="min-h-[96px] rounded-md font-mono text-[11px] leading-5"
+                spellCheck={false}
+              />
+              <Button onClick={() => add()} disabled={!text.trim()} className="gap-2">
+                <Plus size={14} />
+                افزودن به لیست
+              </Button>
+              {list.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {list.map((c, i) => (
+                    <li
+                      key={`${cookieIdentity(c)}-${i}`}
+                      className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span className="font-bold tabular-nums text-muted-foreground">کوکی {toFa(i + 1)}</span>
+                      <span dir="ltr" className="font-mono">
+                        {cookieLabel(c)}
+                      </span>
+                      {i === activeIdx && (
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                          شروع از این
+                        </span>
+                      )}
+                      <span className="mr-auto flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 rounded-md px-2 text-[10px]"
+                          onClick={() => onActivate(i)}
+                          disabled={i === activeIdx}
+                          title="گرفتن گروهی بعدی از همین کوکی شروع می‌شود"
+                        >
+                          شروع از این
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 rounded-md px-2 text-[10px] text-red-600 hover:text-red-700"
+                          onClick={() => onRemove(i)}
+                          title="حذف از لیست"
+                        >
+                          <Trash2 size={12} />
+                        </Button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-md border border-dashed p-3 text-center text-[11px] leading-6 text-muted-foreground">
+                  لیست خالی است — بدون لیست، گرفتن گروهی با همان کوکی فعالِ بک‌اند (دکمهٔ «تنظیم کوکی»)
+                  کار می‌کند و روزی ۳۰ شماره می‌گیرد.
+                </p>
+              )}
+            </div>
+          </DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ═══════════════════ مودال «تعویض IP» — قبل از کوکی بعدی (۱-۱۲) ═══════════════════
+
+/**
+ * باسکول اگر یک IP را با دو کوکی ببیند، همهٔ شماره‌ها را بلاک می‌کند (همه
+ * می‌سوزند) — پس قبل از رفتن روی کوکی بعدی، IP باید عوض شده باشد. این مودال
+ * گرفتن گروهی را نگه می‌دارد تا مالک IP را عوض کند (مودم را چند دقیقه خاموش/روشن
+ * یا با مودم/اتصال دیگری وصل شود) و بعد «بررسی مجدد» بزند — تا IP تازه سنجیده
+ * و برای همین کوکی در دفتر ثبت شود. بستن مودال = توقف گرفتن (ایمنی).
+ */
+function IpChangeDialog({
+  info,
+  onRetry,
+  onAbort,
+}: {
+  /** null = مودال بسته؛ ip=null یعنی سنجش IP ممکن نشد */
+  info: { ip: string | null; usedByIdx?: number; targetIdx: number } | null;
+  onRetry: () => void;
+  onAbort: () => void;
+}) {
+  return (
+    <Dialog
+      open={!!info}
+      onOpenChange={(o) => {
+        if (!o) onAbort();
+      }}
+    >
+      <DialogContent className="max-w-lg" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-amber-700">
+            <Globe size={17} />
+            تعویض IP لازم است — گرفتن گروهی نگه داشته شده
+          </DialogTitle>
+          <DialogDescription asChild>
+            <div className="space-y-3 text-right">
+              <p className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-[11px] leading-6 text-amber-800">
+                باسکول اگر یک IP را با دو کوکی ببیند، همهٔ شماره‌ها را بلاک می‌کند — برای رفتن روی کوکی{' '}
+                {info ? toFa(info.targetIdx + 1) : ''} اول IP را عوض کنید؛ گرفتن گروهی تا تایید شما
+                نگه داشته شده است.
+              </p>
+              <div className="rounded-md border bg-secondary/40 p-3 text-[11px] leading-6 text-muted-foreground">
+                IP فعلی شما:{' '}
+                {info?.ip ? (
+                  <b dir="ltr" className="text-foreground">
+                    {info.ip}
+                  </b>
+                ) : (
+                  <b className="text-foreground">سنجیده نشد</b>
+                )}
+                {info?.usedByIdx != null && (
+                  <>
+                    {' '}
+                    — همین IP قبلاً برای <b className="text-foreground">کوکی {toFa(info.usedByIdx + 1)}</b>{' '}
+                    استفاده شده؛ با همین IP به کوکی جدید درخواست ندهیم، همهٔ شماره‌ها خطر بلاک دارند.
+                  </>
+                )}
+                <br />
+                <b className="text-foreground">IP را این‌طور عوض کنید:</b>
+                <br />
+                ۱. مودم/روتر را چند دقیقه خاموش کنید و دوباره روشن (IP اکثر اپراتورها با ری‌استارت عوض
+                می‌شود)
+                <br />
+                ۲. یا با مودم/اتصال دیگری وصل شوید (مثلا گوهمت تلفن)
+                <br />
+                ۳. بعد «بررسی مجدد» را بزنید — IP تازه سنجیده و در دفتر ثبت می‌شود
+              </div>
+            </div>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2">
+          <Button onClick={onRetry} className="gap-2">
+            <RefreshCw size={14} />
+            بررسی مجدد — IP را عوض کردم
+          </Button>
+          <Button variant="destructive" onClick={onAbort} className="gap-2">
+            <Square size={14} />
+            توقف گرفتن گروهی
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
