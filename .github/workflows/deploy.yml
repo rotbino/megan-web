@@ -1,4 +1,4 @@
-name: Deploy Backend to ParsPack
+name: Deploy Frontend to ParsPack
 
 on:
   push:
@@ -15,8 +15,8 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
-            cd /var/www/megan-back
+            cd /var/www/megan-web
             git pull origin main
             npm install
             npm run build
-            pm2 restart megan-back
+            pm2 restart megan-web
