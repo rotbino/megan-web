@@ -53,9 +53,9 @@ function imageRemotePatterns(): RemotePattern[] {
   const backend = backendImagePattern();
   if (backend) patterns.push(backend);
   const extra = (process.env.NEXT_IMAGE_HOSTS ?? "")
-    .split(",")
-    .map((h) => h.trim())
-    .filter(Boolean);
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean);
   for (const hostname of extra) {
     patterns.push({ hostname });
   }
@@ -93,17 +93,22 @@ const nextConfig: NextConfig = {
   // (فرانت علاوه بر آن، تصاویر مدارک را سمت کلاینت فشرده می‌کند).
   experimental: {
     proxyClientMaxBodySize: "30mb",
+    // ── رفع تداخل با پروکسی معکوس (Nginx) ──────────────────────────────────
+    // از Next.js 16.3، بررسی هش _rsc به طور پیش‌فرض فعال است. Nginx هدر
+    // next-url را تغییر می‌دهد و این هش را نامعتبر می‌کند؛ نتیجه: ریدایرکت
+    // 307 و شکست ناوبری سمت کلاینت. غیرفعال کردن این بررسی، مشکل را حل می‌کند.
+    validateRSCRequestHeaders: false,
   },
   // ── dev سندباکس: اگر بک‌اند مگان کنار پروژه کلون شده باشد (megan-back/)،
   // توربوپک نباید آن را watch کند — سقف inotify پر می‌شود و کل سرور می‌میرد.
   // فقط وقتی پوشه وجود دارد فعال می‌شود (در استقرار واقعی بی‌اثر است).
   ...(existsSync("./megan-back")
-    ? ({
+      ? ({
         // watchOptions در تایپ رسمی TurbopackOptions نسخهٔ ۱۶.۴ نیست؛ رفتار
         // درست است و توربوپک اجرایی می‌شناسدش — فقط cast موضعی برای تایپ
         turbopack: { watchOptions: { ignored: ["**/megan-back/**", "megan-back/**"] } },
       } as NextConfig)
-    : {}),
+      : {}),
   // ── پروکسی API — بدون CORS، هم‌مبدأ ─────────────────────────────────────
   // درخواست‌های /api/** فرانت به بک‌اند مگان (NestJS :4000/api/v1) می‌روند.
   async rewrites() {
@@ -162,16 +167,16 @@ function sandboxStubBackend(): void {
   if (process.env.NODE_ENV !== "development") return;
   if (!existsSync("./.sandbox-preview") || !existsSync("./scripts/stub-backend.mjs")) return;
   const portOpen = (port: number): Promise<boolean> =>
-    new Promise((resolve) => {
-      const sock = createConnection({ port, host: "127.0.0.1" });
-      const done = (ok: boolean) => {
-        sock.destroy();
-        resolve(ok);
-      };
-      sock.setTimeout(800, () => done(false));
-      sock.on("connect", () => done(true));
-      sock.on("error", () => done(false));
-    });
+      new Promise((resolve) => {
+        const sock = createConnection({ port, host: "127.0.0.1" });
+        const done = (ok: boolean) => {
+          sock.destroy();
+          resolve(ok);
+        };
+        sock.setTimeout(800, () => done(false));
+        sock.on("connect", () => done(true));
+        sock.on("error", () => done(false));
+      });
   void (async () => {
     try {
       if (await portOpen(4000)) return; // بک‌اند/استاب قبلی زنده است
@@ -190,4 +195,3 @@ function sandboxStubBackend(): void {
 sandboxStubBackend();
 
 export default nextConfig;
-
