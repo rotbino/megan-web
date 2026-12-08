@@ -5,6 +5,9 @@
  * ۱۸-۱۱: اکانت ورسل قبلی (پهنای باند رایگان تمام‌شده) تعطیل شد؛ بک ابری به
  * اکانت جدید منتقل شد → https://imach-back.vercel.app (جایگزین megan-back).
  *
+ * ۰۸-۱۲: بک‌اند به سرور اختصاصی پارس‌پک منتقل شد → http://45.159.150.182
+ * (همان بک‌اند NestJS + Atlas، فقط میزبان عوض شده است).
+ *
  * قواعد (به‌ترتیب):
  *  ۱. استقرار ورسل (متغیر سیستمی VERCEL + NODE_ENV=production) → همیشه و
  *     بدون استثنا بک ابری https://imach-back.vercel.app — حتی اگر فایل .env
@@ -18,8 +21,8 @@
  * src/lib/api/client.ts (SSR) و src/lib/admin/api.ts (SSR پنل ادمین).
  */
 
-/** بک‌اند پروداکشن (ابری — اکانت جدید ورسل از ۱۸-۱۱) — در ورسل همیشه همین */
-export const PRODUCTION_BACKEND_URL = 'https://imach-back.vercel.app';
+/** بک‌اند پروداکشن (سرور اختصاصی پارس‌پک — از ۰۸-۱۲) — در ورسل همیشه همین */
+export const PRODUCTION_BACKEND_URL = 'http://45.159.150.182';
 
 /** بک‌اند لوکال — پیش‌فرض محیط توسعهٔ خودتان */
 export const LOCAL_BACKEND_URL = 'http://127.0.0.1:4000';
@@ -37,5 +40,6 @@ export function resolveBackendUrl(): string {
     // تنظیمات پروژهٔ ورسل — بدون آن همیشه بک اصلی
     return clean(process.env.VERCEL_BACKEND_URL ?? PRODUCTION_BACKEND_URL);
   }
+  // در سرور خودتان (پروداکشن) و لوکال، از BACKEND_URL استفاده می‌شود
   return clean(process.env.BACKEND_URL ?? process.env.BACKEND_ORIGIN ?? LOCAL_BACKEND_URL);
 }
