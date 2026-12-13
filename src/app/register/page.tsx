@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, KeyRound, Loader2, MapPin, Smartphone, UserRound } from 'lucide-react';
+import { ArrowRight, Loader2, MapPin } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -170,12 +170,6 @@ export default function RegisterPage() {
 
   const stepTitle =
     step === 'phone' ? 'ورود / ثبت‌نام' : step === 'password' ? 'رمز عبور' : 'تکمیل اطلاعات';
-  const stepSubtitle =
-    step === 'phone'
-      ? 'برای ثبت‌نام، شماره موبایل خود را وارد کنید.'
-      : step === 'password'
-        ? `رمز عبور پنل خود را برای ${phone} وارد کنید.`
-        : 'نام و شهر شما در ایمچ ذخیره می‌شود تا ثبت آگهی‌ها سریع‌تر باشد.';
 
   return (
     <>
@@ -191,11 +185,10 @@ export default function RegisterPage() {
           ) : (
             <>
               <div className="mb-6 space-y-2 text-center">
-                <span className="mx-auto grid size-12 place-items-center rounded-md bg-primary/10 text-primary">
-                  {step === 'info' ? <UserRound size={22} /> : step === 'password' ? <KeyRound size={22} /> : <Smartphone size={22} />}
-                </span>
+                {/* لوگوی ایمچ بالای فرم (خواسته مالک ۱۳-۱۲) — به‌جای آیکون گوشی؛
+                    جملهٔ توضیحی زیر آیکون حذف شد، شماره در پلیس‌هولدر اینپوت */}
+                <img src="/logo2.svg" alt="ایمچ" width={112} height={44} className="mx-auto h-[40px] w-auto" />
                 <h1 className="text-lg font-bold">{stepTitle}</h1>
-                <p className="text-xs leading-5 text-muted-foreground">{stepSubtitle}</p>
               </div>
 
               {step === 'phone' ? (
@@ -211,7 +204,7 @@ export default function RegisterPage() {
                       inputMode="numeric"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/[^\d]/g, ''))}
-                      placeholder="0912…"
+                      placeholder="شماره موبایل را وارد کنید"
                       maxLength={11}
                       className="font-num rounded-md text-center text-base tracking-widest"
                       autoFocus

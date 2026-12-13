@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
@@ -1295,17 +1296,40 @@ export function ProductFilterClient() {
                 بازهٔ قیمت یا حجم را کمی بازتر کن، یا یکی از گزینه‌ها را حذف کن —
                 بازار ایمچ سریع‌تر از فکرت جواب می‌دهد.
               </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-4 text-[12px]"
-                onClick={() => {
-                  resetFilters();
-                  patch({ nodeKey: 'all' });
-                }}
-              >
-                بازنشانی کامل
-              </Button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-[12px]"
+                  onClick={() => {
+                    resetFilters();
+                    patch({ nodeKey: 'all' });
+                  }}
+                >
+                  بازنشانی کامل
+                </Button>
+                {/* (۱۳-۱۲) بافتِ سئو/کاربر — دستهٔ دیگری از بازار: بدون فیلتر همان
+                    دسته را ببین تا انتخاب نباید بن‌بست باشد */}
+                {f.nodeKey !== 'all' && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-[12px]"
+                    onClick={() => resetFilters()}
+                  >
+                    نمایش همهٔ همین دسته
+                  </Button>
+                )}
+              </div>
+              {/* (۱۳-۱۲ خواستهٔ مالک) دعوت به تکمیل ویژگی‌ها — ویژگی‌های پُرشده
+                  فیلتر دقیق‌تر و دیده‌شدن درست‌تر می‌آورد */}
+              <p className="mx-auto mt-4 max-w-md rounded-lg bg-secondary/70 px-3 py-2 text-[11px] leading-6 text-muted-foreground">
+                فروشندهٔ همین کالا هستی؟{' '}
+                <Link href="/panel/products" className="font-bold text-primary hover:underline">
+                  ویژگی‌های تخصصی آگهی‌هایت را تکمیل کن
+                </Link>{' '}
+                تا خریداران با دقیق‌ترین فیلترها پیدایت کنند.
+              </p>
             </div>
           ) : (
             <div

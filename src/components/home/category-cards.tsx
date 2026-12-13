@@ -31,7 +31,10 @@ export function CategoryCards() {
           {cats.map((c) => (
             <Link
               key={c.id}
-              href={`/product-list/category/${c.slug}`}
+              /* (۱۳-۱۲ خواستهٔ مالک) کلیک دسته‌ها → صفحهٔ فیلتر پیشرفتهٔ همان
+                 دسته (?node=key) — تمایز از باسکول؛ دستهٔ بدون key به
+                 لیست همیشگی می‌رود */
+              href={c.key ? `/product-filter?node=${encodeURIComponent(c.key)}` : `/product-list/category/${c.slug}`}
               className="group flex flex-col items-center"
               aria-label={c.categoryName}
             >

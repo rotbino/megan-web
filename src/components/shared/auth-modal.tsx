@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CheckCircle2, KeyRound, Loader2, Smartphone, X } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,24 +32,6 @@ import { flushPendingRfq, takeAfterAuthRedirect, PANEL_RFQ_DEST } from '@/lib/pe
 export type AuthIntent = 'login' | 'register' | 'price' | 'call' | 'rfq' | 'save' | 'save-catalog' | 'save-book' | 'chat' | 'review' | 'offer' | 'service-signup';
 
 /** جملهٔ مرحله شماره موبایل بر اساس نیات ورود */
-const INTENT_SUBTITLES: Record<AuthIntent, string> = {
-  login: 'برای ورود، شماره موبایل خود را وارد کنید.',
-  register: 'برای ثبت‌نام، شماره موبایل خود را وارد کنید.',
-  price: 'برای مشاهده قیمت، شماره موبایل خود را وارد کنید.',
-  call: 'برای تماس ابتدا وارد شوید؛ شماره موبایل خود را وارد کنید.',
-  rfq: 'برای ثبت درخواست خرید، شماره موبایل خود را وارد کنید.',
-  save: 'برای نشان کردن، شماره موبایل خود را وارد کنید.',
-  // خواستهٔ مالک ۱۰-۱۱ دور ۵ — مهمان با ذخیرهٔ کاتالوگ/دفتر به ثبت‌نام در
-  // ایمچ راهنمایی می‌شود (کاربر تازه خودکار به /register می‌رود)
-  'save-catalog': 'برای ذخیرهٔ کاتالوگ، شماره موبایل خود را وارد کنید؛ هنوز عضو نیستید؟ همین‌جا رایگان ثبت‌نام کنید.',
-  'save-book': 'برای ذخیرهٔ دفتر خرید، شماره موبایل خود را وارد کنید؛ هنوز عضو نیستید؟ همین‌جا رایگان ثبت‌نام کنید.',
-  chat: 'برای گفتگو با فروشنده، شماره موبایل خود را وارد کنید.',
-  review: 'برای ثبت نظر، شماره موبایل خود را وارد کنید.',
-  offer: 'برای ارسال پیشنهاد تامین، شماره موبایل خود را وارد کنید.',
-  // ثبت‌نام فروشنده در سرویس‌های تخصصی (ریتو/همخرید — خواستهٔ مالک ۱۱-۱۲)
-  'service-signup': 'برای ثبت‌نام در سرویس‌های تخصصی، شماره موبایل خود را وارد کنید؛ هنوز عضو نیستید؟ همین‌جا رایگان ثبت‌نام کنید.',
-};
-
 export function AuthModal({
   open,
   onClose,
@@ -156,10 +138,6 @@ export function AuthModal({
   };
 
   const title = step === 'phone' ? 'ورود / ثبت‌نام' : 'رمز عبور';
-  const subtitle =
-    step === 'phone'
-      ? INTENT_SUBTITLES[intent]
-      : `رمز عبور پنل خود را برای ${phone} وارد کنید.`;
 
   const body = (
     <div className="space-y-4 p-1">
@@ -171,10 +149,9 @@ export function AuthModal({
         </p>
       )}
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="grid size-11 place-items-center rounded-md bg-primary/10 text-primary">
-          {step === 'phone' ? <Smartphone size={20} /> : <KeyRound size={20} />}
-        </span>
-        <p className="text-xs leading-5 text-muted-foreground">{subtitle}</p>
+        {/* لوگوی ایمچ بالای فرم (خواسته مالک ۱۳-۱۲) — به‌جای آیکون گوشی/کلید؛
+            جملهٔ توضیحی حذف شد — شماره موبایل در پلیس‌هولدر اینپوت */}
+        <img src="/logo2.svg" alt="ایمچ" width={112} height={44} className="h-[36px] w-auto" />
       </div>
 
       {step === 'phone' ? (
@@ -188,7 +165,7 @@ export function AuthModal({
               inputMode="numeric"
               value={phone}
               onChange={(e) => setPhone(e.target.value.replace(/[^\d]/g, ''))}
-              placeholder="0912…"
+              placeholder="شماره موبایل را وارد کنید"
               maxLength={11}
               className="font-num rounded-md text-center text-base tracking-widest"
               autoComplete="tel"
