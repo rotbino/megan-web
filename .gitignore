@@ -70,3 +70,6 @@ tool-results/
 # توکن گیت — هرگز وارد ریپو نمی‌شود (ذخیره در سندباکس بیرونی)
 .git-credentials
 package-lock.json
+.env
+.env.local
+public/sitemaps/

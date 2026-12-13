@@ -5,8 +5,8 @@
  *    داده‌ی زنده (/api/*) هرگز کش نمی‌شود.
  */
 
-const STATIC_CACHE = "imach-static-v3";
-const SHELL_CACHE = "imach-shell-v3";
+const STATIC_CACHE = "imach-static-v4";
+const SHELL_CACHE = "imach-shell-v4";
 
 const OFFLINE_HTML = `<!doctype html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8">

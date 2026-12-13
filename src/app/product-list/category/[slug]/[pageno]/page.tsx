@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const key = await resolveSlugSSR(decoded);
     if (key && key !== decoded) permanentRedirect(`/product-list/category/${key}`);
   }
+    if (!path) notFound();
   const name = path?.at(-1)?.categoryName ?? 'دسته‌بندی';
   const title = pageTitleSuffix(`${name} - خرید و قیمت ${name} عمده | ارزان‌ترین قیمت`, n);
   return {
