@@ -610,10 +610,14 @@ export function BookPublicContent({
           </div>
         </div>
 
-        {/* نوار منوی بخش‌ها — عین کاتالوگ (خواستهٔ مالک ۱۱-۱۱): نظرات بعد از
-            کالاها؛ مجوزها آخر — تا نظرات زیر اسکرول قایم نشود */}
+        {/* ─── نوار زبانه‌های بخش‌ها (خواستهٔ مالک ۱۱-۱۱ — «تب‌ویوی واقعی»):
+            عین کاتالوگ — سفید، سایه‌دار، تمام‌عرض و چسبیده به زیر هدر؛ زبانهٔ
+            بخش جاری باز است؛ نظرات بعد از کالاها و همیشه یک کلیک دور
+            (خواستهٔ مالک: نظرات زیر اسکرول قایم نشود) ─── */}
         <ProfileScrollNav
           activeDefault="about"
+          className="-mx-4 mt-5 lg:-mx-6"
+          innerClassName="max-w-6xl"
           sections={[
             { id: 'about', label: 'درباره خریدار' },
             { id: 'book-items', label: 'کالاهای دوره‌ای', count: items.length },
@@ -704,7 +708,7 @@ export function BookPublicContent({
         {/* ─── سایدبار — درباره خریدار (لنگر نوار منو)؛ تصاویر/مجوزها در
                 نوار واحد آخر صفحه (خواستهٔ مالک ۱۱-۱۱: هر اطلاعاتی از خریدار
                 که برای فروشنده مهم است) ─── */}
-        <aside id="about" className="min-w-0 space-y-4 scroll-mt-24" aria-label="مشخصات خریدار">
+        <aside id="about" className="min-w-0 space-y-4 scroll-mt-[120px]" aria-label="مشخصات خریدار">
           <div className="rounded-xl border bg-card p-5">
             <h2 className="flex items-center gap-2 text-sm font-bold">
               <span className="grid size-7 place-items-center rounded-lg bg-(--catalog-accent)/10 text-(--catalog-accent)">
@@ -785,7 +789,7 @@ export function BookPublicContent({
               (دو نوار جدا حذف شد)؛ در انتهای دفتر، تمام‌عرض — در نبودِ فیلدهای
               دفتر، از پروفایل عمومی getSeller می‌آید ─── */}
       {(gallery.length > 0 || certificates.length > 0) && (
-        <section id="buyer-gallery" aria-labelledby="buyer-gallery-title" className="mt-8 scroll-mt-24">
+        <section id="buyer-gallery" aria-labelledby="buyer-gallery-title" className="mt-8 scroll-mt-[120px]">
           <h2 id="buyer-gallery-title" className="mb-3 flex items-center gap-2 text-base font-extrabold">
             <span className="grid size-7 place-items-center rounded-lg bg-(--catalog-accent)/10 text-(--catalog-accent)">
               <Camera size={15} />

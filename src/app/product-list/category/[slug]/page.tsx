@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const key = await resolveSlugSSR(decoded);
     if (key && key !== decoded) permanentRedirect(`/product-list/category/${key}`);
   }
-    if (!path) notFound();
   const name = path?.at(-1)?.categoryName ?? 'دسته‌بندی';
   const title = `${name} - خرید و قیمت ${name} عمده | ارزان‌ترین قیمت`;
   return {
@@ -35,5 +34,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CategoryPage({ params }: Props) {
   const { slug } = await params;
   // صفحهٔ ۱ — آدرس تمیز پایه؛ صفحه‌های بعدی از [pageno]
+  // گارد دستهٔ ناشناخته در خودِ صفحه: نهFound() داخل generateMetadata با
+  // ISR بدنهٔ 404 را می‌کشد ولی کد وضعیت 200 می‌ماند (soft-404 برای گوگل).
+  // خودِ CategoryScreen همین گارد را دارد، اما این فراخوانی صریح مطمئن
+  // می‌شود متادیتای بی‌ربط (عنوان/کنونیکال پیش‌فرض) رندر نشود.
+  const decoded = decodeURIComponent(slug);
+  const { path } = await resolveCategory(decoded);
+  if (!path) {
+    const key = await resolveSlugSSR(decoded);
+    if (key && key !== decoded) permanentRedirect(`/product-list/category/${key}`);
+    notFound();
+  }
   return <CategoryScreen slug={slug} page={1} />;
 }
