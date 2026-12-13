@@ -64,6 +64,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ page, pageSize: 48, sort: 'newest' }),
         next: { revalidate: 3600 },
+        // تایم‌اوت صریح — CI/سرور کند، بیلد گیر نکند (خواستهٔ مالک ۱۳-۱۲)
+        signal: AbortSignal.timeout(45_000),
       })
         .then((r) => r.json() as Promise<{ status: boolean; data?: SitemapProductList }>)
         .then((j) => (j?.status && j.data?.items ? j.data : { items: [] as SitemapProduct[], total: 0 }))
