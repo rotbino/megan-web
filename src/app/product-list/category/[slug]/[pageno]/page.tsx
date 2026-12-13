@@ -41,5 +41,13 @@ export default async function CategoryPagedPage({ params }: Props) {
   const n = parsePageNo(pageno);
   if (n === null) notFound();
   if (n === 1) permanentRedirect(`/product-list/category/${slug}`);
+  // گارد دستهٔ ناشناخته در خودِ صفحه (نه فقط generateMetadata) — نهFound()
+  // داخل متادیتا با ISR وضعیت 200 می‌گذارد و گوگل soft-404 می‌بیند
+  const { path } = await resolveCategory(decodeURIComponent(slug));
+  if (!path) {
+    const key = await resolveSlugSSR(decodeURIComponent(slug));
+    if (key && key !== decodeURIComponent(slug)) permanentRedirect(`/product-list/category/${key}`);
+    notFound();
+  }
   return <CategoryScreen slug={slug} page={n} />;
 }

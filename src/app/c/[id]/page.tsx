@@ -222,26 +222,32 @@ export default async function CatalogPage({ params }: Props) {
       <CatalogViewPing userName={user.userName} />
       <main className="flex-1">
         {/* ─── کارت یکپارچه هدر کاتالوگ — عین پاسکال (cp-header-main-container) ───
-            بنر + هویت فروشنده + نوار لینک بخش‌ها همه یک کارت‌اند؛ سایه نرم
-            ۰/۱px/۸px پاسکال (بدون بوردر در تم روشن — در تاریک بوردر ظریف). */}
+            بنر + هویت فروشنده یک کارت‌اند؛ سایه نرم ۰/۱px/۸px پاسکال
+            (بدون بوردر در تم روشن — در تاریک بوردر ظریف). نوار بخش‌ها از
+            داخل کارت بیرون آمده تا بتواند به زیر هدر بچسبد (تب‌ویوی واقعی). */}
         <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-6 lg:pt-6">
           <div className="overflow-hidden rounded-lg bg-card shadow-[0_1px_8px_rgba(0,0,0,0.1)] dark:border dark:border-border">
             <ProfileHero
               user={user as unknown as Parameters<typeof ProfileHero>[0]['user']}
               callEnabled={callEnabled}
             />
-            <ProfileScrollNav
-              productCount={user.productCount ?? products.length}
-              hasGallery={gallery.length > 0 || certificates.length > 0}
-            />
           </div>
         </div>
+
+        {/* ─── نوار زبانه‌های بخش‌ها (خواستهٔ مالک ۱۱-۱۱ — «تب‌ویوی واقعی»):
+            سفید، سایه‌دار و تمام‌عرض؛ به زیر هدر چسبیده و با اسکرول سر جایش
+            می‌ماند — زبانهٔ بخش جاری باز است و نظرات همیشه یک کلیک دور ─── */}
+        <ProfileScrollNav
+          productCount={user.productCount ?? products.length}
+          hasGallery={gallery.length > 0 || certificates.length > 0}
+          className="mt-4 lg:mt-5"
+        />
 
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 pt-6 pb-12 lg:grid-cols-[1fr_320px] lg:px-6">
           {/* ستون اصلی */}
           <div className="min-w-0 space-y-8">
             {/* درباره فروشنده */}
-            <section id="about" aria-labelledby="about-title" className="scroll-mt-24">
+            <section id="about" aria-labelledby="about-title" className="scroll-mt-[120px]">
               <h2 id="about-title" className="mb-3 text-base font-extrabold">درباره فروشنده</h2>
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -325,7 +331,7 @@ export default async function CatalogPage({ params }: Props) {
 
             {/* محصولات — مهم‌ترین بخش کاتالوگ؛ لیست کالاها پیش از گالری/گواهی‌ها
                 می‌آید (خواستهٔ مالک ۱۰-۱۱ دور ۵) */}
-            <section id="products" aria-labelledby="products-title" className="scroll-mt-24">
+            <section id="products" aria-labelledby="products-title" className="scroll-mt-[120px]">
               <h2 id="products-title" className="mb-3 text-base font-extrabold">
                 محصولات ({toFa(user.productCount ?? products.length)})
               </h2>
@@ -349,7 +355,7 @@ export default async function CatalogPage({ params }: Props) {
                 ۱۱-۱۱): عکس‌های «تصاویر مربوطه» و گواهی‌ها همه در همین یک
                 بخش می‌آیند؛ زیر لیست کالاها و نظرات ─── */}
             {(gallery.length > 0 || certificates.length > 0) && (
-              <section id="gallery" aria-labelledby="gallery-title" className="scroll-mt-24">
+              <section id="gallery" aria-labelledby="gallery-title" className="scroll-mt-[120px]">
                 <h2 id="gallery-title" className="mb-3 text-base font-extrabold">
                   مجوزها، گواهی‌نامه‌ها و جوایز
                 </h2>
