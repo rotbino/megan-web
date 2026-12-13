@@ -1,0 +1,1 @@
+30 3 * * * cd /var/www/megan-back && node scripts/generate-sitemaps.mjs >> /var/log/imach-sitemaps.log 2>&1
