@@ -3,6 +3,13 @@ import { ChevronLeft, Headphones, Link2, Mail, Megaphone, Phone, UserRoundCheck 
 import { BrandLogo } from '@/components/shared/brand';
 import { GOOGLE_ENTRIES, searchPath } from '@/lib/popular-searches';
 
+/** نماد اعتماد الکترونیکی اینماد (id=9276354) — کد رسمیِ دریافتی از پنل اینماد، عیناً و بدون تغییر.
+ *  ⚠️ الزام اینماد: rel="noopener noreferrer" یا هر rel دیگری روی این لینک ممنوع است
+ *  (باعث عدم نمایش لوگو می‌شود) و referrerpolicy='origin' باید حفظ شود؛ attrهای
+ *  غیراستاندارد مثل code هم جزء کد رسمی‌اند. چون JSX/ESLint این موارد را «اصلاح»
+ *  می‌کند، HTML خام با dangerouslySetInnerHTML تزریق می‌شود تا کد دقیقاً همین بماند. */
+const ENAMAD_SEAL_HTML = `<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9276354&Code=hxNPClec47FNR7Xarzn6L1a5F7vCyYFv'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9276354&Code=hxNPClec47FNR7Xarzn6L1a5F7vCyYFv' alt='' style='cursor:pointer' code='hxNPClec47FNR7Xarzn6L1a5F7vCyYFv'></a>`;
+
 /** فوتر — همان ساختار پاسکال: سه هدف، ستون‌های لینک، توضیح سئویی، تماس و کپی‌رایت */
 const goals = [
   [UserRoundCheck, 'ارتباط مستقیم فروشنده و خریدار'],
@@ -120,8 +127,13 @@ export function Footer() {
       </div>
 
       <div className="border-t bg-secondary/40">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:flex-row lg:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-4 text-xs text-muted-foreground sm:flex-row lg:px-6">
           <p>تمام حقوق مادی و معنوی سایت متعلق به ایمچ است.</p>
+          {/* نماد اعتماد اینماد — نمایش واضح در فوتر همهٔ صفحات؛ کد رسمی بدون تغییر */}
+          <div
+            className="shrink-0 rounded-md bg-white px-2 py-1.5 [&_a]:inline-block [&_img]:h-20 [&_img]:w-auto"
+            dangerouslySetInnerHTML={{ __html: ENAMAD_SEAL_HTML }}
+          />
           <p>ایمچ — بازار خرید و فروش عمده</p>
         </div>
       </div>
