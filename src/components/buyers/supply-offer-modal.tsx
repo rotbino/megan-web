@@ -155,7 +155,7 @@ export function NumField({
 }: {
   value: string;
   onChange: (v: string) => void;
-  suffix: string;
+  suffix?: string;
   ariaLabel: string;
   placeholder?: string;
   invalid?: boolean;
@@ -418,7 +418,7 @@ export function SupplyOfferForm({
             <NumField
               value={minOrder}
               onChange={setMinOrder}
-              suffix={category.unit}
+              suffix={category.unit ?? 'کیلوگرم'}
               ariaLabel="حداقل سفارش"
               placeholder="مثلا : 500"
             />

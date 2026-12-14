@@ -21,7 +21,6 @@ import {
   BadgeCheck,
   Banknote,
   ChevronDown,
-  FlaskConical,
   ImageOff,
   Layers,
   Loader2,
@@ -1245,42 +1244,6 @@ export function ProductFilterClient() {
 
         {/* ═══ محتوای اصلی ═══ */}
         <main className="min-w-0 space-y-3">
-          {/* (دور ۷) بنر «مرحلهٔ آزمایش» — خواستهٔ مالک: «به کاربرها بگیم فیلتر
-              پیشرفته در مرحله آزمایش است و به تدریج کامل می‌شود؛ تنها کالاهای
-              فروشندگانی که ویژگی‌های محصولات خود را وارد کرده‌اند در این بخش
-              می‌آید؛ اگر فروشنده هستید هر چه زودتر ویژگی‌های کالای خود را از
-              بخش ویرایش کالا کامل کنید» */}
-          <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/[0.04] px-3 py-2.5">
-            <FlaskConical size={15} className="mt-0.5 shrink-0 text-primary" />
-            <p className="text-[11px] leading-5 text-foreground/80">
-              فیلتر پیشرفته در <b className="font-bold text-primary">مرحلهٔ آزمایش</b> است و
-              به‌تدریج کامل می‌شود — تنها کالاهای فروشندگانی که ویژگی‌های محصولات خود را
-              وارد کرده‌اند در این بخش می‌آیند.
-              {user ? (
-                <>
-                  {' '}
-                  اگر فروشنده هستید، هر چه زودتر{' '}
-                  <a
-                    href="/panel/products"
-                    className="font-bold text-primary hover:underline"
-                  >
-                    ویژگی‌های کالای خود را از بخش ویرایش کالا
-                  </a>{' '}
-                  کامل کنید.
-                </>
-              ) : (
-                <>
-                  {' '}
-                  اگر فروشنده هستید، هر چه زودتر{' '}
-                  <a href="/register" className="font-bold text-primary hover:underline">
-                    ویترین خود را بسازید
-                  </a>{' '}
-                  و ویژگی‌های کالای خود را کامل کنید.
-                </>
-              )}
-            </p>
-          </div>
-
           {/* کارت‌ها — اسکرول بی‌نهایت */}
           {isLoading && !data ? (
             <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

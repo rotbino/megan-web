@@ -57,11 +57,11 @@ export function AmountInput({
 }: {
   value: string;
   onChange: (v: string) => void;
-  unit: string;
+  unit?: string;
   placeholder?: string;
   id?: string;
 }) {
-  const hint = unitHintFa(Number(value), unit);
+  const hint = unitHintFa(Number(value), unit ?? 'کیلوگرم');
   return (
     <div>
       <div className="relative">
