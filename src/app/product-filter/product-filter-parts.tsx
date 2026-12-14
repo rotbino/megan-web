@@ -1302,15 +1302,15 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
   return (
     <Link
       href={`/product-view/-/-/${row.id}`}
-      className="group flex min-w-0 gap-3 rounded-xl border bg-card p-2.5 transition-shadow hover:shadow-md lg:flex-col lg:gap-0 lg:p-0"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md"
     >
-      {/* عکس */}
-      <div className="relative size-[104px] shrink-0 overflow-hidden rounded-lg bg-muted lg:size-auto lg:aspect-[4/3] lg:rounded-b-none lg:rounded-t-xl">
+      {/* ── عکس — تمام‌عرض، نسبت ثابت (موبایل/دسکتاپ یکسان؛ تمیزتر) ── */}
+      <div className="relative aspect-[5/3] w-full shrink-0 overflow-hidden bg-muted">
         {row.photo ? (
           <img
             src={row.photo}
             alt={row.product_name}
-            className="size-full object-cover"
+            className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             loading="lazy"
           />
         ) : (
@@ -1325,9 +1325,9 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
         )}
       </div>
 
-      {/* بدنه */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 lg:w-full lg:gap-1.5 lg:p-3">
-        <h3 className="line-clamp-2 min-h-[2.6em] text-[12.5px] font-semibold leading-relaxed lg:text-[13px]">
+      {/* ── بدنه ── */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
+        <h3 className="line-clamp-2 min-h-[2.6em] text-[12.5px] font-semibold leading-relaxed">
           {row.product_name}
         </h3>
 
@@ -1391,11 +1391,13 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
           </p>
         )}
 
-        {/* قیمت — پشت ورود، مثل کل سایت */}
-        <div className="mt-auto pt-1 lg:pt-1.5">
+        {/* ── قیمت/موجودی — نوار پایین کارت، جداشده با خط ظریف؛
+              دکمهٔ «مشاهده قیمت» تمام‌عرض (۱۴-۱۲ بازطرح مالک: دکمه وسط
+              صفحه نیست، در جای خودش پایین کارت است) ── */}
+        <div className="mt-auto border-t pt-2">
           {user ? (
             row.min_sale_price > 0 ? (
-              <p className="text-[13px] font-extrabold lg:text-[13.5px]">
+              <p className="text-[13px] font-extrabold">
                 {priceFa(row.min_sale_price)}{' '}
                 <small className="text-[9.5px] font-normal text-muted-foreground">
                   تومان / {row.unit}
@@ -1411,19 +1413,19 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
                 e.preventDefault();
                 requireAuth('price');
               }}
-              className="inline-flex h-7 items-center rounded-lg bg-primary px-3 text-[11px] font-bold text-primary-foreground"
+              className="flex h-8 w-full items-center justify-center rounded-lg bg-primary text-[11px] font-bold text-primary-foreground transition-colors hover:bg-primary/90"
             >
               مشاهده قیمت
             </button>
           )}
-          <p className="mt-0.5 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-[10px] text-muted-foreground">
             {stockFa(row.stock, row.unit)}
             {row.min_sale_amount > 0 && ` · حداقل ${toFa(row.min_sale_amount)} ${row.unit}`}
           </p>
         </div>
 
         {/* متا */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t pt-1.5 text-[10px] text-muted-foreground lg:mt-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t pt-1.5 text-[10px] text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <MapPin size={10} /> {row.city_name}
           </span>

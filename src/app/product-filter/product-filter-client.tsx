@@ -209,7 +209,7 @@ export function ProductFilterClient() {
     [f, q],
   );
 
-  const { data, isLoading, isFetching, isFetchingNextPage, fetchNextPage, hasNextPage } =
+  const { data, isLoading, isFetching, isFetchingNextPage, fetchNextPage, hasNextPage, isError, refetch, error } =
     useInfiniteQuery({
       // بیننده جزء کلید است — ورود/خروج کاربر نتایج شخصی‌شده را تازه می‌کند
       queryKey: ['catalog-v2-infinite', filters, user?.phone ?? 'guest'],
@@ -220,6 +220,10 @@ export function ProductFilterClient() {
         lastPage.page < lastPage.pageCount ? lastPage.page + 1 : undefined,
       placeholderData: keepPreviousData,
       staleTime: 60_000,
+      // (۱۴-۱۲ باگ گلابی) خطای شبکه/سرور سه‌بار پشت‌سرهم دنبال می‌شود؛
+      // fetch مرورگر پیش‌فرضِ بدون abort همان retry همینجا را می‌سازد
+      retry: 3,
+      retryDelay: 1200,
     });
 
   /** مسطح + ضدتکرار (تغییر داده بین صفحه‌ها نباید کارت تکراری بیاورد) */
@@ -1246,10 +1250,29 @@ export function ProductFilterClient() {
         <main className="min-w-0 space-y-3">
           {/* کارت‌ها — اسکرول بی‌نهایت */}
           {isLoading && !data ? (
-            <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <Skeleton key={i} className="h-72 rounded-xl" />
               ))}
+            </div>
+          ) : isError && items.length === 0 ? (
+            /* (۱۴-۱۲ باگ گلابی) خطای شبکه/سرور دیگر خودش را «آگهی پیدا نشد»
+                جا نمی‌زند — کارت‌ها موقع فچ شکست‌خورده غیب نمی‌شوند بلکه
+                پیام صادقانه + تلاش دوباره می‌آید */
+            <div className="rounded-xl border bg-card px-6 py-12 text-center">
+              <p className="text-[13px] font-bold">دریافت آگهی‌ها از سرور انجام نشد</p>
+              <p className="mx-auto mt-1 max-w-sm text-[11px] leading-6 text-muted-foreground">
+                ارتباط با سرور برای بار سوم هم برقرار نشد؛ اتصال یا سرور را چک کن —
+                آگهی‌ها از دست نرفته‌اند، فقط دوباره تلاش کن.
+              </p>
+              <div className="mt-4 flex justify-center">
+                <Button variant="outline" size="sm" className="text-[12px]" onClick={() => void refetch()}>
+                  تلاش دوباره
+                </Button>
+              </div>
+              {error ? (
+                <p className="mt-3 text-[10px] text-muted-foreground/70">{String(error.message ?? '')}</p>
+              ) : null}
             </div>
           ) : items.length === 0 ? (
             <div className="rounded-xl border bg-card px-6 py-12 text-center">
@@ -1298,7 +1321,7 @@ export function ProductFilterClient() {
             <div
               ref={gridRef}
               className={cn(
-                'grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 transition-opacity',
+                'grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity',
                 isFetching && !isFetchingNextPage && 'opacity-60',
               )}
             >
