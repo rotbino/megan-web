@@ -19,7 +19,7 @@ export async function SeoCityLinks({ core, excludeCity }: { core: string; exclud
   let links: LandingLinks = { cityLinks: [], varietyLinks: [] };
   try {
     const universe = await getSearchUniverse();
-    links = getLandingLinks(universe, core, excludeCity);
+    links = await getLandingLinks(universe, core, excludeCity);
   } catch {
     return null; // بک‌اند در دسترس نیست — بلوک حذف می‌شود، صفحه سالم می‌ماند
   }

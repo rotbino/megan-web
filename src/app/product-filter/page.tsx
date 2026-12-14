@@ -4,9 +4,10 @@ import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import { ProductFilterClient } from './product-filter-client';
 import { CatalogCardSkeleton } from './product-filter-parts';
-import { parsePfUrl, pfFilters, pfFiltersKey, PF_PER_PAGE, type PfSsr } from './pf-url';
+import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_PER_PAGE, type PfSsr } from './pf-url';
 import { serverPost } from '@/lib/api/client';
 import { getProvincesSSR } from '@/lib/mock/api';
+import { chainOf } from '@/lib/catalog-v2';
 import type { CatalogV2List, CatalogV2Tree } from '@/lib/catalog-v2';
 
 /**
@@ -17,8 +18,10 @@ import type { CatalogV2List, CatalogV2Tree } from '@/lib/catalog-v2';
  *    عمیق جدید (تا خودِ کالا) با فیلتر استان/شهر/جستجو/ویژگی‌های تخصصی
  *    هر دسته (ارث‌بری سطح‌دار)/بازهٔ قیمت/بازهٔ حجم خرید/۵ سورت + شمارش
  *    زندهٔ گزینه‌ها (فاست) از سرور؛
- *  • noindex تا وقتی سوییچ عمومی اعلام شود — محتوای تکراری با
- *    /product-list (که فعلاً روی دستهٔ پاسکال است) ایندکس نشود.
+ *  • (۱۵-۱۲ دور ۲ — سوییچ عمومی، خواستهٔ مالک) این صفحه حالا صفحهٔ رسمی
+ *    و ایندکس‌پذیر بازار است: کل خانوادهٔ /product-list/* حذف و با ۳۰۸ به
+ *    همین‌جا می‌آید (نگهبان src/app/product-list/[[...rest]])، محتوای
+ *    تکراری دیگر وجود ندارد و کنونیکال هر URL خودش است (pfCanonicalUrl).
  *
  * (۱۵-۱۲ سرعت لود اولیه — خواستهٔ مالک: «لود اول به‌اندازهٔ کافی سریع
  *  نیست و بعضی وقتها اصلا لود نمی‌شود») ریشهٔ مشکل: کل دیتا بعد از
@@ -109,13 +112,54 @@ async function cachedTree(): Promise<CatalogV2Tree | undefined> {
 
 // ─── صفحه ───────────────────────────────────────────────────────────────────
 
-export const metadata: Metadata = {
-  title: 'خرید و فروش عمده | فیلتر پیشرفته بازار B2B ایمچ',
-  description:
-    'آگهی‌های فروش عمده با فیلتر پیشرفته — ویژگی‌های تخصصی هر کالا (نوع، درجه، عمل‌آوری، بسته‌بندی…)، بازهٔ قیمت و حجم خرید، شمارش زندهٔ هر گزینه و فیلتر استان/شهر.',
-  alternates: { canonical: '/product-filter' },
-  robots: { index: false, follow: false },
-};
+/** پارامترهای URL → searchParams استاندارد (تک‌مقداری) */
+function spFromRaw(raw: Record<string, string | string[] | undefined>): URLSearchParams {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(raw)) {
+    const val = Array.isArray(v) ? v[0] : v;
+    if (typeof val === 'string') sp.set(k, val);
+  }
+  return sp;
+}
+
+/**
+ * متادیتای لینک‌پذیر (۱۵-۱۲ دور ۲): عنوان/توضیح به دستهٔ فعال یا جستجو
+ * وصل می‌شود و کنونیکال خودارجاع است — عین URL نمایشی کلاینت (pfCanonicalUrl
+ * منبع واحد؛ «page» عمقِ اسکرول در کنونیکال نمی‌آید). robots: ایندکس باز
+ * شد — چون محتوای تکراری با /product-list با ۳۰۸ یک‌طرفه حذف شد.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const state = parsePfUrl(spFromRaw(await searchParams));
+
+  // نام دستهٔ فعال از درخت (کش ۳۰دقیقه‌ای همین پروسه — بدون فچ اضافه)
+  let nodeName: string | undefined;
+  if (state.nodeKey !== 'all') {
+    const tree = await cachedTree();
+    const chain = chainOf(tree?.roots, state.nodeKey);
+    nodeName = chain.at(-1)?.name;
+  }
+
+  const title = nodeName
+    ? `خرید و فروش عمده ${nodeName} | قیمت روز ${nodeName} از تولیدکننده — ایمچ`
+    : state.q
+      ? `جستجوی «${state.q}» در بازار عمده ایمچ`
+      : 'خرید و فروش عمده | بازار B2B ایمچ';
+  const description = nodeName
+    ? `آگهی‌های فروش عمده ${nodeName} با قیمت روز، ویژگی‌های تخصصی هر کالا، فیلتر استان/شهر و شرایط معامله — ارتباط مستقیم با تولیدکننده و تامین‌کننده در ایمچ.`
+    : 'آگهی‌های فروش عمده با فیلتر پیشرفته — ویژگی‌های تخصصی هر کالا (نوع، درجه، عمل‌آوری، بسته‌بندی…)، بازهٔ قیمت و حجم خرید، شمارش زندهٔ هر گزینه و فیلتر استان/شهر.';
+
+  return {
+    title,
+    description,
+    alternates: { canonical: pfCanonicalUrl(state) },
+    openGraph: { title, description, type: 'website' },
+    robots: { index: true, follow: true },
+  };
+}
 
 export default async function ProductFilterPage({
   searchParams,
@@ -123,13 +167,7 @@ export default async function ProductFilterPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   // URL → فیلترها — همان پارسی که کلاینت انجام می‌دهد (منبع واحد pf-url)
-  const raw = await searchParams;
-  const sp = new URLSearchParams();
-  for (const [k, v] of Object.entries(raw)) {
-    const val = Array.isArray(v) ? v[0] : v;
-    if (typeof val === 'string') sp.set(k, val);
-  }
-  const state = parsePfUrl(sp);
+  const state = parsePfUrl(spFromRaw(await searchParams));
 
   // پیش‌واکش موازی — هیچ‌کدام دیگری را بلاک نمی‌کند و خطای هرکدام «بدون seed» یعنی افتاد to کلاینت
   const filters = pfFilters(state, PF_PER_PAGE);

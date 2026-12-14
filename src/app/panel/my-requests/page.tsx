@@ -82,15 +82,12 @@ type ViewKey = 'urgent' | 'book';
 function suggestedSellersHref(req: MyBuyRequest): string {
   const slug = req.categorySlug?.trim() || req.subcategoryName;
   const params = new URLSearchParams();
-  if (req.productType.trim()) params.set('type', req.productType.trim());
-  if (req.requirementAmount > 0) {
-    params.set('amount', String(req.requirementAmount));
-    if (req.unit) params.set('unit', req.unit);
-  }
-  if (req.provinceId) params.set('provinceId', String(req.provinceId));
-  if (req.cityId) params.set('cityId', String(req.cityId));
+  // (۱۵-۱۲ دور ۲) مقصد = همان دسته در فیلتر پیشرفته؛ استان/شهر به پارامترهای
+  // خود /product-filter نگاشت می‌شوند (province/city به‌جای provinceId/cityId)
+  if (req.provinceId) params.set('province', String(req.provinceId));
+  if (req.cityId) params.set('city', String(req.cityId));
   const qs = params.toString();
-  return `/product-list/category/${encodeURIComponent(slug)}${qs ? `?${qs}` : ''}`;
+  return `/product-filter?node=${encodeURIComponent(slug)}${qs ? `&${qs}` : ''}`;
 }
 
 /** پارامترهای اولیه از URL — ?tab=book | ?tab=pending|confirmed|rejected (قدمی) | ?status=… */

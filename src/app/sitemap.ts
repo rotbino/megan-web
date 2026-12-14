@@ -41,7 +41,7 @@ function flattenCategories(nodes: Category[], out: Category[] = []): Category[] 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${BASE}/`, changeFrequency: 'daily', priority: 1 },
-    { url: `${BASE}/product-list`, changeFrequency: 'hourly', priority: 0.9 },
+    { url: `${BASE}/product-filter`, changeFrequency: 'hourly', priority: 0.9 },
     { url: `${BASE}/buyAd-requests`, changeFrequency: 'hourly', priority: 0.8 },
     { url: `${BASE}/searches`, changeFrequency: 'hourly', priority: 0.8 },
     { url: `${BASE}/help`, changeFrequency: 'monthly', priority: 0.6 },
@@ -51,7 +51,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   // سه منبع واقعی — هر کدام مستقل؛ خرابی یکی بقیه را نمی‌اندازد
-  // (۲۶-۱۱) دسته‌های سایت‌مپ = تاکسونومی v2 ایمچ — URLهای /product-list/category/{کلید}
+  // (۱۵-۱۲ دور ۲) همهٔ URLهای بازار به /product-filter مهاجرت کردند:
+  // دسته‌ها = /product-filter?node={کلید v2}؛ جستجوها = /product-filter?q=…
   // (شمار آگهی هر گره هم به‌عنوان weight صفحه)
   const [taxonomyTree, productListPage, universe, majorCities] = await Promise.all([
     getCategoryTreeSSR(3600).catch(() => []),
@@ -90,7 +91,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // (۲۶-۱۱) صفحات دسته = کلیدهای v2؛ وزن = شمار آگهی گره
   const categoryPages: MetadataRoute.Sitemap = flatTaxonomy.map((c) => ({
-    url: `${BASE}/product-list/category/${encodeURIComponent(c.slug)}`,
+    url: `${BASE}/product-filter?node=${encodeURIComponent(c.key ?? c.slug)}`,
     changeFrequency: 'daily' as const,
     priority: (c.count ?? 0) > 1000 ? 0.8 : 0.6,
   }));
@@ -101,15 +102,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: p.isLadder ? 0.7 : 0.5,
   }));
 
-  // صفحات ۲ به بعد لیست اصلی (خواستهٔ مالک ۱۴-۱۱) — هر پیج URL جدا و
-  // ایندکس‌پذیر؛ سقف ۱۰۰ تا سایت‌مپ سبک بماند (دسته‌ها/بازارهای شهری صفحه‌های
-  // بعدی‌شان را گوگل از خود لینک‌های صفحه‌بندی کشف می‌کند)
-  const listPageCount = Math.min(Math.ceil(productTotal / 16) || 0, 100);
-  const listPagedUrls: MetadataRoute.Sitemap = Array.from({ length: Math.max(0, listPageCount - 1) }, (_, i) => ({
-    url: `${BASE}/product-list/${i + 2}`,
-    changeFrequency: 'daily' as const,
-    priority: 0.8,
-  }));
+  // (۱۵-۱۲ دور ۲) صفحه‌بندی قدیمی /product-list/2..N حذف شد — لیست جدید
+  // اسکرول بی‌نهایت است و عمقِ آن (?page=) کنونیکالِ صفحهٔ پاک را می‌گیرد؛
+  // کشف عمق از خود لینک‌های «مشاهده آگهی‌های بیشتر» انجام می‌شود
 
   const profilePages: MetadataRoute.Sitemap = sellerNames.map((userName) => ({
     url: `${BASE}/c/${userName}`,
@@ -149,10 +144,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...new Set(universe.map((p) => p.core).filter((c) => !seedCores.has(c))),
   ];
   const searchPages: MetadataRoute.Sitemap = searchCores.map((q) => ({
-    url: `${BASE}/product-list/search/${encodeURIComponent(q)}`,
+    url: `${BASE}/product-filter?q=${encodeURIComponent(q)}`,
     changeFrequency: 'daily' as const,
     priority: 0.7,
   }));
 
-  return [...staticPages, ...listPagedUrls, ...searchPages, ...cityMarketPages, ...cityCategoryPages, ...categoryPages, ...productPages, ...profilePages];
+  return [...staticPages, ...searchPages, ...cityMarketPages, ...cityCategoryPages, ...categoryPages, ...productPages, ...profilePages];
 }

@@ -610,7 +610,7 @@ function LeadsCrmInner({ kind, basePath }: { kind: FollowFolderKind; basePath: s
             title="هنوز سرنخ خریدی ندارید."
             hint="روی دکمهٔ «ایجاد سرنخ خرید» روی آگهی‌های فروش بزنید تا سرنخ‌های خریدتان با وضعیت تماس و یادداشت، همین‌جا جمع شوند."
             actionLabel="مشاهده آگهی‌های فروش"
-            actionHref="/product-list"
+            actionHref="/product-filter"
           />
         ) : (
           <PanelEmptyState

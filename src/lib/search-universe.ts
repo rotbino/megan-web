@@ -21,11 +21,13 @@
  * رویدادهای واقعی (ورودی گوگل / جستجوی داخلی) در زمان نمایش روی آن جمع
  * می‌شوند (جدول‌های واقعی در lib/search-log.ts).
  *
- * ماژول خالص است (فقط وابستگی به popular-searches) تا هم سمت سرور و هم
- * تست‌پذیر باشد؛ fetch دسته‌ها جدا و memo-شده انجام می‌شود.
+ * ماژول سمت سرور است (وابستگی به popular-searches و city-resolver)؛ فقط در
+ * کامپوننت‌های سرور/سایت‌مپ استفاده می‌شود؛ fetch دسته‌ها جدا و memo-شده
+ * انجام می‌شود.
  */
 
 import { searchPath, stripSearchNoise } from './popular-searches';
+import { resolveCityByName } from './city-resolver';
 
 /**
  * شهرهای مبادلۀ عمده ایران — مراکز ۳۱ استان (خواستهٔ مالک ۱-۱۱ دور جدید:
@@ -114,13 +116,23 @@ export interface SearchPhrase {
   count: number;
 }
 
+/** id/استان رزولوشدهٔ یک شهر — ورودی اختیاری phraseUrl برای لینک مستقیم */
+export interface PhraseCityInfo {
+  id: number;
+  provinceId: number;
+}
+
 /**
- * مقصد لینک یک عبارت — عبارت‌های شهری به صفحهٔ فرود اختصاصی همان شهر
- * می‌روند (نتایج واقعاً فیلترشده؛ کنونیکال مستقل) و بقیه به صفحهٔ هسته‌ای.
+ * مقصد لینک یک عبارت — همه به /product-filter می‌روند (۱۵-۱۲ دور ۲)؛
+ * عبارت‌های شهری وقتی id شهر رزولوشده باشد مستقیم ?q&city&province
+ * می‌گیرند (نتایج واقعاً فیلترشده؛ کنونیکال مستقل) و بدون id به مسر
+ * قدیمی می‌روند که نگهبان ۳۰۸ نام شهر را حل می‌کند — مقصد یکسان است.
  */
-export function phraseUrl(p: Pick<SearchPhrase, 'core' | 'city'>): string {
+export function phraseUrl(p: Pick<SearchPhrase, 'core' | 'city'>, cityInfo?: PhraseCityInfo | null): string {
   const base = searchPath(p.core);
-  return p.city ? `${base}/${encodeURIComponent(p.city)}` : base;
+  if (!p.city) return base;
+  if (cityInfo) return `${base}&city=${cityInfo.id}&province=${cityInfo.provinceId}`;
+  return `/product-list/search/${encodeURIComponent(stripSearchNoise(p.core))}/${encodeURIComponent(p.city)}`;
 }
 
 /** نود برگ دسته — ورودی ساخت جهان (از API بک‌اند flatten می‌شود) */
@@ -378,11 +390,22 @@ export interface LandingLinks {
  *  core = «برنج هاشمی» → شهرهای همین نوع + انواع هم‌گروه (برادرهای برنج)
  *  excludeCity = «تهران» (وقتی خودمان روی صفحهٔ تهران هستیم)
  */
-export function getLandingLinks(
+export async function getLandingLinks(
   universe: SearchPhrase[],
   core: string,
   excludeCity?: string,
-): LandingLinks {
+): Promise<LandingLinks> {
+  // (۱۵-۱۲ دور ۲) id شهرهای درگیر را از قبل رزولو کن (کش پروسه‌ای؛ فقط
+  // یک فراخوانی شبکه‌ای برای همه) تا لینک‌های شهری مستقیم به
+  // /product-filter?q&city&province بروند و ۳۰۸ اضافه نخورند
+  const cityInfo = new Map<string, PhraseCityInfo | null>();
+  for (const p of universe) {
+    if (p.core === core && p.city && p.city !== excludeCity && !cityInfo.has(p.city)) {
+      const c = await resolveCityByName(p.city).catch(() => null);
+      if (c) cityInfo.set(p.city, { id: c.id, provinceId: c.provinceId });
+      else cityInfo.set(p.city, null); // رزولو نشد → فالبک مسیر قدیمی (۳۰۸ نگهبان)
+    }
+  }
   const cityLinks: LandingLink[] = [];
   const varietyLinks: LandingLink[] = [];
   const seenCity = new Set<string>();
@@ -403,7 +426,7 @@ export function getLandingLinks(
       const key = `${p.intent}|${p.city}`;
       if (seenCity.has(key)) continue;
       seenCity.add(key);
-      cityLinks.push({ phrase: p.phrase, url: phraseUrl(p) });
+      cityLinks.push({ phrase: p.phrase, url: phraseUrl(p, p.city ? cityInfo.get(p.city) : null) });
     }
     // انواع هم‌گروه (خرید عمده برنج طارم…) — خودِ هسته نمی‌شود
     if (leaf && p.leaf === leaf && p.variety && p.core !== core) {

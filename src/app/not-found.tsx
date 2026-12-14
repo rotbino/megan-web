@@ -18,7 +18,7 @@ export default function NotFound() {
         </p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           <Button asChild className="rounded-md"><Link href="/"><Home size={16} /> صفحه اصلی</Link></Button>
-          <Button asChild variant="outline" className="rounded-md"><Link href="/product-list">مشاهده بازار عمده</Link></Button>
+          <Button asChild variant="outline" className="rounded-md"><Link href="/product-filter">مشاهده بازار عمده</Link></Button>
         </div>
       </main>
       <Footer />

@@ -52,7 +52,7 @@ import type { Category } from '@/lib/types';
  *
  * دو پراپ جدید (خواستهٔ مالک ۲۸-۱۱ دور ۴ — صفحهٔ فیلتر پیشرفته):
  *  • filterSearch — جعبهٔ جستجو همین‌جا در صفحه فیلتر می‌زند (رویداد محلی
- *    به /product-filter) نه مهاجرت به /product-list/search؛ عبارت فعال هم
+ *    به /product-filter) نه مهاجرت به روت قدیمی جستجو؛ عبارت فعال هم
  *    با چیپ جستجو آینه می‌شود (پاک‌شدن چیپ = خالی شدن جعبه). صفحات دیگر
  *    بدون پراپ = رفتار پیش‌فرض (جستجوی سراسری).
  *  • hideNavRow — نوار ردیف ۲ (دسته بندی + فروشنده شوید) در این صفحه حذف
@@ -87,13 +87,15 @@ export function Header({
   // عبارت فعال از URL خوانده می‌شود؛ حذف چیپ جستجو/«حذف همهٔ فیلترها» که
   // به /product-list برمی‌گردد، جعبه را همان لحظه خالی می‌کند.
   const routeTerm = useMemo(() => {
-    if (!pathname?.startsWith('/product-list/search/')) return '';
-    const seg = pathname.slice('/product-list/search/'.length).split('/')[0] ?? '';
+    // (۱۵-۱۲ دور ۲) روت‌های کهنهٔ /product-list حذف و با ۳۰۸ به /product-filter
+    // می‌روند — عبارت فعال فقط از ?q= خودِ فیلتر پیشرفته آینه می‌شود
+    if (!pathname?.startsWith('/product-filter')) return '';
     try {
-      return decodeURIComponent(seg);
+      return new URLSearchParams(window.location.search).get('q') ?? '';
     } catch {
-      return seg;
+      return '';
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
   const [q, setQ] = useState(routeTerm);
 
@@ -101,15 +103,7 @@ export function Header({
   // جستجو … همهٔ تغییرِ عبارت فعال، بی‌درنگ در جعبه منعکس می‌شود. پیوندهای
   // کهنهٔ /product-list?s= (پل F5) هم هنگام هر تغییر مسیر آینه می‌شوند.
   useEffect(() => {
-    let term = routeTerm;
-    if (
-      !term &&
-      typeof window !== 'undefined' &&
-      window.location.pathname.startsWith('/product-list')
-    ) {
-      term = new URLSearchParams(window.location.search).get('s') ?? '';
-    }
-    setQ((cur) => (cur !== term ? term : cur));
+    setQ((cur) => (cur !== routeTerm ? routeTerm : cur));
   }, [routeTerm]);
 
   const [focused, setFocused] = useState(false);
@@ -215,16 +209,6 @@ export function Header({
   //    تغییر می‌کند و به همان دسته در /product-filter لینک می‌دهد (خواستهٔ مالک:
   //    «در زیر هدر به جای اون دسته بندی که کنار فروشنده شوید هست، بذار فیلتر
   //    پیشرفته. و لینک بده به صفحه فیلتر پیشرفته»).
-  const categorySlug = useMemo(() => {
-    if (!pathname?.startsWith('/product-list/category/')) return null;
-    const seg = pathname.slice('/product-list/category/'.length).split('?')[0]?.split('/')[0] ?? '';
-    try {
-      return decodeURIComponent(seg) || null;
-    } catch {
-      return seg || null;
-    }
-  }, [pathname]);
-
   const goBack = () => {
     let internal = false;
     try {
@@ -453,7 +437,7 @@ export function Header({
           ) : (
             <>
               <Link
-                href="/product-list"
+                href="/product-filter"
                 className="flex min-w-20 flex-col items-center rounded-md px-2.5 py-1 text-sm text-secondary-foreground hover:bg-accent hover:text-foreground"
               >
                 <SellersIcon size={24} />
@@ -517,34 +501,19 @@ export function Header({
             inert={barHidden ? true : undefined}
             className="relative  items-center gap-2.5 border-t border-border/60 nav-desktop:flex nav-desktop:gap-3 nav-desktop:px-6"
           >
-            {/* دسته بندی — در صفحات دستهٔ /product-list/category/* خودش را «فیلتر
-                پیشرفته» نشان می‌دهد و به همان دسته در فیلتر پیشرفتهٔ عمده لینک
-                می‌دهد (خواستهٔ مالک ۲۸-۱۱ دور ۶)؛ بقیهٔ صفحات: مگامنوی قبلی */}
-            {categorySlug ? (
-              <Link
-                href={`/product-filter?node=${encodeURIComponent(categorySlug)}`}
-                onClick={() => setMegaOpen(false)}
-                title="فیلتر پیشرفتهٔ عمده این دسته — ویژگی‌های تخصصی، قیمت، حجم خرید و شرایط معامله"
-                className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-              >
-                <SlidersHorizontal size={17} className="text-primary" />
-                فیلتر پیشرفته
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={openMega}
-                onMouseEnter={openMega}
-                aria-expanded={megaOpen}
-                aria-haspopup="true"
-                aria-label="باز کردن دسته‌بندی‌ها"
-                className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-              >
-                <LayoutGrid size={17} className="text-primary" />
-                دسته بندی
-                <ChevronDown size={14} className={cn('transition-transform', megaOpen && 'rotate-180')} />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={openMega}
+              onMouseEnter={openMega}
+              aria-expanded={megaOpen}
+              aria-haspopup="true"
+              aria-label="باز کردن دسته‌بندی‌ها"
+              className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            >
+              <LayoutGrid size={17} className="text-primary" />
+              دسته بندی
+              <ChevronDown size={14} className={cn('transition-transform', megaOpen && 'rotate-180')} />
+            </button>
 
             <span className="h-5 w-px shrink-0 bg-border" aria-hidden />
 
@@ -629,7 +598,7 @@ function MegaMenu({
         {current?.children?.map((l2) => (
           <div key={l2.id}>
             <Link
-              href={`/product-list/category/${l2.slug}`}
+              href={`/product-filter?node=${encodeURIComponent(l2.key ?? l2.slug)}`}
               onClick={onNavigate}
               className="text-sm font-bold text-foreground hover:text-primary"
             >
@@ -639,7 +608,7 @@ function MegaMenu({
               {l2.children?.map((l3) => (
                 <li key={l3.id}>
                   <Link
-                    href={`/product-list/category/${l3.slug}`}
+                    href={`/product-filter?node=${encodeURIComponent(l3.key ?? l3.slug)}`}
                     onClick={onNavigate}
                     className="line-clamp-1 block text-[13px] text-muted-foreground hover:text-primary"
                   >

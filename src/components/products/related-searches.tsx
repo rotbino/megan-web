@@ -38,7 +38,7 @@ export async function RelatedSearches({
   let varietyLinks: { phrase: string; url: string }[] = [];
   try {
     const universe = await getSearchUniverse();
-    const links = getLandingLinks(universe, subCategoryName, cityName);
+    const links = await getLandingLinks(universe, subCategoryName, cityName);
     categoryLinks = links.cityLinks;
     varietyLinks = links.varietyLinks;
   } catch {

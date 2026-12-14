@@ -9,6 +9,12 @@
  * گاهی بی‌پایان). حالا صفحه async است و صفحهٔ ۱ + درخت + استان‌ها را سمت
  * سرور می‌گیرد و همان کلیدها را به کلاینت seed می‌کند → کارت‌ها در خودِ
  * HTML می‌آیند.
+ *
+ * (۱۵-۱۲ دور ۲ — خواستهٔ مالک: «سورت همیشه آخرین آیتم باشد مثل دیوار»):
+ * سورت پیش‌فرض از «مرتبط‌ترین» به «جدیدترین» تغییر کرد؛ «مرتبط‌ترین» همچنان
+ * به‌عنوان یک گزینهٔ انتخابی در سورت هست و «همیشه جدیدترین» فقط حالت
+ * بدون انتخابِ کاربر است. sort در URL فقط وقتی نوشته می‌شود که با پیش‌فرض
+ * فرق داشته باشد (pfCanonicalUrl).
  */
 
 import type { CatalogV2List, CatalogV2Sort, CatalogV2Tree } from '@/lib/catalog-v2';
@@ -97,11 +103,14 @@ export function parsePfUrl(sp: URLSearchParams): PfUrlState {
     shippingOnly: sp.get('ship') === '1',
     shippingPayer:
       sp.get('spay') === 'buyer' ? 'خریدار' : sp.get('spay') === 'seller' ? 'فروشنده' : undefined,
-    sort: (sp.get('sort') as CatalogV2Sort) || 'related',
+    sort: (sp.get('sort') as CatalogV2Sort) || 'newest',
     q: sp.get('q') ?? '',
     page: Math.max(1, Number(sp.get('page')) || 1),
   };
 }
+
+/** سورت پیش‌فرض — «جدیدترین» (خواستهٔ مالک ۱۵-۱۲ دور ۲، الگوی دیوار) */
+export const PF_DEFAULT_SORT: CatalogV2Sort = 'newest';
 
 /**
  * آبجکت فیلتری که به getList می‌رود — همان شکلی که useMemo کلاینت می‌سازد؛
@@ -132,4 +141,33 @@ export function pfFilters(state: PfFiltersSource, perPage = PF_PER_PAGE) {
 /** کلید مقایسهٔ seed سرور با فیلترهای فعلی کلاینت */
 export function pfFiltersKey(state: PfFiltersSource, perPage = PF_PER_PAGE): string {
   return JSON.stringify(pfFilters(state, perPage));
+}
+
+/**
+ * URL تمیز و لینک‌پذیر از وضعیت فیلترها — منبع واحد کنونیکال/نمایش
+ * (۱۵-۱۲ دور ۲): سرور برای canonical metadata و کلاینت برای replaceState
+ * از همین می‌سازند تا URL نوار آدرس همیشه عین کنونیکال باشد؛ «page»
+ * (عمق اسکرول بی‌نهایت) و «sort=پیش‌فرض» در آن نوشته نمی‌شوند.
+ */
+export function pfCanonicalUrl(state: PfFiltersSource): string {
+  const qp = new URLSearchParams();
+  if (state.nodeKey !== 'all') qp.set('node', state.nodeKey);
+  if (state.provinceId) qp.set('province', String(state.provinceId));
+  if (state.cityId) qp.set('city', String(state.cityId));
+  if (state.priceMin) qp.set('pmin', String(state.priceMin));
+  if (state.priceMax) qp.set('pmax', String(state.priceMax));
+  if (state.moqMin) qp.set('mmin', String(state.moqMin));
+  if (state.moqMax) qp.set('mmax', String(state.moqMax));
+  if (state.sellerTypes.length) qp.set('st', state.sellerTypes.join('|'));
+  if (state.chequeOnly) qp.set('cheque', '1');
+  if (state.commissionOnly) qp.set('comm', '1');
+  if (state.analysisOnly) qp.set('cert', '1');
+  if (state.shippingOnly) qp.set('ship', '1');
+  if (state.shippingOnly && state.shippingPayer) qp.set('spay', state.shippingPayer === 'خریدار' ? 'buyer' : 'seller');
+  if (state.sort && state.sort !== PF_DEFAULT_SORT) qp.set('sort', state.sort);
+  if (state.q) qp.set('q', state.q);
+  const attrEntries = Object.entries(state.attrs).filter(([, v]) => v.length > 0);
+  if (attrEntries.length) qp.set('a', attrEntries.map(([k, v]) => `${k}:${v.join('|')}`).join(','));
+  const qs = qp.toString();
+  return qs ? `/product-filter?${qs}` : '/product-filter';
 }

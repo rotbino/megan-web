@@ -678,16 +678,20 @@ export function TreeRow({
 
 // ─── بدنه‌های شیت موبایل ───────────────────────────────────────────────────
 
-/** شیت دسته‌بندی — دریل چندسطحی با breadcrumb و شمار؛ ارتفاع ثابت (شیت ۷۰٪)
- *  + اسکرول عمودی مستقل — ورود به هر سطح ارتفاع را عوض نمی‌کند (خواستهٔ مالک ۲۸-۱۱ دور ۳) */
-export function CategorySheetBody({
+/** دریل چندسطحی دسته‌ها — بدنهٔ مشترک شیت دسته‌بندی (تمام‌قد) و فرم فیلتر
+ *  مجتمع موبایل (۱۵-۱۲ دور ۲، compact — داخل سکشن، اسکرول کوتاه). onPick در
+ *  هر دو فقط کلید را می‌دهد؛ بستن/اعمال کار فراخواننده است. */
+export function CategoryDrill({
   tree,
   selected,
   onPick,
+  compact = false,
 }: {
   tree?: CatalogV2TreeNode[];
   selected: string;
   onPick: (key: string) => void;
+  /** حالت فشرده داخل فرم فیلتر — ارتفاع سقف‌دار به‌جای پرکردن شیت */
+  compact?: boolean;
 }) {
   const [path, setPath] = useState<string[]>([]);
   const nodesAt = (keys: string[]): CatalogV2TreeNode[] => {
@@ -705,13 +709,12 @@ export function CategorySheetBody({
   const level = nodesAt(path);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <SheetHeader className="shrink-0 px-4 pt-4 pb-1 text-start">
-        <SheetTitle className="text-[14px]">{current ? current.name : 'همهٔ دسته‌بندی‌ها'}</SheetTitle>
-        <SheetDescription className="text-[11px]">
-          تا خودِ کالا — شمار آگهی هر شاخه کنارش است.
-        </SheetDescription>
-      </SheetHeader>
+    <div className={cn('flex min-h-0 flex-1 flex-col', compact && 'flex-none')}>
+      {!compact && (
+        <p className="shrink-0 px-1 pb-1 text-[10.5px] font-bold text-muted-foreground">
+          {current ? current.name : 'همهٔ دسته‌بندی‌ها'}
+        </p>
+      )}
 
       {/* breadcrumb دریل */}
       <div className="flex shrink-0 flex-wrap gap-1.5 px-4 pb-2">
@@ -741,15 +744,18 @@ export function CategorySheetBody({
         <button
           type="button"
           onClick={() => onPick(current.key)}
-          className="mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2.5 text-[12px] font-bold text-primary"
+          className={cn(
+            'mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2.5 text-[12px] font-bold text-primary',
+            compact && 'mx-1',
+          )}
         >
           <ChevronLeft size={15} />
-          <span>مشاهدهٔ آگهی‌های {current.name}</span>
+          <span>{compact ? `انتخاب ${current.name}` : `مشاهدهٔ آگهی‌های ${current.name}`}</span>
           <span className="ms-auto rounded-full bg-white px-2 py-0.5 text-[10px]">{toFa(current.count)} آگهی</span>
         </button>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className={cn('min-h-0 flex-1 overflow-y-auto', compact && 'max-h-56 flex-none')}>
         {level.map((n) => (
           <button
             key={n.key}
@@ -761,6 +767,7 @@ export function CategorySheetBody({
             className={cn(
               'flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-secondary/40',
               selected === n.key && 'bg-primary/10',
+              compact && 'px-2 py-2.5',
             )}
           >
             <Layers size={16} className="shrink-0 text-muted-foreground" />
@@ -781,6 +788,30 @@ export function CategorySheetBody({
           <div className="p-4 text-center text-[12px] text-muted-foreground">درخت دسته‌بندی در حال بارگذاری…</div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** شیت دسته‌بندی (شیت ۷۰٪ خودش) — سربرگ + دریل مشترک؛ ارتفاع ثابت و اسکرول
+ *  عمودی مستقل — ورود به هر سطح ارتفاع را عوض نمی‌کند (خواستهٔ مالک ۲۸-۱۱ دور ۳) */
+export function CategorySheetBody({
+  tree,
+  selected,
+  onPick,
+}: {
+  tree?: CatalogV2TreeNode[];
+  selected: string;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <SheetHeader className="shrink-0 px-4 pt-4 pb-1 text-start">
+        <SheetTitle className="text-[14px]">همهٔ دسته‌بندی‌ها</SheetTitle>
+        <SheetDescription className="text-[11px]">
+          تا خودِ کالا — شمار آگهی هر شاخه کنارش است.
+        </SheetDescription>
+      </SheetHeader>
+      <CategoryDrill tree={tree} selected={selected} onPick={onPick} />
     </div>
   );
 }

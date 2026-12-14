@@ -1,15 +1,16 @@
 'use client';
 
 /**
- * صفحهٔ فیلتر پیشرفتهٔ عمده — دور ۸ (بازخورد مالک ۲۸-۱۱ دور ۸):
+ * صفحهٔ فیلتر پیشرفتهٔ عمده — دور ۲ (بازخورد مالک ۱۵-۱۲ دور ۲، الگوی دیوار):
  *
- *  ۱) استان/شهر سایدبار دسکتاپ = دو دراپ‌داون سادهٔ سرچ‌دار (نه دریل
- *     دو-مرحله‌ای و نه لیست‌کردن شهرها) — شهر تا انتخاب استان خاموش؛
- *  ۲) نوار فیلترهای منتخب: سورت داخل همان ردیف اسکرول‌افقی است و
- *     «انتهای لیست» — با زیاد شدن چیپ‌ها کل ردیف اسکرول می‌گیرد؛ سورت
- *     دیگر بیرون ردیف نمی‌چسبد تا روی فیلترها نیفتد؛
- *  ۳) بقیهٔ دور ۷ (سوییچ چکی/حق‌العمل‌کاری، حجم فقط-با-واحد، بنر
- *     آزمایش، بدون شمارش‌های الکی) و دورهای قبل دست‌نخورده.
+ *  ۱) موبایل: «یک» نوار واحد زیر هدر — دکمهٔ «فیلترها» (با شمار انتخاب‌ها؛
+ *     فرم مجتمعِ همهٔ فیلترها را باز می‌کند) + دکمهٔ «سورت» + چیپ‌های
+ *     فیلترهای فعالِ حذف‌پذیر در اولِ لیست. نوار نمایشِ جداگانه حذف شد؛
+ *  ۲) فرم مجتمع موبایل: همهٔ فیلترها + سورت، دسته‌بندی‌شده در شیت ۸۸٪؛
+ *     ویرایش روی درفت می‌نشیند و با «نمایش N آگهی» (شمارش زنده) اعمال
+ *     می‌شود؛ انتخاب از فرم و چیپ‌ها همیشه هم‌گام است (یک state واحد)؛
+ *  ۳) سورت پیش‌فرض = «جدیدترین» (خواستهٔ مالک: مثل دیوار)؛
+ *  ۴) دسکتاپ دست‌نخورده: سایدبار همهٔ فیلترها + نوار نتیجه (چیپ‌ها + سورت).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,6 +27,7 @@ import {
   Loader2,
   MapPin,
   Package,
+  SlidersHorizontal,
   Store,
   Truck,
 } from 'lucide-react';
@@ -46,12 +48,12 @@ import {
   type CatalogV2TreeNode,
   type ShippingPayer,
 } from '@/lib/catalog-v2';
-import { parsePfUrl, pfFilters, pfFiltersKey, type PfSsr } from './pf-url';
+import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_DEFAULT_SORT, type PfSsr } from './pf-url';
 import { FILTER_SEARCH_SUBMIT, dispatchFilterSearchSync } from '@/lib/filter-search';
 import { getCities, getProvinces } from '@/lib/mock/api';
 import { useAuth } from '@/lib/mock/auth';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { priceFa, toFa } from '@/lib/format';
 import {
@@ -59,15 +61,12 @@ import {
   AttrCheckboxRow,
   CatalogCard,
   CatalogCardSkeleton,
+  CategoryDrill,
   CountLabel,
-  CategorySheetBody,
   DualChip,
-  LocationPickerBody,
   MoqChips,
-  OptionsSheetBody,
   PER_PAGE,
   RangeInputs,
-  RangeSheetBody,
   SearchDropdown,
   SellerCtaCard,
   SellerCtaTop,
@@ -75,7 +74,6 @@ import {
   SideFilterBox,
   SORTS,
   SwitchRow,
-  ToggleChip,
   unitShort,
   type FilterState,
 } from './product-filter-parts';
@@ -83,17 +81,33 @@ import type { CatalogV2List } from '@/lib/catalog-v2';
 
 // ─── کامپوننت اصلی ─────────────────────────────────────────────────────────
 
-/** شبه-اتریبیوت برای شیت موبایل نوع فروشنده — OptionsSheetBody همان کار را
- *  می‌کند؛ (۲۹-۱۱ بازخورد مالک) گزینه‌ها متناسب با شاخهٔ فعال‌اند */
-const sellerTypeAttrOf = (nodeKey: string) => ({
-  key: 'seller_type',
-  label: 'نوع فروشنده',
-  hint: 'از نگاه چه کسی می‌خری؟ (شمار آگهی هر گزینه — دیتای واقعی واردشده)',
-  options: sellerTypeOptionsOf(nodeKey === 'all' ? undefined : nodeKey).map((label) => ({
-    label,
-    match: [] as string[],
-  })),
-});
+/** تغییر یک گزینهٔ اتریبیوت در آبجکت attrs دلخواه — خالص و مشترک بین
+ *  سایدبار/چیپ‌ها و فرم فیلتر موبایل: والدِ وابسته خودکار می‌نشیند
+ *  («صدری پاکستانی» → کشور=پاکستان) و انتخاب ناهمخوان پاک می‌شود */
+function toggleAttrIn(
+  attrs: Record<string, string[]>,
+  attrList: CatalogV2Attr[],
+  key: string,
+  label: string,
+): Record<string, string[]> {
+  const attr = attrList.find((a) => a.key === key);
+  const opt = attr?.options.find((o) => o.label === label);
+  const cur = attrs[key] ?? [];
+  const removing = cur.includes(label);
+  let next = { ...attrs };
+  if (removing) {
+    const vals = cur.filter((l) => l !== label);
+    if (vals.length) next[key] = vals;
+    else delete next[key];
+  } else {
+    next[key] = [...cur, label];
+    const imp = opt ? impliedParent(opt, next) : undefined;
+    if (imp) next[imp.key] = [...(next[imp.key] ?? []), imp.value];
+    const aimp = attr ? attrImpliedParent(attr, next) : undefined;
+    if (aimp) next[aimp.key] = [...(next[aimp.key] ?? []), aimp.value];
+  }
+  return pruneAttrSelection(attrList, next);
+}
 
 export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
   const sp = useSearchParams();
@@ -360,30 +374,12 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     return () => ro.disconnect();
   }, []);
 
-  // ─── URL لینک‌پذیر — «page» = عمق لودشده (لینک سئوی دکمهٔ «مشاهده بیشتر») ───
+  // ─── URL لینک‌پذیر — منبع واحد pfCanonicalUrl (عین کنونیکال سئو)؛ «page» =
+  //      عمق لودشدهٔ اسکرول بی‌نهایت (لینک سئوی دکمهٔ «مشاهده بیشتر») ────
   const buildUrl = useCallback(
     (page?: number) => {
-      const qp = new URLSearchParams();
-      if (f.nodeKey !== 'all') qp.set('node', f.nodeKey);
-      if (f.provinceId) qp.set('province', String(f.provinceId));
-      if (f.cityId) qp.set('city', String(f.cityId));
-      if (f.priceMin) qp.set('pmin', String(f.priceMin));
-      if (f.priceMax) qp.set('pmax', String(f.priceMax));
-      if (f.moqMin) qp.set('mmin', String(f.moqMin));
-      if (f.moqMax) qp.set('mmax', String(f.moqMax));
-      if (f.sellerTypes.length) qp.set('st', f.sellerTypes.join('|'));
-      if (f.chequeOnly) qp.set('cheque', '1');
-      if (f.commissionOnly) qp.set('comm', '1');
-      if (f.analysisOnly) qp.set('cert', '1');
-      if (f.shippingOnly) qp.set('ship', '1');
-      if (f.shippingOnly && f.shippingPayer) qp.set('spay', f.shippingPayer === 'خریدار' ? 'buyer' : 'seller');
-      if (f.sort !== 'related') qp.set('sort', f.sort);
-      if (q) qp.set('q', q);
-      const attrEntries = Object.entries(f.attrs).filter(([, v]) => v.length > 0);
-      if (attrEntries.length) qp.set('a', attrEntries.map(([k, v]) => `${k}:${v.join('|')}`).join(','));
-      if (page && page > 1) qp.set('page', String(page));
-      const qs = qp.toString();
-      return qs ? `/product-filter?${qs}` : '/product-filter';
+      const base = pfCanonicalUrl({ ...f, q });
+      return page && page > 1 ? `${base}${base.includes('?') ? '&' : '?'}page=${page}` : base;
     },
     [f, q],
   );
@@ -459,30 +455,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
    *  =پاکستان) و والدِ عوض‌شده فرزندِ ناهمخوان را می‌پاکد (کشور=ایران →
    *  «هاشمی» می‌ماند، کشور=پاکستان → «هاشمی» می‌رود). */
   const toggleAttr = (key: string, label: string) => {
-    const attr = attrList.find((a) => a.key === key);
-    const opt = attr?.options.find((o) => o.label === label);
-    const cur = f.attrs[key] ?? [];
-    const removing = cur.includes(label);
-    let attrs = { ...f.attrs };
-    if (removing) {
-      const next = cur.filter((l) => l !== label);
-      if (next.length) attrs[key] = next;
-      else delete attrs[key];
-    } else {
-      attrs[key] = [...cur, label];
-      const imp = opt ? impliedParent(opt, attrs) : undefined;
-      if (imp) attrs[imp.key] = [...(attrs[imp.key] ?? []), imp.value];
-      // (۲۹-۱۱) ویژگیِ خودش وابسته است — والدش را خودکار می‌نشاند (آبستن → جنسیت=ماده)
-      const aimp = attr ? attrImpliedParent(attr, attrs) : undefined;
-      if (aimp) attrs[aimp.key] = [...(attrs[aimp.key] ?? []), aimp.value];
-    }
-    attrs = pruneAttrSelection(attrList, attrs);
-    patch({ attrs });
-  };
-  const clearAttr = (key: string) => {
-    const attrs = { ...f.attrs };
-    delete attrs[key];
-    patch({ attrs });
+    patch({ attrs: toggleAttrIn(f.attrs, attrList, key, label) });
   };
 
   // ─── (دور ۵/۷؛ ۲۹-۱۱) شرایط معاملهٔ عمده ─────────────────────────────
@@ -516,40 +489,20 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
   const cityLabel = f.cityId
     ? (cities ?? []).find((c) => c.id === f.cityId)?.name
     : provinceName;
-  const activeCount =
-    (q ? 1 : 0) +
-    (f.nodeKey !== 'all' ? 1 : 0) +
-    (f.provinceId || f.cityId ? 1 : 0) +
-    (f.priceMin || f.priceMax ? 1 : 0) +
-    (f.moqMin || f.moqMax ? 1 : 0) +
-    f.sellerTypes.length +
-    (f.chequeOnly ? 1 : 0) +
-    (f.commissionOnly ? 1 : 0) +
-    (f.analysisOnly ? 1 : 0) +
-    (f.shippingOnly ? 1 : 0) +
-    Object.values(f.attrs).reduce((a, v) => a + v.length, 0);
-
-  const priceValue =
-    f.priceMin || f.priceMax
-      ? [f.priceMin ? `از ${priceFa(f.priceMin)}` : '', f.priceMax ? `تا ${priceFa(f.priceMax)}` : '']
-          .filter(Boolean)
-          .join('، ')
-      : undefined;
-  const moqValue =
-    f.moqMin || f.moqMax
-      ? [
-          f.moqMin ? `از ${toFa(f.moqMin)}` : '',
-          f.moqMax ? `تا ${toFa(f.moqMax)}` : '',
-        ]
-          .filter(Boolean)
-          .join('، ') + (uShort ? ` ${uShort}` : '')
-      : undefined;
-  const sellerTypeValue =
-    f.sellerTypes.length === 1
-      ? f.sellerTypes[0]
-      : f.sellerTypes.length > 1
-        ? `${toFa(f.sellerTypes.length)} گزینه`
-        : undefined;
+  /** شمار فیلترهای انتخاب‌شده — مشترک بین دکمهٔ «فیلترها» (نوار) و سربرگ فرم */
+  const countActive = (st: FilterState, qv: string) =>
+    (qv ? 1 : 0) +
+    (st.nodeKey !== 'all' ? 1 : 0) +
+    (st.provinceId || st.cityId ? 1 : 0) +
+    (st.priceMin || st.priceMax ? 1 : 0) +
+    (st.moqMin || st.moqMax ? 1 : 0) +
+    st.sellerTypes.length +
+    (st.chequeOnly ? 1 : 0) +
+    (st.commissionOnly ? 1 : 0) +
+    (st.analysisOnly ? 1 : 0) +
+    (st.shippingOnly ? 1 : 0) +
+    Object.values(st.attrs).reduce((a, v) => a + v.length, 0);
+  const activeCount = countActive(f, q);
 
   const sortValue = SORTS.find((s) => s.key === f.sort)?.label;
   const attrValue = (attr: CatalogV2Attr): string | undefined => {
@@ -855,140 +808,328 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     </div>
   );
 
-  // ─── نوار افقی فیلترها — فقط موبایل (دور ۵: دسکتاپ فیلترها را در سایدبار
-  //      دارد؛ الگوی دیوار)؛ متغیر JSX (نه کامپوننت داخلی!) تا با هر رندرِ
-  //      والد، ساب‌تری نریمانت نشود — ریمانت DualChipها را می‌بست و کلیک‌ها
-  //      را می‌خورد (باگ کشف‌شدهٔ دور ۴) ──────────────────────────────────
-  const filterBar = (
+  // ─── فرم فیلتر مجتمع موبایل (۱۵-۱۲ دور ۲ — الگوی دیوار) ────────────────
+  /** درفت = ویرایش‌های فرم تا لحظهٔ «نمایش آگهی‌ها»؛ هنگام بازشدن از فیلترهای
+   *  فعال seed می‌شود. پشت چیپ‌ها و فرم «یک» state است — «انتخاب از فرم به
+   *  دکمه‌های افقی هم اعمال شود و بالعکس» ذاتاً برقرار است. */
+  const [formOpen, setFormOpen] = useState(false);
+  const [sortSheetOpen, setSortSheetOpen] = useState(false);
+  const [draft, setDraft] = useState<FilterState>(() => ({ ...f }));
+  const [draftTotal, setDraftTotal] = useState<number | null>(null);
+
+  const openForm = () => {
+    setDraft({ ...f });
+    setDraftTotal(total > 0 ? total : null);
+    setFormOpen(true);
+  };
+  const closeForm = () => setFormOpen(false);
+  const applyForm = () => {
+    patch({ ...draft });
+    setFormOpen(false);
+  };
+  const patchDraft = (pf: Partial<FilterState>) => setDraft((cur) => ({ ...cur, ...pf }));
+  /** «حذف همه» داخل فرم — فیلترها پاک، سورت دست‌نخورده (عین دیوار) */
+  const resetDraft = () =>
+    setDraft((cur) => ({
+      ...cur,
+      nodeKey: 'all',
+      provinceId: undefined,
+      cityId: undefined,
+      attrs: {},
+      priceMin: undefined,
+      priceMax: undefined,
+      moqMin: undefined,
+      moqMax: undefined,
+      sellerTypes: [],
+      chequeOnly: false,
+      commissionOnly: false,
+      analysisOnly: false,
+      shippingOnly: false,
+      shippingPayer: undefined,
+    }));
+
+  // دادهٔ مشتق‌شدهٔ درفت — زنجیره/ویژگی‌های دستهٔ درفت + گزینه‌های نوع فروشنده
+  const draftChain = useMemo(() => chainOf(tree?.roots, draft.nodeKey), [tree, draft.nodeKey]);
+  const draftSelectedNode = draftChain.at(-1) ?? null;
+  const draftAttrList = useMemo(() => chainAttrs(draftChain), [draftChain]);
+  const draftVisibleAttrList = useMemo(
+    () => draftAttrList.filter((a) => attrActive(a, draft.attrs)),
+    [draftAttrList, draft.attrs],
+  );
+  const draftIsAgri = draftChain.length > 0 && draftChain[0].key === 'agri';
+  const draftSellerOptions = useMemo(
+    () => sellerTypeOptionsOf(draft.nodeKey === 'all' ? undefined : draft.nodeKey),
+    [draft.nodeKey],
+  );
+  const draftProvinceName = draft.provinceId
+    ? (provinces ?? []).find((p) => p.id === draft.provinceId)?.name
+    : undefined;
+  const draftActiveCount = countActive(draft, q);
+
+  const toggleDraftSellerType = (label: string) =>
+    patchDraft({
+      sellerTypes: draft.sellerTypes.includes(label)
+        ? draft.sellerTypes.filter((l) => l !== label)
+        : [...draft.sellerTypes, label],
+    });
+  const toggleDraftAttr = (key: string, label: string) =>
+    patchDraft({ attrs: toggleAttrIn(draft.attrs, draftAttrList, key, label) });
+  const clearDraftAttr = (key: string) => {
+    const attrs = { ...draft.attrs };
+    delete attrs[key];
+    patchDraft({ attrs });
+  };
+  const pickDraftPayer = (payer: ShippingPayer) =>
+    patchDraft({ shippingPayer: draft.shippingPayer === payer ? undefined : payer });
+
+  /** شهرهای استانِ درفت — همان کش مشترک صفحه (کلید یکسان = کش یکسان) */
+  const { data: draftCities } = useQuery({
+    queryKey: ['catalog-v2-cities', draft.provinceId],
+    queryFn: () => getCities(draft.provinceId!),
+    enabled: formOpen && Boolean(draft.provinceId),
+    staleTime: 10 * 60_000,
+  });
+
+  /** شمارش زندهٔ نتایج درفت برای دکمهٔ «نمایش N آگهی» — debounced؛ فقط وقتی
+   *  فرم باز است و درفت با فیلترهای فعال فرق دارد، یک فچ کوچک صفحهٔ ۱ */
+  const activeKey = useMemo(() => JSON.stringify(filters), [filters]);
+  const draftKey = useMemo(() => pfFiltersKey({ ...draft, q }, PER_PAGE), [draft, q]);
+  useEffect(() => {
+    if (!formOpen) return;
+    if (draftKey === activeKey) {
+      setDraftTotal(total > 0 ? total : null);
+      return;
+    }
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      fetchCatalogV2List({ ...pfFilters({ ...draft, q }, PER_PAGE), page: 1 })
+        .then((r) => {
+          if (!cancelled) setDraftTotal(r.total > 0 ? r.total : null);
+        })
+        .catch(() => {
+          if (!cancelled) setDraftTotal(null);
+        });
+    }, 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [formOpen, draftKey, activeKey, total]);
+
+  // ─── نوار فیلتر موبایل (۱۵-۱۲ دور ۲ — الگوی دیوار) ─────────────────────
+  // یک نوار واحد: «فیلترها» (شمار انتخاب‌ها → فرم مجتمع) + «سورت» (شیت خودش)
+  // + چیپ‌های فیلترهای فعال در اولِ لیست (حذف‌پذیر با ✕). نوار نمایشِ
+  // جداگانهٔ قبلی حذف شد (خواستهٔ مالک: «نوار زیریش رو حذف کنیم»).
+  const mobileBar = (
     <div
       className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="toolbar"
       aria-label="فیلترها"
     >
-      {/* دسته‌بندی — موبایل؛ دسکتاپ: سایدبار دریل‌شونده */}
-      <DualChip
-        mobileOnly
-        fixedSheet
-        label="دسته‌بندی"
-        value={selectedNode?.name}
-        active={Boolean(selectedNode)}
-        icon={Layers}
-        sheet={(close) => (
-          <CategorySheetBody
-            tree={tree?.roots}
-            selected={f.nodeKey}
-            onPick={(k) => {
-              patch({ nodeKey: k });
-              close();
-            }}
-          />
+      {/* فیلترها — دکمهٔ اول؛ شمار فیلترهای انتخاب‌شده (الگوی دیوار) */}
+      <button
+        type="button"
+        onClick={openForm}
+        className={cn(
+          'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[12px] font-bold transition-colors',
+          activeCount > 0 ? 'border-primary bg-primary/10 text-primary' : 'bg-card text-foreground/85 hover:bg-secondary/60',
         )}
-      />
-
-      {/* شهر فروشنده — انتخابگر دو-مرحله‌ای (دور ۳) */}
-      <DualChip
-        fixedSheet
-        popClass="h-[min(520px,70vh)] w-80 overflow-hidden"
-        label="شهر"
-        value={cityLabel}
-        active={Boolean(f.provinceId || f.cityId)}
-        icon={MapPin}
-        panel={(close) => (
-          <LocationPickerBody
-            variant="popover"
-            provinces={provinces ?? []}
-            provinceId={provinceId}
-            cityId={f.cityId}
-            provinceCount={provinceCount}
-            cityCount={cityCount}
-            onAll={() => {
-              patch({ provinceId: undefined, cityId: undefined });
-              close();
-            }}
-            onProvince={(id) => {
-              patch({ provinceId: id, cityId: undefined });
-              close();
-            }}
-            onCity={(pid, id) => {
-              patch({ provinceId: pid, cityId: id });
-              close();
-            }}
-          />
+        aria-haspopup="dialog"
+      >
+        <SlidersHorizontal size={13} className="shrink-0" />
+        فیلترها
+        {activeCount > 0 && (
+          <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+            {toFa(activeCount)}
+          </span>
         )}
-        sheet={(close) => (
-          <LocationPickerBody
-            provinces={provinces ?? []}
-            provinceId={provinceId}
-            cityId={f.cityId}
-            provinceCount={provinceCount}
-            cityCount={cityCount}
-            onAll={() => {
-              patch({ provinceId: undefined, cityId: undefined });
-              close();
-            }}
-            onProvince={(id) => patch({ provinceId: id, cityId: undefined })}
-            onCity={(pid, id) => {
-              patch({ provinceId: pid, cityId: id });
-              close();
-            }}
-          />
-        )}
-      />
+      </button>
 
-      {/* (دور ۵؛ ۲۹-۱۱) نوع فروشنده — شیت چندانتخابی با شمارش زنده؛ گزینه‌ها
-          متناسب با شاخهٔ فعال */}
-      <DualChip
-        fixedSheet
-        label="نوع فروشنده"
-        value={sellerTypeValue}
-        active={f.sellerTypes.length > 0}
-        icon={Store}
-        sheet={(close) => (
-          <OptionsSheetBody
-            attr={sellerTypeAttrOf(f.nodeKey)}
-            selected={f.sellerTypes}
-            counts={tradeFacets?.sellerTypes}
-            onApply={(vals) => {
-              patch({ sellerTypes: vals });
-              close();
-            }}
-          />
-        )}
-      />
+      {/* سورت — دومین دکمه؛ برچسب سورت فعلی را نشان می‌دهد (الگوی دیوار) */}
+      <button
+        type="button"
+        onClick={() => setSortSheetOpen(true)}
+        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border bg-card px-3 text-[12px] font-bold text-foreground/85 transition-colors hover:bg-secondary/60"
+        aria-haspopup="dialog"
+      >
+        <ArrowUpDown size={13} className="shrink-0" />
+        <span className="max-w-32 truncate">{sortValue ?? 'جدیدترین'}</span>
+        <ChevronDown size={12} className="shrink-0 opacity-60" />
+      </button>
 
-      {/* (دور ۷) پرداخت چکی — سوییچ یک‌کلیکی (خواستهٔ مالک: سه‌گزینه‌ای نباش) */}
-      <ToggleChip
-        label="پرداخت چکی"
-        on={f.chequeOnly}
-        onToggle={() => patch({ chequeOnly: !f.chequeOnly })}
-        count={chequeCount}
-      />
-      {isAgri && (
-        <ToggleChip
-          label="فروش حق‌العمل‌کاری"
-          on={f.commissionOnly}
-          onToggle={() => patch({ commissionOnly: !f.commissionOnly })}
-          count={commissionCount}
-        />
-      )}
+      {/* چیپ‌های فیلترهای فعال — اولِ لیست، حذف‌پذیر تکی (الگوی دیوار) */}
+      {chips.map((c, i) => (
+        <ActiveChip key={`${i}:${c.label}`} label={c.label} onClear={c.onClear} />
+      ))}
+    </div>
+  );
 
-      {/* قیمت */}
-      <DualChip
-        label="قیمت"
-        value={priceValue}
-        active={Boolean(f.priceMin || f.priceMax)}
-        icon={Banknote}
-        popClass="w-80"
-        panel={() => (
-          <div className="p-2">
-            <p className="px-1 pb-1 text-[11px] font-bold text-foreground/80">
-              قیمت هر {uShort || 'واحد'} <span className="text-[9.5px] font-normal text-muted-foreground">(تومان)</span>
+  /** شیت سورت موبایل — انتخاب بی‌درنگ اعمال و بسته می‌شود (عین دیوار) */
+  const mobileSortSheet = (
+    <Sheet open={sortSheetOpen} onOpenChange={setSortSheetOpen}>
+      <SheetContent side="bottom" className="gap-0 p-0">
+        {sortSheetBody((k) => patch({ sort: k }), () => setSortSheetOpen(false))}
+      </SheetContent>
+    </Sheet>
+  );
+
+  // ─── فرم فیلتر مجتمع موبایل — همهٔ فیلترها + سورت یکجا (الگوی دیوار) ────
+  const mobileFilterForm = (
+    <Sheet
+      open={formOpen}
+      onOpenChange={(o) => {
+        if (!o) closeForm();
+      }}
+    >
+      <SheetContent side="bottom" className="h-[88dvh] gap-0 overflow-hidden p-0">
+        <SheetHeader className="shrink-0 border-b px-4 pt-4 pb-2 text-start">
+          <SheetTitle className="flex items-center gap-2 text-[14px]">
+            فیلترها
+            {draftActiveCount > 0 && (
+              <span className="grid size-4.5 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+                {toFa(draftActiveCount)}
+              </span>
+            )}
+            {draftActiveCount > 0 && (
+              <button
+                type="button"
+                onClick={resetDraft}
+                className="ms-auto text-[11px] font-bold text-primary hover:underline"
+              >
+                حذف همه
+              </button>
+            )}
+          </SheetTitle>
+          <SheetDescription className="text-[11px]">
+            همهٔ فیلترها یکجا — انتخاب کن و «نمایش آگهی‌ها» را بزن.
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
+          {/* دسته‌بندی — دریل فشرده داخل فرم */}
+          <SideFilterBox title="دسته‌بندی" icon={Layers} activeCount={draft.nodeKey !== 'all' ? 1 : 0}>
+            <p className="px-1 pb-1 text-[10.5px] font-bold text-muted-foreground">
+              {draftSelectedNode ? `انتخاب‌شده: ${draftSelectedNode.name}` : 'همهٔ دسته‌ها'}
             </p>
+            <CategoryDrill
+              tree={tree?.roots}
+              selected={draft.nodeKey}
+              onPick={(k) => patchDraft({ nodeKey: k })}
+              compact
+            />
+          </SideFilterBox>
+
+          {/* استان و شهر — همان دراپ‌داون‌های سرچ‌دار سایدبار */}
+          <SideFilterBox title="استان و شهر" icon={MapPin} activeCount={draft.provinceId || draft.cityId ? 1 : 0}>
+            <div className="space-y-2 p-1">
+              <SearchDropdown
+                placeholder="همهٔ استان‌ها"
+                allLabel="همهٔ ایران"
+                options={(provinces ?? []).map((p) => ({ id: p.id, name: p.name, count: provinceCount(p.id) }))}
+                selectedId={draft.provinceId ?? null}
+                onPick={(id) => patchDraft({ provinceId: id ?? undefined, cityId: undefined })}
+              />
+              <SearchDropdown
+                placeholder={draft.provinceId ? `همهٔ شهرهای ${draftProvinceName ?? 'استان'}` : 'اول استان را انتخاب کنید'}
+                allLabel={draftProvinceName ? `همهٔ شهرهای ${draftProvinceName}` : 'همهٔ شهرها'}
+                options={(draftCities ?? []).map((c) => ({ id: c.id, name: c.name, count: cityCount(c.id) }))}
+                selectedId={draft.cityId ?? null}
+                disabled={!draft.provinceId}
+                emptyText={draftCities == null ? 'در حال دریافت شهرها…' : 'شهری پیدا نشد'}
+                onPick={(id) => patchDraft({ cityId: id ?? undefined })}
+              />
+            </div>
+          </SideFilterBox>
+
+          {/* نوع فروشنده — گزینه‌های متناسب با شاخهٔ درفت */}
+          <SideFilterBox title="نوع فروشنده" icon={Store} activeCount={draft.sellerTypes.length}>
+            {draftSellerOptions.map((label) => (
+              <AttrCheckboxRow
+                key={label}
+                label={label}
+                count={sellerTypeCount(label)}
+                on={draft.sellerTypes.includes(label)}
+                onClick={() => toggleDraftSellerType(label)}
+              />
+            ))}
+          </SideFilterBox>
+
+          {/* پرداخت و تحویل بار */}
+          <SideFilterBox
+            title="پرداخت و تحویل بار"
+            icon={Truck}
+            activeCount={
+              (draft.chequeOnly ? 1 : 0) +
+              (draft.commissionOnly ? 1 : 0) +
+              (draft.analysisOnly ? 1 : 0) +
+              (draft.shippingOnly ? 1 : 0) +
+              (draft.shippingPayer ? 1 : 0)
+            }
+          >
+            <SwitchRow
+              label="پرداخت چکی"
+              on={draft.chequeOnly}
+              onToggle={() => patchDraft({ chequeOnly: !draft.chequeOnly })}
+              count={chequeCount}
+            />
+            {draftIsAgri && (
+              <SwitchRow
+                label="فروش حق‌العمل‌کاری"
+                on={draft.commissionOnly}
+                onToggle={() => patchDraft({ commissionOnly: !draft.commissionOnly })}
+                count={commissionCount}
+              />
+            )}
+            <SwitchRow
+              label="فقط بارهای دارای گواهی / آنالیز کیفیت"
+              on={draft.analysisOnly}
+              onToggle={() => patchDraft({ analysisOnly: !draft.analysisOnly })}
+              count={tradeFacets?.analysis}
+            />
+            <SwitchRow
+              label="ارسال بار به محل فروشنده"
+              on={draft.shippingOnly}
+              onToggle={() => patchDraft({ shippingOnly: !draft.shippingOnly, shippingPayer: undefined })}
+              count={tradeFacets?.shipping}
+            />
+            {draft.shippingOnly && (
+              <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2" role="radiogroup" aria-label="هزینه ارسال با کیست؟">
+                {(['خریدار', 'فروشنده'] as const).map((payer) => {
+                  const on = draft.shippingPayer === payer;
+                  const n = payer === 'خریدار' ? tradeFacets?.shippingBuyer : tradeFacets?.shippingSeller;
+                  return (
+                    <button
+                      key={payer}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => pickDraftPayer(payer)}
+                      className={cn(
+                        'rounded-full border px-3 py-1 text-[11px] font-bold transition-colors',
+                        on ? 'border-primary bg-primary/10 text-primary' : 'text-foreground/70 hover:bg-secondary/60',
+                      )}
+                    >
+                      هزینه ارسال با {payer}
+                      <CountLabel n={n} className="ms-1" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </SideFilterBox>
+
+          {/* قیمت */}
+          <SideFilterBox
+            title={`قیمت${uShort ? ` (هر ${uShort})` : ''}`}
+            icon={Banknote}
+            activeCount={draft.priceMin || draft.priceMax ? 1 : 0}
+          >
+            <p className="px-1 pb-1 text-[10px] text-muted-foreground">تومان</p>
             <RangeInputs
-              min={f.priceMin}
-              max={f.priceMax}
-              onMin={(v) => patch({ priceMin: v })}
-              onMax={(v) => patch({ priceMax: v })}
+              min={draft.priceMin}
+              max={draft.priceMax}
+              onMin={(v) => patchDraft({ priceMin: v })}
+              onMax={(v) => patchDraft({ priceMax: v })}
             />
             {bounds.price.min != null &&
               bounds.price.max != null &&
@@ -998,172 +1139,85 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
                   بازهٔ واقعی این دسته: {priceFa(bounds.price.min)} تا {priceFa(bounds.price.max)} تومان
                 </p>
               )}
-            {(f.priceMin || f.priceMax) && (
-              <button
-                type="button"
-                onClick={() => patch({ priceMin: undefined, priceMax: undefined })}
-                className="mt-1 w-full rounded-lg border border-dashed px-2 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/5"
-              >
-                حذف محدودیت قیمت
-              </button>
-            )}
-          </div>
-        )}
-        sheet={(close) => (
-          <RangeSheetBody
-            kind="price"
-            unit={unit}
-            bounds={bounds}
-            current={{ min: f.priceMin, max: f.priceMax }}
-            onApply={(min, max) => {
-              patch({ priceMin: min, priceMax: max });
-              close();
-            }}
-          />
-        )}
-      />
+          </SideFilterBox>
 
-      {/* حجم خرید — (دور ۷) فقط وقتی واحد مشخص است (کالای انتخابی) */}
-      {unit && (
-      <DualChip
-        label="حجم خرید"
-        value={moqValue}
-        active={Boolean(f.moqMin || f.moqMax)}
-        icon={Package}
-        popClass="w-80"
-        panel={() => (
-          <div className="p-2">
-            <p className="px-1 pb-1 text-[11px] font-bold text-foreground/80">
-              حداقل سفارش فروشنده{unit ? ` — ${uShort}` : ''}
-            </p>
-            <RangeInputs
-              min={f.moqMin}
-              max={f.moqMax}
-              onMin={(v) => patch({ moqMin: v })}
-              onMax={(v) => patch({ moqMax: v })}
-              unit={unit}
-            />
-            <MoqChips unit={unit} f={f} onPick={(p) => patch({ moqMin: p.min, moqMax: p.max })} />
-            {(f.moqMin || f.moqMax) && (
-              <button
-                type="button"
-                onClick={() => patch({ moqMin: undefined, moqMax: undefined })}
-                className="mt-1 w-full rounded-lg border border-dashed px-2 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/5"
-              >
-                حذف محدودیت حجم
-              </button>
-            )}
-          </div>
-        )}
-        sheet={(close) => (
-          <RangeSheetBody
-            kind="moq"
-            unit={unit}
-            bounds={bounds}
-            current={{ min: f.moqMin, max: f.moqMax }}
-            onApply={(min, max) => {
-              patch({ moqMin: min, moqMax: max });
-              close();
-            }}
-          />
-        )}
-      />
-      )}
-
-      {/* مرتب‌سازی اینجا نیست — «تهِ» نوار نتیجه است (خواستهٔ مالک دور ۴) */}
-
-      {/* (دور ۵) سوییچ‌های بار — چیپ یک‌کلیکی، بدون شیت (الگوی «فقط…» دیوار) */}
-      <ToggleChip
-        label="فقط گواهی/آنالیز"
-        on={f.analysisOnly}
-        onToggle={() => patch({ analysisOnly: !f.analysisOnly })}
-        count={tradeFacets?.analysis}
-      />
-      <ToggleChip
-        label="ارسال بار"
-        on={f.shippingOnly}
-        onToggle={() => patch({ shippingOnly: !f.shippingOnly, shippingPayer: undefined })}
-        count={tradeFacets?.shipping}
-      />
-      {/* (۲۹-۱۱) هزینهٔ ارسال — فقط با ارسال‌دار؛ دو چیپ منحصربه‌فرد */}
-      {f.shippingOnly &&
-        (['خریدار', 'فروشنده'] as const).map((payer) => (
-          <ToggleChip
-            key={payer}
-            label={`هزینه با ${payer}`}
-            on={f.shippingPayer === payer}
-            onToggle={() => pickPayer(payer)}
-            count={payer === 'خریدار' ? tradeFacets?.shippingBuyer : tradeFacets?.shippingSeller}
-          />
-        ))}
-
-      {/* ویژگی‌های تخصصی دستهٔ فعال — چیپ خودشان، بدون عنوان‌بندیِ بخش؛
-          گزینه‌های وابسته فقط مرئی‌هایشان لیست می‌شوند (کشور ← نوع/برند) */}
-      {visibleAttrList.map((attr) => {
-        const vis = visibleAttrOptions(attr, f.attrs);
-        return (
-          <DualChip
-            key={attr.key}
-            label={attr.label}
-            value={attrValue(attr)}
-            active={Boolean((f.attrs[attr.key] ?? []).length)}
-            panel={() => (
-              <div className="py-1">
-                {attr.hint && <p className="px-3 pt-1.5 pb-0.5 text-[10px] leading-5 text-muted-foreground">{attr.hint}</p>}
-                <button
-                  type="button"
-                  onClick={() => clearAttr(attr.key)}
-                  className={cn(
-                    'flex w-full items-center justify-between px-3 py-2 text-[12px] transition-colors hover:bg-secondary/40',
-                    !(f.attrs[attr.key] ?? []).length && 'bg-primary/10 font-bold text-primary',
-                  )}
-                >
-                  همه
-                  {!(f.attrs[attr.key] ?? []).length && <BadgeCheck size={14} />}
-                </button>
-                <div className="max-h-72 overflow-y-auto">
-                  {vis.map((opt) => (
-                    <AttrCheckboxRow
-                      key={opt.label}
-                      label={opt.label}
-                      count={attrCount(attr.key, opt.label)}
-                      on={(f.attrs[attr.key] ?? []).includes(opt.label)}
-                      onClick={() => toggleAttr(attr.key, opt.label)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            sheet={(close) => (
-              <OptionsSheetBody
-                attr={attr}
-                options={vis}
-                selected={f.attrs[attr.key] ?? []}
-                counts={facets?.attrs?.[attr.key]}
-                onApply={(vals) => {
-                  let attrs = { ...f.attrs };
-                  if (vals.length) {
-                    attrs[attr.key] = vals;
-                    // گزینه‌های وابسته‌ای که از شیت تیک خوردند → والدشان
-                    for (const label of vals) {
-                      const opt = attr.options.find((o) => o.label === label);
-                      const imp = opt ? impliedParent(opt, attrs) : undefined;
-                      if (imp) attrs[imp.key] = [...(attrs[imp.key] ?? []), imp.value];
-                    }
-                    // (۲۹-۱۱) خودِ ویژگیِ وابسته → والدش (آبستن → جنسیت=ماده)
-                    const aimp = attrImpliedParent(attr, attrs);
-                    if (aimp) attrs[aimp.key] = [...(attrs[aimp.key] ?? []), aimp.value];
-                  } else delete attrs[attr.key];
-                  attrs = pruneAttrSelection(attrList, attrs);
-                  patch({ attrs });
-                  close();
-                }}
+          {/* حجم خرید — فقط وقتی واحد مشخص است */}
+          {unit && (
+            <SideFilterBox
+              title={`حجم خرید (حداقل سفارش — ${unitShort(unit)})`}
+              icon={Package}
+              activeCount={draft.moqMin || draft.moqMax ? 1 : 0}
+            >
+              <RangeInputs
+                min={draft.moqMin}
+                max={draft.moqMax}
+                onMin={(v) => patchDraft({ moqMin: v })}
+                onMax={(v) => patchDraft({ moqMax: v })}
+                unit={unit}
               />
-            )}
-          />
-        );
-      })}
-    </div>
+              <MoqChips unit={unit} f={draft} onPick={(pr) => patchDraft({ moqMin: pr.min, moqMax: pr.max })} />
+            </SideFilterBox>
+          )}
+
+          {/* ویژگی‌های تخصصی دستهٔ درفت — گزینه‌های وابسته فقط مرئی‌ها */}
+          {draftVisibleAttrList.map((attr) => {
+            const vis = visibleAttrOptions(attr, draft.attrs);
+            return (
+              <SideFilterBox key={attr.key} title={attr.label} activeCount={(draft.attrs[attr.key] ?? []).length}>
+                {attr.hint && <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">{attr.hint}</p>}
+                {vis.map((opt) => (
+                  <AttrCheckboxRow
+                    key={opt.label}
+                    label={opt.label}
+                    count={attrCount(attr.key, opt.label)}
+                    on={(draft.attrs[attr.key] ?? []).includes(opt.label)}
+                    onClick={() => toggleDraftAttr(attr.key, opt.label)}
+                  />
+                ))}
+                {(draft.attrs[attr.key] ?? []).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => clearDraftAttr(attr.key)}
+                    className="mt-1 w-full rounded-lg border border-dashed px-2 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/5"
+                  >
+                    حذف انتخاب این ویژگی
+                  </button>
+                )}
+              </SideFilterBox>
+            );
+          })}
+
+          {/* مرتب‌سازی — همان گزینه‌ها؛ پیش‌فرض «جدیدترین» (الگوی دیوار) */}
+          <SideFilterBox title="مرتب‌سازی" icon={ArrowUpDown} activeCount={draft.sort !== PF_DEFAULT_SORT ? 1 : 0}>
+            {SORTS.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => patchDraft({ sort: s.key })}
+                className={cn(
+                  'flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-start text-[12px] transition-colors hover:bg-secondary/60',
+                  draft.sort === s.key && 'bg-primary/10 font-bold text-primary',
+                )}
+              >
+                <span>{s.label}</span>
+                {draft.sort === s.key && <BadgeCheck size={14} className="shrink-0 text-primary" />}
+              </button>
+            ))}
+          </SideFilterBox>
+        </div>
+
+        {/* اعمال — عین دیوار: «نمایش N آگهی» با شمارش زندهٔ درفت */}
+        <div className="shrink-0 border-t p-3">
+          <button
+            type="button"
+            onClick={applyForm}
+            className="h-12 w-full rounded-xl bg-primary text-[14px] font-extrabold text-primary-foreground transition-colors hover:bg-primary-deep"
+          >
+            {draftTotal != null && draftTotal > 0 ? `نمایش ${toFa(draftTotal)} آگهی` : 'مشاهدهٔ آگهی‌ها'}
+          </button>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 
   // ─── نوار نتیجه — (دور ۸) یک ردیف تختِ اسکرول‌افقی: چیپ‌های فیلتر فعال +
@@ -1193,12 +1247,12 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
         </button>
       )}
 
-      {/* مرتب‌سازی — (دور ۸) داخل همان ردیف اسکرولی، انتهای لیست افقی؛
-          پیش‌فرض «مرتبط‌ترین» = امتیاز تطابق؛ خود امتیاز نمایش نمی‌یابد */}
+      {/* مرتب‌سازی — داخل همان ردیف اسکرولی، انتهای لیست افقی؛ پیش‌فرض
+          «جدیدترین» (۱۵-۱۲ دور ۲ — الگوی دیوار) */}
       <DualChip
         label="مرتب‌سازی"
         value={sortValue}
-        active={f.sort !== 'related'}
+        active={f.sort !== PF_DEFAULT_SORT}
         icon={ArrowUpDown}
         popClass="w-52"
         panel={(close) => (
@@ -1239,19 +1293,21 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
         {selectedNode ? `خرید و فروش عمده ${selectedNode.name}` : 'خرید و فروش عمده'}
       </h1>
 
-      {/* ═══ زیر-هدر چسبان (دور ۴) — جای نوار «دسته بندی | فروشنده شوید»؛
-          موبایل: نوار فیلتر + نوار نتیجه؛ دسکتاپ (دور ۵): فقط نوار نتیجه —
-          فیلترهای منتخب + شمار + مرتب‌سازی؛ بقیهٔ فیلترها در سایدبار ═══ */}
+      {/* ═══ زیر-هدر چسبان (دور ۲) — جای نوار «دسته بندی | فروشنده شوید»؛
+          موبایل (الگوی دیوار): نوار واحد — «فیلترها» + «سورت» + چیپ‌های فعال؛
+          دسکتاپ: نوار نتیجه — فیلترهای منتخب + مرتب‌سازی؛ بقیه در سایدبار ═══ */}
       <div
         ref={subRef}
         style={headerH != null ? { top: headerH } : undefined}
         className="sticky top-[60px] z-30 -mx-3 border-b bg-background/95 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4 lg:-mx-5 lg:px-5"
       >
-        <div className="lg:hidden">{filterBar}</div>
-        <div className="mt-1.5 lg:mt-0">
-          {resultsBar}
-        </div>
+        <div className="lg:hidden">{mobileBar}</div>
+        <div className="hidden lg:block">{resultsBar}</div>
       </div>
+
+      {/* شیت‌های موبایل — فرم مجتمع فیلتر + سورت (پورتال‌اند؛ جای رندر مهم نیست) */}
+      {mobileFilterForm}
+      {mobileSortSheet}
 
       <div className="grid items-start gap-4 py-3 lg:grid-cols-[276px_minmax(0,1fr)] lg:py-4">
         {/* ═══ سایدبار دسکتاپ (دور ۵) — دسته‌بندی‌ها + همهٔ فیلترها در کادرهای
