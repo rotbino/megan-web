@@ -10,9 +10,11 @@
 #  (تأیید شد: ۶۲,۶۹۸ آگهی + fallback کار می‌کند).
 #  این گام فقط دیتابیس را کاملاً هم‌گام می‌کند تا db pushهای آینده شکست نخورند.
 #
-#  کامیت 1a6b568 (megan-back):
-#   • scripts/backfill-referral-codes.mjs — برای همهٔ کاربرانِ بدونِ کد،
-#     کد یکتای ۵رقمی می‌سازد (ایندکس unique دیگر null تکراری ندارد)
+#  کامیت c44e98d (megan-back) — نسخهٔ v2:
+#   • scripts/backfill-referral-codes.mjs — حالا با فیلتر خام مونگو
+#     ($or: null صریح + $exists:false) همهٔ کاربرانِ بدونِ کد را می‌گیرد؛
+#     قبلاً فیلتر Prisma «null» سندهای «بدون فیلد» را نمی‌دید → «۰ کاربر»
+#     گزارش می‌شد و ایندکس unique روی همان nullها دوباره می‌شکست.
 #   • ثبت‌نام معمولی هم از حالا کد رفرال می‌سازد
 #
 #  اجرا به‌عنوان root در PuTTY. idempotent. ~۵-۱۰ دقیقه.
@@ -26,16 +28,16 @@ DOMAIN=imach.ir
 hdr(){ echo; echo "═══ $* ═══"; }
 echo "### IMACH-STEP8b start: $(date '+%F %T') ###"
 
-hdr '1/3 بک‌اند: pull 1a6b568'
+hdr '1/3 بک‌اند: pull c44e98d'
 cd $BK
 echo "HEAD فعلی: $(git rev-parse --short HEAD)"
 git fetch origin 2>&1 | sed 's/^/  /'
 git reset --hard origin/main 2>&1 | sed 's/^/  /'
-echo "HEAD جدید: $(git rev-parse --short HEAD) (باید 1a6b568 باشد)"
+echo "HEAD جدید: $(git rev-parse --short HEAD) (باید c44e98d باشد)"
 
 hdr '2/3 بک‌فیل کدهای رفرال null'
-# میلیون‌ها نیستند — کاربران بدون کد چند هزار نفرند؛ چند دقیقه طول می‌کشد.
-# اجرای مکرر ایمن است (فقط nullها را می‌گیرد).
+# این‌بار فیلتر خام مونگو است — تعداد واقعی را می‌بیند (نه «۰»).
+# اجرای مکرر ایمن است (فقط nullها/غایب‌ها را می‌گیرد).
 node scripts/backfill-referral-codes.mjs 2>&1 | tail -6 | sed 's/^/  /'
 
 hdr '3/3 prisma db push — این‌بار باید کامل رد شود'
