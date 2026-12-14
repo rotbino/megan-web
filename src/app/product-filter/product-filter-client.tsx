@@ -46,11 +46,11 @@ import {
   type CatalogV2TreeNode,
   type ShippingPayer,
 } from '@/lib/catalog-v2';
+import { parsePfUrl, pfFilters, pfFiltersKey, type PfSsr } from './pf-url';
 import { FILTER_SEARCH_SUBMIT, dispatchFilterSearchSync } from '@/lib/filter-search';
 import { getCities, getProvinces } from '@/lib/mock/api';
 import { useAuth } from '@/lib/mock/auth';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { priceFa, toFa } from '@/lib/format';
@@ -58,6 +58,7 @@ import {
   ActiveChip,
   AttrCheckboxRow,
   CatalogCard,
+  CatalogCardSkeleton,
   CountLabel,
   CategorySheetBody,
   DualChip,
@@ -69,6 +70,7 @@ import {
   RangeSheetBody,
   SearchDropdown,
   SellerCtaCard,
+  SellerCtaTop,
   SideCategories,
   SideFilterBox,
   SORTS,
@@ -77,6 +79,7 @@ import {
   unitShort,
   type FilterState,
 } from './product-filter-parts';
+import type { CatalogV2List } from '@/lib/catalog-v2';
 
 // ─── کامپوننت اصلی ─────────────────────────────────────────────────────────
 
@@ -92,55 +95,41 @@ const sellerTypeAttrOf = (nodeKey: string) => ({
   })),
 });
 
-export function ProductFilterClient() {
+export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
   const sp = useSearchParams();
 
-  /** مقدار اولیهٔ اتریبیوت‌ها از پارامتر a=ctype:برچسب|برچسب,form:برچسب */
-  const parseAttrsParam = (raw: string | null): Record<string, string[]> => {
-    if (!raw) return {};
-    const out: Record<string, string[]> = {};
-    for (const part of raw.split(',')) {
-      const [key, vals] = part.split(':');
-      if (!key || !vals) continue;
-      const list = vals.split('|').filter(Boolean);
-      if (list.length) out[key] = list;
-    }
-    return out;
-  };
-
-  const parseListParam = (raw: string | null): string[] =>
-    raw ? raw.split('|').filter(Boolean) : [];
-
-  /** ورود عمیق ?page=N — لینک سئو/گوگل: صفحه‌های ۲..N بی‌صدا پشت هم لود
-   *  می‌شوند. یک‌بار در مونت خوانده می‌شود (setState-اِول) چون همگام‌ساز URL
+  /** (۱۵-۱۲) ورود عمیق ?page=N — لینک سئو/گوگل: صفحه‌های ۲..N بی‌صدا پشت هم
+   *  لود می‌شوند. یک‌بار در مونت خوانده می‌شود (setState-اِول) چون همگام‌ساز URL
    *  بعد از مونت پارامتر page را بازنویسی می‌کند و خوانش دوباره از sp عمق
    *  ورود را گم می‌کند. */
-  const [initialPage] = useState(() => Math.max(1, Number(sp.get('page')) || 1));
+  const [initialPage] = useState(() => parsePfUrl(sp).page ?? 1);
 
-  const [f, setF] = useState<FilterState>(() => ({
-    nodeKey: sp.get('node') ?? 'all',
-    provinceId: sp.get('province') ? Number(sp.get('province')) : undefined,
-    cityId: sp.get('city') ? Number(sp.get('city')) : undefined,
-    attrs: parseAttrsParam(sp.get('a')),
-    priceMin: sp.get('pmin') ? Number(sp.get('pmin')) : undefined,
-    priceMax: sp.get('pmax') ? Number(sp.get('pmax')) : undefined,
-    moqMin: sp.get('mmin') ? Number(sp.get('mmin')) : undefined,
-    moqMax: sp.get('mmax') ? Number(sp.get('mmax')) : undefined,
-    // (دور ۷) شرایط معامله — st=کشاورز|واردکننده / cheque=1 / comm=1 / cert=1 / ship=1
-    sellerTypes: parseListParam(sp.get('st')),
-    chequeOnly: sp.get('cheque') === '1',
-    commissionOnly: sp.get('comm') === '1',
-    analysisOnly: sp.get('cert') === '1',
-    shippingOnly: sp.get('ship') === '1',
-    // (۲۹-۱۱) هزینهٔ ارسال با خریدار/فروشنده — spay=buyer|seller (با ship=1)
-    shippingPayer: sp.get('spay') === 'buyer' ? 'خریدار' : sp.get('spay') === 'seller' ? 'فروشنده' : undefined,
-    // مرتبط‌ترین = پیش‌فرض (امتیاز تطابق سمت سرور — شهر کاربر + ویژگی‌ها + تازگی)
-    sort: (sp.get('sort') as CatalogV2Sort) || 'related',
-  }));
+  const [f, setF] = useState<FilterState>(() => {
+    // پارس واحد سرور/کلاینت (pf-url.ts) — seed سرور فقط وقتی کار می‌افتد که
+    // کلید فیلترها دقیقاً یکی باشد؛ پس پارس باید عین سرور باشد
+    const s = parsePfUrl(sp);
+    return {
+      nodeKey: s.nodeKey,
+      provinceId: s.provinceId,
+      cityId: s.cityId,
+      attrs: s.attrs,
+      priceMin: s.priceMin,
+      priceMax: s.priceMax,
+      moqMin: s.moqMin,
+      moqMax: s.moqMax,
+      sellerTypes: s.sellerTypes,
+      chequeOnly: s.chequeOnly,
+      commissionOnly: s.commissionOnly,
+      analysisOnly: s.analysisOnly,
+      shippingOnly: s.shippingOnly,
+      shippingPayer: s.shippingPayer,
+      sort: s.sort,
+    };
+  });
   /** عبارت جستجوی فعال — سرچ‌باکس فقط در هدر است (دور ۴)؛ این‌جا با رویداد
    *  FILTER_SEARCH_SUBMIT پر می‌شود و با چیپ جستجو خالی؛ SYNC آن را به هدر
    *  آینه می‌کند. debounce-state حذف شد — اینترِ هدر نتیجهٔ نهایی است. */
-  const [q, setQ] = useState(sp.get('q') ?? '');
+  const [q, setQ] = useState(() => parsePfUrl(sp).q);
 
   /** تغییر هر فیلتر (صفحه در state نیست — اسکرول بی‌نهایت) */
   const patch = (p: Partial<FilterState>) => setF((cur) => ({ ...cur, ...p }));
@@ -168,13 +157,21 @@ export function ProductFilterClient() {
   const { data: tree, isLoading: treeLoading } = useQuery({
     queryKey: ['catalog-v2-tree'],
     queryFn: fetchCatalogV2Tree,
-    staleTime: 60_000,
+    // (۱۵-۱۲) seed از prefetch سرور — درخت فقط با تغییر دسته‌ها عوض می‌شود؛
+    // staleTime بلند یعنی بازدیدها بدون فچ مجدد ۴۱۴KB
+    staleTime: 10 * 60_000,
+    ...(ssr?.tree
+      ? { initialData: ssr.tree, initialDataUpdatedAt: ssr.ts }
+      : {}),
   });
 
   const { data: provinces } = useQuery({
     queryKey: ['catalog-v2-provinces'],
     queryFn: () => getProvinces(),
     staleTime: 10 * 60_000,
+    ...(ssr?.provinces
+      ? { initialData: ssr.provinces, initialDataUpdatedAt: ssr.ts }
+      : {}),
   });
 
   const provinceId = f.provinceId;
@@ -186,28 +183,17 @@ export function ProductFilterClient() {
   });
 
   // ─── لیست بی‌نهایت (عین useInfiniteProducts در product-list) ────────
-  const filters = useMemo(
-    () => ({
-      nodeKey: f.nodeKey,
-      provinceId: f.provinceId,
-      cityId: f.cityId,
-      search: q || undefined,
-      attrs: f.attrs,
-      priceMin: f.priceMin,
-      priceMax: f.priceMax,
-      moqMin: f.moqMin,
-      moqMax: f.moqMax,
-      sellerTypes: f.sellerTypes,
-      chequeOnly: f.chequeOnly,
-      commissionOnly: f.commissionOnly,
-      analysisOnly: f.analysisOnly,
-      shippingOnly: f.shippingOnly,
-      shippingPayer: f.shippingOnly ? f.shippingPayer : undefined,
-      sort: f.sort,
-      perPage: PER_PAGE,
-    }),
-    [f, q],
-  );
+  /** ساخت کلید فیلترها با منبع واحد pf-url — seed سرور را می‌سازد و می‌سنجد */
+  const filters = useMemo(() => pfFilters({ ...f, q }, PER_PAGE), [f, q]);
+
+  /** (۱۵-۱۲) seed سرور فقط وقتی معتبر است که فیلترهای فعلی == فیلترهای
+   *  prefetch شده باشند (ورود عمیق از همان URL)؛ تغییر هر فیلتر = کلید جدید
+   *  = فچ عادی. مهمان seed را فوراً می‌بیند؛ بینندهٔ واردشده پس از مونت با
+   *  keepPreviousData کارت‌ها را حین ری‌فچ شخصی‌سازی حفظ می‌کند. */
+  const ssrList =
+    ssr?.list instanceof Object && ssr.list.items && ssr.filtersKey === pfFiltersKey({ ...f, q }, PER_PAGE)
+      ? (ssr.list as CatalogV2List)
+      : undefined;
 
   const { data, isLoading, isFetching, isFetchingNextPage, fetchNextPage, hasNextPage, isError, refetch, error } =
     useInfiniteQuery({
@@ -216,12 +202,25 @@ export function ProductFilterClient() {
       queryFn: ({ pageParam }: { pageParam: number }) =>
         fetchCatalogV2List({ ...filters, page: pageParam }),
       initialPageParam: 1,
-      getNextPageParam: (lastPage) =>
-        lastPage.page < lastPage.pageCount ? lastPage.page + 1 : undefined,
+      // (۱۵-۱۲) گارد پیشروی صفحه: اگر پاسخِ سرور صفحه‌ای عقب‌تر از درخواست
+      // برگرداند (کش معیوب/ناسازگاری)، حلقهٔ بی‌نهایتِ «همان صفحه را دوباره
+      // بخواه» نمی‌سازد — hasNextPage خاموش می‌شود و اسکرول محترمانه متوقف
+      getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+        lastPage.page < lastPage.pageCount && lastPage.page >= (lastPageParam as number)
+          ? lastPage.page + 1
+          : undefined,
       placeholderData: keepPreviousData,
-      staleTime: 60_000,
+      // هم‌قدم با TTL کش سرور (۵ دقیقه) — نه ۶۰ ثانیه؛ بازدیدهای تکراری فچ نمی‌زنند
+      staleTime: 5 * 60_000,
+      ...(ssrList
+        ? {
+            initialData: { pages: [ssrList], pageParams: [1] },
+            initialDataUpdatedAt: ssr!.ts,
+          }
+        : {}),
       // (۱۴-۱۲ باگ گلابی) خطای شبکه/سرور سه‌بار پشت‌سرهم دنبال می‌شود؛
-      // fetch مرورگر پیش‌فرضِ بدون abort همان retry همینجا را می‌سازد
+      // (۱۵-۱۲) سقف ۲۰ ثانیه‌ای fetch کاتالوگ «آویزان‌شدن بی‌پایان روی
+      // شبکهٔ لرزان» را به خطای قابل-retry تبدیل می‌کند (در catalog-v2.ts)
       retry: 3,
       retryDelay: 1200,
     });
@@ -414,6 +413,26 @@ export function ProductFilterClient() {
   );
 
   const uShort = unitShort(unit);
+
+  /** (۱۵-۱۲ سرعت سوئیچ دسته) هاور روی ردیف‌های درخت سایدبار، بعد از ۳۰۰ms
+   *  سکون، همان فیلترها با nodeKey هاورشده را یک‌بار فچ می‌کند تا کش سرد
+   *  بک‌اند (~۵ث) حین هاور گرم شود و کلیکِ بعدی ~۱ثانیه‌ای باشد. fire-and-forget؛
+   *  هم‌زمان فقط یک گرم‌کردن؛ خطا بی‌صدا (تجربهٔ اصلی تغییری نمی‌کند). */
+  const warmTimer = useRef<number | undefined>(undefined);
+  const warmBusy = useRef(false);
+  const warmNode = (key: string) => {
+    if (key === f.nodeKey) return;
+    window.clearTimeout(warmTimer.current);
+    warmTimer.current = window.setTimeout(() => {
+      if (warmBusy.current) return;
+      warmBusy.current = true;
+      fetchCatalogV2List({ ...pfFilters({ ...f, q }, PER_PAGE), nodeKey: key, page: 1 })
+        .catch(() => {})
+        .finally(() => {
+          warmBusy.current = false;
+        });
+    }, 300);
+  };
 
   const resetFilters = () => {
     patch({
@@ -623,6 +642,10 @@ export function ProductFilterClient() {
   //      مستقل با نوار نامرئی دارد و به زیر-هدر می‌چسبد ───────────────────
   const sidebar = (
     <div className="space-y-2.5">
+      {/* «فروشنده شوید» — فشرده، بالای سایدبار (خواستهٔ مالک ۱۵-۱۲): جای
+          نوار زیر هدر که در این صفحه حذف شده؛ بدون شلوغی، یک ردیف */}
+      <SellerCtaTop />
+
       {/* دسته‌بندی‌ها — دریل‌شونده، بدون بولد (دور ۵) */}
       <SideFilterBox title="دسته‌بندی‌ها" icon={Layers}>
         <SideCategories
@@ -630,6 +653,7 @@ export function ProductFilterClient() {
           loading={treeLoading}
           selected={f.nodeKey}
           onSelect={(k) => patch({ nodeKey: k })}
+          onWarm={warmNode}
         />
       </SideFilterBox>
 
@@ -828,8 +852,6 @@ export function ProductFilterClient() {
         );
       })}
 
-      {/* دعوت فروشنده با تصویر (دور ۴) */}
-      <SellerCtaCard />
     </div>
   );
 
@@ -1252,7 +1274,7 @@ export function ProductFilterClient() {
           {isLoading && !data ? (
             <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} className="h-72 rounded-xl" />
+                <CatalogCardSkeleton key={i} />
               ))}
             </div>
           ) : isError && items.length === 0 ? (

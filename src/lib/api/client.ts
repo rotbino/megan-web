@@ -118,6 +118,9 @@ export interface ApiFetchOptions {
   auth?: boolean | 'optional';
   /** 401 → یک‌بار رفرش و تکرار (پیش‌فرض روشن) */
   retryOn401?: boolean;
+  /** (۱۵-۱۲) سقف زمان انتظار پاسخ (ms) — فچ معلق روی شبکهٔ لرزان دیگر
+  *  بی‌پایان نمی‌ماند و به خطای قابل-retry تبدیل می‌شود؛ پیش‌فرض بی‌سقف */
+  timeoutMs?: number;
 }
 
 /** الحاق مسیر بدون اسلش تکراری — apiBase بدون / پایان می‌یابد، path ممکن است با / شروع شود */
@@ -138,6 +141,13 @@ export async function apiFetch<T>(path: string, body?: unknown, opts: ApiFetchOp
     },
     body: JSON.stringify(body ?? {}),
     cache: 'no-store',
+    // (۱۵-۱۲) سقف اختیاری — همان الگوی upload؛ فچ «آویزان بی‌پایان» (بای
+    //  گاهی علت لودنشدن صفحه روی موبایل) به AbortError قابل-retry تبدیل می‌شود
+    ...(opts.timeoutMs &&
+    typeof AbortSignal !== 'undefined' &&
+    typeof AbortSignal.timeout === 'function'
+      ? { signal: AbortSignal.timeout(opts.timeoutMs) }
+      : {}),
   });
 
   // 401 → رفرش تک‌پرواز + یک تکرار (برای optional: توکن مرده نباید صفحهٔ عمومی
