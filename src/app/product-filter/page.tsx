@@ -144,7 +144,7 @@ export async function generateMetadata({
   }
 
   const title = nodeName
-    ? `خرید و فروش عمده ${nodeName} | قیمت روز ${nodeName} از تولیدکننده — ایمچ`
+    ? `خرید و فروش عمده ${nodeName} | قیمت روز ${nodeName} از تولیدکننده`
     : state.q
       ? `جستجوی «${state.q}» در بازار عمده ایمچ`
       : 'خرید و فروش عمده | بازار B2B ایمچ';
