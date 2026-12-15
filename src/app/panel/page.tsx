@@ -61,21 +61,6 @@ function MenuRow({
   );
 }
 
-/** آیتم منوی افقی — الگوی top-menu پاسکال: دایرهٔ آیکون + برچسب زیرش */
-function QuickTile({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType }) {
-  return (
-    <Link
-      href={href}
-      className="group flex h-full flex-col items-center justify-center gap-2 rounded-md py-3 transition-colors hover:bg-secondary/50"
-    >
-      <span className="grid size-11 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-primary">
-        <Icon size={20} />
-      </span>
-      <span className="text-xs">{label}</span>
-    </Link>
-  );
-}
-
 export default function PanelDashboard() {
   const { data: profile } = usePanelProfile();
   const { data: myPackage } = useMyPackage();
@@ -102,6 +87,8 @@ export default function PanelDashboard() {
   /** سه‌تای مهم خریدار — افقی بالای منوی عمودی، فقط موبایل (خواسته مالک دور ۱۵).
    *  ۸-۱۱: «دفتر خرید» حذف شد — تب دومِ «درخواست‌های خرید من» شد؛ کاشیِ آن
    *  هم گویاتر شد و مستقیم همان صفحه را باز می‌کند. */
+  /** سه‌تای مهم خریدار — درون منوی عمودی (خواستهٔ مالک ۱۳-۱۲: کاشی‌های
+   *  افقی حذف شدند — جداگانه در منوی افقی نباشند؛ گویاتر و در چشم). */
   const buyerQuick = [
     { href: '/panel/my-requests', label: 'درخواست‌های خرید من', icon: FileText },
     { href: '/panel/saved', label: 'سرنخ‌های خرید', icon: Bookmark },
@@ -205,17 +192,19 @@ export default function PanelDashboard() {
         <RoleSwitcher />
       </PanelCard>
 
-      {/* منوی افقی سه‌تای مهم — فقط موبایل خریدار (خواسته مالک دور ۱۵: «مثل
-          پاسکال بصورت افقی بالای منوی عمودی بزار که جلوی چشم باشن») */}
-      {isBuyer && (
-        <PanelCard className="mt-3 p-0 lg:hidden">
-          <div className="grid grid-cols-3">
-            {buyerQuick.map(({ href, label, icon }) => (
-              <QuickTile key={href} href={href} label={label} icon={icon} />
-            ))}
-          </div>
-        </PanelCard>
-      )}
+      {/* منوی نقش — فقط موبایل (دسکتاپ: سایدبار)؛ بدون برچسب (دور ۱۶).
+       *  خریدار: دو مورد مهم (درخواست‌های خرید + سرنخ‌ها) همان‌جا در منوی
+       *  عمودی می‌آیند — بالاتر از بقیه (خواستهٔ مالک ۱۳-۱۲). */}
+      <PanelCard className="mt-3 p-0 lg:hidden">
+        <nav className="divide-y divide-border/70 px-4 pb-2 pt-1" aria-label="منوی پنل">
+          {isBuyer && buyerQuick.map(({ href, label, icon }) => (
+            <MenuRow key={href} href={href} label={label} icon={icon} />
+          ))}
+          {roleMenu.map(({ href, label, icon }) => (
+            <MenuRow key={href} href={href} label={label} icon={icon} />
+          ))}
+        </nav>
+      </PanelCard>
 
       {/* کیف پول — فقط موبایل (دسکتاپ: سایدبار). دور ۱۶: هر دو نقش —
           آینهٔ سایدبار. کاشی ساده بی‌رنگ (دور ۱۵) */}

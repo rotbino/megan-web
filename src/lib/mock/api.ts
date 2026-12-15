@@ -27,6 +27,8 @@ interface RawTaxonomyNode {
   icon?: string;
   /** مثال «نوع کالا» — فقط برگ‌ها (۲۷-۱۱)؛ میراث example پاسکال + مثال‌های B2B */
   example?: string;
+  /** (۱۴-۱۲) واحد فروش غالب گره — فرم ثبت/ویرایش آگهی نشانش می‌دهد */
+  unit?: string;
   count: number;
   children?: RawTaxonomyNode[];
 }
@@ -57,7 +59,10 @@ const toCategoryV2 = (c: RawTaxonomyNode): Category => ({
   count: c.count,
   icon: c.icon,
   example: c.example,
-  unit: '',
+  /** (۱۴-۱۲) واحد غالب گره از بک‌اند — اگر بک‌اند (هنوز) واحد نداده،
+   *  undefined می‌گذاریم نه '' تا ?? fallback مصرف‌کننده‌ها («کیلوگرم»)
+   *  واقعاً کار کند — '' هم falsy-خالی است و ?? آن را نمی‌گیرد */
+  unit: c.unit || undefined,
   min: 0,
   parentId: null,
   score: c.count,

@@ -5,6 +5,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { ReferralCapture } from "@/components/shared/referral-capture";
 import { PresenceProvider } from "@/components/shared/presence-provider";
 import { PageViewPing } from "@/components/shared/page-view-ping";
+import { GoogleTagManager } from "@/components/shared/google-tag-manager";
 import { BaseDataProvider } from "@/lib/base-data";
 import { getCategoryTreeSSR, getProvincesSSR } from "@/lib/mock/api";
 import { SITE_URL } from "@/lib/site";
@@ -101,6 +102,8 @@ export default async function RootLayout({
             هیچ فلشِ سفید دیده نشود؛ کلاس/استایل روی <html> با suppressHydrationWarning
             پوشش داده شده است. پیاده‌سازی واحد پالت داخل خود اسکریپت است. */}
         <script id="theme-boot" dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        {/* Google Tag Manager (GTM-TRT5W3J3) — یک‌جا برای همهٔ صفحات */}
+        <GoogleTagManager />
         <Providers>
           <BaseDataProvider tree={tree ?? undefined} provinces={provinces ?? undefined}>
             <div className="flex min-h-screen flex-col">{children}</div>

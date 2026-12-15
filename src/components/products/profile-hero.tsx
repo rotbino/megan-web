@@ -82,7 +82,7 @@ export function ProfileHero({
   /** بازگشت — فلش راست‌گرد (قانون RTL)؛ ورود مستقیم → همه آگهی‌ها */
   const goBack = () => {
     if (typeof window !== 'undefined' && window.history.length > 1) router.back();
-    else router.push('/product-list');
+    else router.push('/product-filter');
   };
 
   return (

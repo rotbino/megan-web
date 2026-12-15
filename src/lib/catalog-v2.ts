@@ -248,9 +248,11 @@ export interface CatalogV2List {
 
 // ─── فراخوانی‌ها ────────────────────────────────────────────────────────────
 
-/** درخت عمیق v2 + شمار آگهی confirmed هر گره (کش مشترک React Query) */
+/** درخت عمیق v2 + شمار آگهی confirmed هر گره (کش مشترک React Query).
+ *  (۱۵-۱۲) سقف ۲۵ ثانیه — پاسخ ۴۱۴KB روی موبایل کند است اما بی‌پایان آویزان
+ *  نمی‌ماند؛ خطا به retry کوئری می‌رسد و در نهایت «تلاش دوباره» صادقانه */
 export async function fetchCatalogV2Tree(): Promise<CatalogV2Tree> {
-  return apiFetch<CatalogV2Tree>('/catalog/v2/getTree', {}, { auth: false });
+  return apiFetch<CatalogV2Tree>('/catalog/v2/getTree', {}, { auth: false, timeoutMs: 25_000 });
 }
 
 /** آگهی‌های confirmed روی دستهٔ جدید — گره/شهر/جستجو/اتریبیوت/بازه‌ها/سورت + فاست‌ها
@@ -270,7 +272,9 @@ export async function fetchCatalogV2List(filters: CatalogV2Filters = {}): Promis
       // (۲۹-۱۱) رادیوی «هزینه ارسال با خریدار/فروشنده» — فقط با ارسال‌دار
       shippingPayer: filters.shippingPayer || undefined,
     },
-    { auth: 'optional' },
+    // (۱۵-۱۲) سقف ۲۰ ثانیه — کوئری سرد بک‌اند ~۵-۸ث است؛ ۲۰ث حاشیهٔ کافی است
+    // و فچِ معلقِ بی‌پایان (عامل اصلی «اصلا لود نمی‌شود») را به retry می‌سپارد
+    { auth: 'optional', timeoutMs: 20_000 },
   );
 }
 

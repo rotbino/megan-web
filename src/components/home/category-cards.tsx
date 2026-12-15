@@ -31,7 +31,9 @@ export function CategoryCards() {
           {cats.map((c) => (
             <Link
               key={c.id}
-              href={`/product-list/category/${c.slug}`}
+              /* (۱۳-۱۲ خواستهٔ مالک) کلیک دسته‌ها → صفحهٔ فیلتر پیشرفتهٔ همان
+                 دسته (?node=key) — slug == key در تاکسونومی v2 */
+              href={`/product-filter?node=${encodeURIComponent(c.key ?? c.slug)}`}
               className="group flex flex-col items-center"
               aria-label={c.categoryName}
             >

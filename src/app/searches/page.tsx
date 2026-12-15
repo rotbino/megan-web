@@ -19,6 +19,7 @@ import {
   type SearchPhrase,
 } from '@/lib/search-universe';
 import { SITE_URL } from '@/lib/site';
+import { resolveCityByName } from '@/lib/city-resolver';
 
 /** عنوان صفحه (خواستهٔ مالک) — بدون پاراگراف توضیحی اضافه */
 const PAGE_TITLE = 'ورودی ها و جستجوهای کاربران از گوگل';
@@ -115,6 +116,18 @@ export default async function SearchesPage({ searchParams }: Props) {
   const filtered = filterUniverse(universe, { root, city, intent, q });
   filtered.sort((a, b) => countOf(b) - countOf(a) || (a.phrase < b.phrase ? -1 : a.phrase > b.phrase ? 1 : 0));
   const { items, page: safePage, pageCount } = paginate(filtered, page);
+
+  // (۱۵-۱۲ دور ۲) شهرهای این صفحه → id برای لینک مستقیم به
+  // /product-filter?q&city&province (resolveCityByName کش پروسه‌ای دارد —
+  // همهٔ شهرها با همان یک فراخوانی کش‌شده حل می‌شوند)
+  const cityInfo = new Map<string, { id: number; provinceId: number } | null>();
+  for (const p of items) {
+    if (p.city && !cityInfo.has(p.city)) {
+      const c = await resolveCityByName(p.city).catch(() => null);
+      cityInfo.set(p.city, c ? { id: c.id, provinceId: c.provinceId } : null);
+    }
+  }
+  const infoOf = (p: SearchPhrase) => (p.city ? cityInfo.get(p.city) ?? null : null);
 
   // دسته‌های ریشه برای فیلتر — از دادهٔ زنده
   const roots = [...new Set(leaves.map((l) => l.root))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -238,7 +251,7 @@ export default async function SearchesPage({ searchParams }: Props) {
                   {items.map((p) => (
                     <li key={p.phrase}>
                       <Link
-                        href={phraseUrl(p)}
+                        href={phraseUrl(p, infoOf(p))}
                         className="flex items-center justify-between gap-2.5 rounded-md px-2.5 py-1.5 transition-colors hover:bg-accent/60"
                         title={p.phrase}
                       >
@@ -317,7 +330,7 @@ export default async function SearchesPage({ searchParams }: Props) {
           itemListElement: items.slice(0, 100).map((p, i) => ({
             '@type': 'ListItem',
             position: (safePage - 1) * SEARCH_PAGE_SIZE + i + 1,
-            url: `${SITE_URL}${phraseUrl(p)}`,
+            url: `${SITE_URL}${phraseUrl(p, infoOf(p))}`,
             name: p.phrase,
           })),
         }}

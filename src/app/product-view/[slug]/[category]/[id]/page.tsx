@@ -178,8 +178,9 @@ export default async function ProductViewPage({ params }: Props) {
   const catTree = await getCategoryTreeSSR(3600);
   const catPath = catTree && product.v2Key ? findCategoryPath(catTree, product.v2Key) : null;
 
+  // (۱۵-۱۲ دور ۲) breadcrumbها مستقیم به همان دسته در فیلتر پیشرفته — slug == key v2
   const categoryHref = (nameOrSlug: string) =>
-    `/product-list/category/${encodeURIComponent(nameOrSlug)}`;
+    `/product-filter?node=${encodeURIComponent(nameOrSlug)}`;
 
   interface Crumb {
     name: string;
@@ -200,7 +201,7 @@ export default async function ProductViewPage({ params }: Props) {
     });
   } else {
     // آگهی بدون نگاشت v2 — مسیر قدیمی باسکول (فالبک امن)
-    crumbs.push({ name: 'همه دسته ها', href: '/product-list' });
+    crumbs.push({ name: 'همه دسته ها', href: '/product-filter' });
     crumbs.push({ name: product.categoryName, href: categoryHref(product.categoryName) });
     crumbs.push({ name: product.subCategoryName, href: categoryHref(product.subCategoryName) });
   }

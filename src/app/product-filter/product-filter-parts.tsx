@@ -43,16 +43,17 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { priceFa, stockFa, timeAgoFa, toFa } from '@/lib/format';
+import { priceFa, stockFa, toFa } from '@/lib/format';
 import { useAuth } from '@/lib/mock/auth';
 import { getCities } from '@/lib/mock/api';
 import { chainOf } from '@/lib/catalog-v2';
 import type { City, Province } from '@/lib/types';
 import type { CatalogV2Attr, CatalogV2AttrOption, CatalogV2Row, CatalogV2Sort, CatalogV2TreeNode } from '@/lib/catalog-v2';
+import { PF_PER_PAGE } from './pf-url';
 
 // ─── ثابت‌ها و ابزارهای نمایش ────────────────────────────────────────────────
 
-export const PER_PAGE = 24;
+export const PER_PAGE = PF_PER_PAGE;
 
 /** مرتبط‌ترین (پیش‌فرض) = امتیاز تطابق سمت سرور؛ امتیاز خودش هرگز نمایش نمی‌یابد */
 export const SORTS: { key: CatalogV2Sort; label: string }[] = [
@@ -511,11 +512,14 @@ export function SideCategories({
   loading,
   selected,
   onSelect,
+  onWarm,
 }: {
   tree?: CatalogV2TreeNode[];
   loading?: boolean;
   selected: string;
   onSelect: (key: string) => void;
+  /** (۱۵-۱۲) گرم‌کردن کش بک‌اند با هاور — سوئیچ دستهٔ سرد ~۵ث را به ~۱ث می‌رساند */
+  onWarm?: (key: string) => void;
 }) {
   const chain = useMemo(() => chainOf(tree, selected), [tree, selected]);
 
@@ -543,6 +547,7 @@ export function SideCategories({
                 count={root.count}
                 active={selected === root.key}
                 onClick={() => onSelect(root.key)}
+                onWarm={onWarm ? () => onWarm(root.key) : undefined}
                 icon={Icon ? <Icon size={14} className="shrink-0 text-primary" /> : undefined}
               />
               {!!root.children?.length && (
@@ -589,6 +594,7 @@ export function SideCategories({
           count={focus.count}
           active={false}
           onClick={() => onSelect(focus.key)}
+          onWarm={onWarm ? () => onWarm(focus.key) : undefined}
         />
       )}
 
@@ -601,6 +607,7 @@ export function SideCategories({
               count={child.count}
               active={selected === child.key}
               onClick={() => onSelect(child.key)}
+              onWarm={onWarm ? () => onWarm(child.key) : undefined}
               depth={1}
             />
             {!!child.children?.length && (
@@ -626,6 +633,7 @@ export function TreeRow({
   count,
   active,
   onClick,
+  onWarm,
   icon,
   depth = 0,
   allLabel,
@@ -634,6 +642,8 @@ export function TreeRow({
   count: number;
   active: boolean;
   onClick: () => void;
+  /** هاور روی این ردیف → گرم‌کردن کش سرور برای سوئیچ سریع (۱۵-۱۲) */
+  onWarm?: () => void;
   icon?: ReactNode;
   depth?: number;
   allLabel?: boolean;
@@ -642,6 +652,7 @@ export function TreeRow({
     <button
       type="button"
       onClick={onClick}
+      onMouseEnter={onWarm}
       style={{ paddingInlineStart: 6 + depth * 14 }}
       className={cn(
         'flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pe-2 text-start text-[12px] transition-colors',
@@ -667,16 +678,20 @@ export function TreeRow({
 
 // ─── بدنه‌های شیت موبایل ───────────────────────────────────────────────────
 
-/** شیت دسته‌بندی — دریل چندسطحی با breadcrumb و شمار؛ ارتفاع ثابت (شیت ۷۰٪)
- *  + اسکرول عمودی مستقل — ورود به هر سطح ارتفاع را عوض نمی‌کند (خواستهٔ مالک ۲۸-۱۱ دور ۳) */
-export function CategorySheetBody({
+/** دریل چندسطحی دسته‌ها — بدنهٔ مشترک شیت دسته‌بندی (تمام‌قد) و فرم فیلتر
+ *  مجتمع موبایل (۱۵-۱۲ دور ۲، compact — داخل سکشن، اسکرول کوتاه). onPick در
+ *  هر دو فقط کلید را می‌دهد؛ بستن/اعمال کار فراخواننده است. */
+export function CategoryDrill({
   tree,
   selected,
   onPick,
+  compact = false,
 }: {
   tree?: CatalogV2TreeNode[];
   selected: string;
   onPick: (key: string) => void;
+  /** حالت فشرده داخل فرم فیلتر — ارتفاع سقف‌دار به‌جای پرکردن شیت */
+  compact?: boolean;
 }) {
   const [path, setPath] = useState<string[]>([]);
   const nodesAt = (keys: string[]): CatalogV2TreeNode[] => {
@@ -694,13 +709,12 @@ export function CategorySheetBody({
   const level = nodesAt(path);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <SheetHeader className="shrink-0 px-4 pt-4 pb-1 text-start">
-        <SheetTitle className="text-[14px]">{current ? current.name : 'همهٔ دسته‌بندی‌ها'}</SheetTitle>
-        <SheetDescription className="text-[11px]">
-          تا خودِ کالا — شمار آگهی هر شاخه کنارش است.
-        </SheetDescription>
-      </SheetHeader>
+    <div className={cn('flex min-h-0 flex-1 flex-col', compact && 'flex-none')}>
+      {!compact && (
+        <p className="shrink-0 px-1 pb-1 text-[10.5px] font-bold text-muted-foreground">
+          {current ? current.name : 'همهٔ دسته‌بندی‌ها'}
+        </p>
+      )}
 
       {/* breadcrumb دریل */}
       <div className="flex shrink-0 flex-wrap gap-1.5 px-4 pb-2">
@@ -730,15 +744,18 @@ export function CategorySheetBody({
         <button
           type="button"
           onClick={() => onPick(current.key)}
-          className="mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2.5 text-[12px] font-bold text-primary"
+          className={cn(
+            'mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2.5 text-[12px] font-bold text-primary',
+            compact && 'mx-1',
+          )}
         >
           <ChevronLeft size={15} />
-          <span>مشاهدهٔ آگهی‌های {current.name}</span>
+          <span>{compact ? `انتخاب ${current.name}` : `مشاهدهٔ آگهی‌های ${current.name}`}</span>
           <span className="ms-auto rounded-full bg-white px-2 py-0.5 text-[10px]">{toFa(current.count)} آگهی</span>
         </button>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className={cn('min-h-0 flex-1 overflow-y-auto', compact && 'max-h-56 flex-none')}>
         {level.map((n) => (
           <button
             key={n.key}
@@ -750,6 +767,7 @@ export function CategorySheetBody({
             className={cn(
               'flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-secondary/40',
               selected === n.key && 'bg-primary/10',
+              compact && 'px-2 py-2.5',
             )}
           >
             <Layers size={16} className="shrink-0 text-muted-foreground" />
@@ -770,6 +788,30 @@ export function CategorySheetBody({
           <div className="p-4 text-center text-[12px] text-muted-foreground">درخت دسته‌بندی در حال بارگذاری…</div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** شیت دسته‌بندی (شیت ۷۰٪ خودش) — سربرگ + دریل مشترک؛ ارتفاع ثابت و اسکرول
+ *  عمودی مستقل — ورود به هر سطح ارتفاع را عوض نمی‌کند (خواستهٔ مالک ۲۸-۱۱ دور ۳) */
+export function CategorySheetBody({
+  tree,
+  selected,
+  onPick,
+}: {
+  tree?: CatalogV2TreeNode[];
+  selected: string;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <SheetHeader className="shrink-0 px-4 pt-4 pb-1 text-start">
+        <SheetTitle className="text-[14px]">همهٔ دسته‌بندی‌ها</SheetTitle>
+        <SheetDescription className="text-[11px]">
+          تا خودِ کالا — شمار آگهی هر شاخه کنارش است.
+        </SheetDescription>
+      </SheetHeader>
+      <CategoryDrill tree={tree} selected={selected} onPick={onPick} />
     </div>
   );
 }
@@ -1292,26 +1334,53 @@ export function SellerCtaCard({ className }: { className?: string }) {
   );
 }
 
-// ─── کارت آگهی — موبایل: افقی دیواری؛ دسکتاپ: عمودی گریدی ─────────────────
+// ─── کارت آگهی — مینیمال (۱۵-۱۲ خواستهٔ مالک) ────────────────────────────
 
+/** اسکلتون کارت — هم‌شکل کارت واقعی: عکس + عنوان + قیمت + متا؛ نه مکعب خام
+ *  (انتظار قابل‌درک، بدون پرش چیدمان). عینِ گرید اصلی همین کلاس‌ها را دارد. */
+export function CatalogCardSkeleton() {
+  return (
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card">
+      <div className="aspect-[5/3] w-full shrink-0 animate-pulse bg-muted" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
+        <div className="h-3.5 w-4/5 animate-pulse rounded bg-muted" />
+        <div className="h-3 w-3/5 animate-pulse rounded bg-muted" />
+        <div className="mt-auto space-y-1.5 border-t pt-2">
+          <div className="h-7 w-full animate-pulse rounded-md bg-muted" />
+          <div className="h-2.5 w-2/3 animate-pulse rounded bg-muted" />
+        </div>
+        <div className="flex items-center gap-1 border-t pt-1.5">
+          <div className="h-2.5 w-16 animate-pulse rounded bg-muted" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * کارت آگهی — مینیمال و خلوتر (خواستهٔ مالک ۱۵-۱۲: «کارتها کمی شلوغ‌اند»؛
+ * الگو از کارت‌های /product-list ولی نه همه‌چیزش). حذف‌شده‌ها: خط دستهٔ کالا،
+ * ویژگی‌های تخصصی/آزاد، تاریخ آپدیت و نام فروشنده. مانده‌ها: عکس (+نردبان)،
+ * عنوان، بج‌های شرایط معامله (فقط اگر داده باشد)، قیمت/موجودی، دکمهٔ
+ * «مشاهده قیمت» کم‌گردِ قاب‌دار، و شهر قرمز غلیظ + تیک احراز هویت.
+ */
 export function CatalogCard({ row }: { row: CatalogV2Row }) {
   const { user, requireAuth } = useAuth();
-  const attrPairs = Object.entries(row.resolved_attrs ?? {});
-  const leaf = row.v2_path[row.v2_path.length - 1] ?? '';
 
   return (
     <Link
       href={`/product-view/-/-/${row.id}`}
-      className="group flex min-w-0 gap-3 rounded-xl border bg-card p-2.5 transition-shadow hover:shadow-md lg:flex-col lg:gap-0 lg:p-0"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md"
     >
-      {/* عکس */}
-      <div className="relative size-[104px] shrink-0 overflow-hidden rounded-lg bg-muted lg:size-auto lg:aspect-[4/3] lg:rounded-b-none lg:rounded-t-xl">
+      {/* ── عکس — تمام‌عرض، نسبت ثابت؛ لِیزی‌لود + دکودینگ غیرمسدودکننده ── */}
+      <div className="relative aspect-[5/3] w-full shrink-0 overflow-hidden bg-muted">
         {row.photo ? (
           <img
             src={row.photo}
             alt={row.product_name}
-            className="size-full object-cover"
+            className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             loading="lazy"
+            decoding="async"
           />
         ) : (
           <div className="grid size-full place-items-center text-muted-foreground/30">
@@ -1325,32 +1394,14 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
         )}
       </div>
 
-      {/* بدنه */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 lg:w-full lg:gap-1.5 lg:p-3">
-        <h3 className="line-clamp-2 min-h-[2.6em] text-[12.5px] font-semibold leading-relaxed lg:text-[13px]">
+      {/* ── بدنه ── */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
+        <h3 className="line-clamp-2 min-h-[2.6em] text-[12.5px] font-semibold leading-relaxed">
           {row.product_name}
         </h3>
 
-        {leaf && (
-          <p className="truncate text-[10px] text-muted-foreground">
-            <b className="font-bold text-foreground/70">{leaf}</b>
-            <span className="mx-1 text-muted-foreground/40">·</span>
-            {row.v2_path.slice(0, -1).join(' ‹ ')}
-          </p>
-        )}
-
-        {attrPairs.length > 0 && (
-          <p className="truncate text-[10.5px] text-muted-foreground">
-            {attrPairs
-              .slice(0, 3)
-              .map(([k, v]) => (
-                <b key={k} className="font-bold text-foreground/70">{v}</b>
-              ))
-              .reduce<ReactNode[]>((acc, el, i) => (i === 0 ? [el] : [...acc, ' · ', el]), [])}
-          </p>
-        )}
-
-        {/* (۲۸-۱۱ دور ۵؛ ۲۹-۱۱) بج شرایط معامله — نوع فروشنده/گواهی/ارسال بار؛ خالی = هیچ */}
+        {/* (۲۸-۱۱ دور ۵؛ ۲۹-۱۱) بج شرایط معامله — نوع فروشنده/گواهی/ارسال بار؛
+            فقط وقتی داده باشد رندر می‌شود تا کارتِ ساده واقعاً ساده بماند */}
         {(row.seller_type || row.has_analysis || row.shipping || row.commission_sale) && (
           <p className="flex flex-wrap items-center gap-1">
             {row.seller_type && (
@@ -1376,26 +1427,12 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
           </p>
         )}
 
-        {/* (دور ۷) ویژگی‌های آزادِ واقعیِ آگهی (ایمپورت باسکول: «تعداد در بسته»…)
-            با برچسب خودشان — دادهٔ واقعیِ آماده، نه ساختگی */}
-        {Object.entries(row.extra_attrs ?? {}).length > 0 && (
-          <p className="truncate text-[10.5px] text-muted-foreground">
-            {Object.entries(row.extra_attrs ?? {})
-              .slice(0, 3)
-              .map(([k, v]) => (
-                <span key={k}>
-                  <b className="font-bold text-foreground/70">{k}:</b> {v}
-                </span>
-              ))
-              .reduce<ReactNode[]>((acc, el, i) => (i === 0 ? [el] : [...acc, ' · ', el]), [])}
-          </p>
-        )}
-
-        {/* قیمت — پشت ورود، مثل کل سایت */}
-        <div className="mt-auto pt-1 lg:pt-1.5">
+        {/* ── قیمت/موجودی — دکمهٔ «مشاهده قیمت» از الگوی product-list:
+              قاب‌دار + گوشه‌های کم‌گرد (خواستهٔ مالک ۱۵-۱۲: «خیلی گِرده بود») ── */}
+        <div className="mt-auto border-t pt-2">
           {user ? (
             row.min_sale_price > 0 ? (
-              <p className="text-[13px] font-extrabold lg:text-[13.5px]">
+              <p className="text-[13px] font-extrabold">
                 {priceFa(row.min_sale_price)}{' '}
                 <small className="text-[9.5px] font-normal text-muted-foreground">
                   تومان / {row.unit}
@@ -1411,32 +1448,64 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
                 e.preventDefault();
                 requireAuth('price');
               }}
-              className="inline-flex h-7 items-center rounded-lg bg-primary px-3 text-[11px] font-bold text-primary-foreground"
+              className="flex h-9 w-full items-center justify-center rounded-md border-[1.5px] border-primary bg-card text-[11.5px] font-bold text-primary transition-colors hover:bg-primary-soft hover:text-primary-deep"
             >
               مشاهده قیمت
             </button>
           )}
-          <p className="mt-0.5 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-[10px] text-muted-foreground">
             {stockFa(row.stock, row.unit)}
             {row.min_sale_amount > 0 && ` · حداقل ${toFa(row.min_sale_amount)} ${row.unit}`}
           </p>
         </div>
 
-        {/* متا */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t pt-1.5 text-[10px] text-muted-foreground lg:mt-1">
-          <span className="inline-flex items-center gap-1">
-            <MapPin size={10} /> {row.city_name}
-          </span>
-          <span aria-hidden>·</span>
-          <span>{timeAgoFa(row.updated_at)}</span>
-          <span className="ms-auto inline-flex min-w-0 items-center gap-1">
-            <b className="truncate font-bold text-foreground/70">
-              {row.seller.full_name || row.seller.user_name}
-            </b>
-            {row.seller.is_verified && <BadgeCheck size={11} className="shrink-0 text-sky-600" />}
-          </span>
+        {/* متا — شهر قرمز غلیظ (خواستهٔ مالک ۱۵-۱۲) + تیک احراز هویت؛ بدون تاریخ/نام فروشنده */}
+        <div className="flex items-center gap-1 border-t pt-1.5">
+          <MapPin size={11} className="shrink-0 text-red-700" aria-hidden />
+          <b className="min-w-0 truncate text-[10.5px] font-bold text-red-700">{row.city_name}</b>
+          {row.seller.is_verified && (
+            <BadgeCheck
+              size={12}
+              className="ms-auto shrink-0 text-sky-600"
+              aria-label="فروشندهٔ احراز هویت‌شده"
+            />
+          )}
         </div>
       </div>
+    </Link>
+  );
+}
+
+// ─── دعوت «فروشنده شوید» — فشرده، بالای سایدبار دسکتاپ (۱۵-۱۲) ───────────
+
+/**
+ * جای نوار زیر هدر («دسته بندی | فروشنده شوید») که در این صفحه حذف شده
+ * (خواستهٔ مالک ۱۵-۱۲: «فروشنده شوید بالای ساید منو در دسکتاپ، بدون ایجاد
+ * شلوغی») — یک ردیف جمع‌وجور: آیکون + عنوان + توضیح یک‌خطی؛ لینک همان
+ * مقصد نوار هدر است (واردشده → ثبت کالای تازه در پنل، مهمان → ثبت‌نام).
+ */
+export function SellerCtaTop() {
+  const { user } = useAuth();
+  return (
+    <Link
+      href={user ? '/panel/products/new' : '/register'}
+      className="group flex items-center gap-2.5 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 transition-colors hover:border-primary/60 hover:bg-primary/10"
+      aria-label="فروشنده شوید — ثبت آگهی عمده در ایمچ"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+        <Store size={16} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12px] font-extrabold leading-5">فروشنده شوید</span>
+        <span className="block truncate text-[10px] leading-4 text-muted-foreground">
+          ثبت آگهی عمده، رایگان و فوری
+        </span>
+      </span>
+      <ChevronLeft
+        size={14}
+        className="shrink-0 text-primary transition-transform group-hover:-translate-x-0.5"
+        aria-hidden
+      />
     </Link>
   );
 }

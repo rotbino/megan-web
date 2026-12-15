@@ -64,6 +64,10 @@ function imageRemotePatterns(): RemotePattern[] {
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
+  // (۱۵-۱۲ دور ۲) صفحات ایستا هنگام بیلد CI از بک‌اند زندهٔ imach.ir دیتا
+  // می‌گیرند؛ لرزش‌های لحظه‌ای شبکهٔ GitHub-US ↔ ایران نباید بیلد را بیندازد —
+  // سقف ۶۰ث پیش‌فرض به ۱۸۰ث رسید (صفحات سالم، دیتاها کش revalidate دارند)
+  staticPageGenerationTimeout: 180,
   // ── بیلد ورسل: خطاهای tsc از پیش موجود نباید دیپلوی را بگیرند ──────────────
   // (خطاهای تایپ میراثیِ بی‌ربط به اجرا + روت‌های مردهٔ /api/conversations
   // که کلاینت‌پرایسماشان دیگر جایی استفاده نمی‌شود؛ با نصب typescript در

@@ -35,7 +35,9 @@ export interface Category {
   count?: number;
   /** نام آیکون lucide ریشه (فقط درخت v2) — نگاشت در category-icons */
   icon?: string;
-  unit: string; // «کیلوگرم»
+  /** (۱۴-۱۲) واحد فروش غالب — از درخت v2 بک‌اند؛ undefined تا fallback «کیلوگرم»
+   *  مصرف‌کننده‌ها (leaf?.unit ?? 'کیلوگرم') واقعاً کار کند */
+  unit?: string; // «کیلوگرم»
   min: number; // حداقل سفارش پیش‌فرض
   example?: string;
   parentId: number | null;

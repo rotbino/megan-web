@@ -410,7 +410,7 @@ export function AddItemFlow({
                     <AmountInput
                       value={draft?.amount ?? ''}
                       onChange={(v) => setDrafts((prev) => ({ ...prev, [c.id]: { ...prev[c.id], amount: v } }))}
-                      unit={c.unit}
+                      unit={c.unit ?? 'کیلوگرم'}
                       placeholder={`مثلاً ${toFa(c.min || 100)}`}
                     />
                     <PeriodPicker
