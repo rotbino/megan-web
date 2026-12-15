@@ -653,6 +653,8 @@ export function TreeRow({
       type="button"
       onClick={onClick}
       onMouseEnter={onWarm}
+      /* (۱۵-۱۲) لمس روی لپ‌تاپ‌های تاچ‌دار hover ندارد — لحظهٔ لمس هم گرم می‌کند */
+      onPointerDown={onWarm}
       style={{ paddingInlineStart: 6 + depth * 14 }}
       className={cn(
         'flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pe-2 text-start text-[12px] transition-colors',

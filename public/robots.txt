@@ -1,9 +1,0 @@
-User-agent: *
-Disallow: /panel
-Disallow: /admin
-Disallow: /api
-Disallow: /socket.io
-Allow: /
-
-Sitemap: https://imach.ir/sitemap.xml
-Sitemap: https://imach.ir/sitemaps/sitemap-index.xml
