@@ -6,8 +6,8 @@
  * از همان لحظهٔ کلیک پر می‌کند — حس lazy-loading.
  */
 
-/** یک بلوک خاکستری تپنده */
-function Bone({ className }: { className: string }) {
+/** یک بلوک خاکستری تپنده (دور ۴: export شد — loading.tsx سگمنت‌ها هم می‌گیرند) */
+export function Bone({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-md bg-muted ${className}`} aria-hidden />;
 }
 
@@ -249,6 +249,198 @@ export function BuyRequestsSkeleton({ rows = 6 }: { rows?: number }) {
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── ناوبری فوری ۱۵-۱۲ دور ۴ — بقیهٔ روت‌های داینامیکِ لینک‌شده از صفحهٔ اول ──
+// دور ۳ loading.tsx را به /product-filter برد و «حس گیر کردن» آن مسیر را
+// گرفت؛ اما صفحهٔ اول به روت‌های داینامیک دیگری هم لینک می‌دهد که هنوز
+// boundary نداشتند (باکس «بازار عمده شهرها» → /city و /city/{slug}،
+// «خریداران» → /buyers، فوتر → /searches). این اسکلت‌ها همان الگو را به
+// همهٔ آن‌ها می‌آورند تا روی هیچ کلیکِ صفحهٔ اول انتظارِ رندر روی مبدأ
+// نماند.
+
+/** اسکلت هدر چسبان — هم‌قد و هم‌چیدمان نوار واقعی (لوگو + جستجو + آیکون‌ها) */
+export function HeaderSkeleton() {
+  return (
+    <header className="sticky top-0 z-50 border-b border-border bg-card">
+      <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-3 sm:px-4 lg:h-16 lg:px-5">
+        <Bone className="h-8 w-28" />
+        <Bone className="hidden h-10 flex-1 sm:block" />
+        <div className="flex items-center gap-2">
+          <Bone className="h-8 w-16" />
+          <Bone className="h-8 w-16" />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** اسکلت «خریداران عمده» — /buyers و /buyers/{pageno}:
+ *  سایدبار دسته‌ها (دسکتاپ) + کارت جستجو/فیلتر + ردیف‌های کارت خریدار */
+export function BuyersSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-4 lg:grid-cols-[260px_1fr] lg:px-6 lg:py-6">
+      {/* سایدبار دسته‌بندی‌ها — فقط دسکتاپ */}
+      <aside className="hidden self-start lg:block" aria-hidden>
+        <div className="rounded-md border bg-card p-4">
+          <Bone className="h-4 w-24" />
+          <Bone className="mt-3 h-8 w-full" />
+          <div className="mt-4 space-y-2.5">
+            {Array.from({ length: 10 }, (_, i) => (
+              <Bone key={i} className={`h-3.5 ${i % 3 === 2 ? 'w-4/5' : 'w-full'}`} />
+            ))}
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-w-0 space-y-4">
+        {/* کارت جستجو + فیلترهای دوره/استان/شهر */}
+        <div className="rounded-md border bg-card p-3 sm:p-4">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <Bone className="h-10 flex-1" />
+            <Bone className="h-10 w-32" />
+          </div>
+          <div className="mt-2.5 hidden flex-wrap gap-2 lg:flex">
+            <Bone className="h-9 w-[150px]" />
+            <Bone className="h-9 w-[130px]" />
+            <Bone className="h-9 w-[130px]" />
+          </div>
+        </div>
+
+        {/* ردیف‌های خریدار — عین BookEntryCard: آواتار + نام + جملهٔ نیاز + دکمه */}
+        <ul className="space-y-3">
+          {Array.from({ length: rows }, (_, i) => (
+            <li key={i} className="rounded-md border bg-card p-4 sm:p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <Bone className="size-10 rounded-full" />
+                      <Bone className="h-4 w-28" />
+                    </div>
+                    <Bone className="h-5 w-14 rounded-full" />
+                  </div>
+                  <Bone className="mt-3 h-3.5 w-11/12" />
+                  <div className="mt-1.5 flex gap-4">
+                    <Bone className="h-3 w-20" />
+                    <Bone className="h-3 w-24" />
+                  </div>
+                </div>
+                <Bone className="h-9 w-28" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/** اسکلت دایرکتوری «همه شهرها» — /city: عنوان + کارت استان‌ها با چیپ‌های شهر */
+export function CityDirectorySkeleton({ provinces = 6 }: { provinces?: number }) {
+  return (
+    <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-6 lg:pt-6">
+      <Bone className="h-7 w-64 lg:h-8 lg:w-72" />
+      <Bone className="mt-2 h-3.5 w-full max-w-3xl" />
+
+      <div className="mt-5 space-y-3 pb-4">
+        {Array.from({ length: provinces }, (_, p) => (
+          <section key={p} className="rounded-lg border border-border/70 bg-card p-4 shadow-sm lg:p-5" aria-hidden>
+            <Bone className="h-4.5 w-32" />
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2">
+              {Array.from({ length: 8 + ((p * 5) % 9) }, (_, c) => (
+                <Bone key={c} className={`h-5 ${['w-12', 'w-16', 'w-14', 'w-20', 'w-10', 'w-24'][c % 6]}`} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** اسکلت «بازار عمده شهر» — /city/{slug} و همهٔ زیرمسیرهایش (صفحه‌بندی/دسته):
+ *  باکس قهرمان شهر + لیست عین صفحهٔ فیلتر + باکس لینک‌های سئو. این boundary
+ *  سگمنت‌های عمیق‌تر ([pageno] و category/[categorySlug]) را هم می‌پوشاند
+ *  چون فرزندان همین سگمنت‌اند. */
+export function CityMarketSkeleton() {
+  return (
+    <>
+      {/* باکس قهرمان: آیکون + عنوان/توضیح + چیپ شمارش آگهی */}
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-6 lg:pt-6">
+        <div className="rounded-lg border border-border/70 bg-card p-4 shadow-sm lg:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+            <div className="flex items-center gap-3 lg:gap-3.5">
+              <Bone className="size-10 rounded-lg lg:size-11" />
+              <div>
+                <Bone className="h-6 w-44 lg:w-52" />
+                <Bone className="mt-2 h-3 w-64 lg:w-80" />
+              </div>
+            </div>
+            <Bone className="h-7 w-24 rounded-full" />
+          </div>
+        </div>
+      </div>
+
+      {/* لیست — چیدمان عین صفحهٔ فیلتر: سایدبار ۲۶۰px + گرید کارت‌ها */}
+      <ProductListSkeleton />
+
+      {/* باکس لینک‌های سئو: بازار شهرهای دیگر */}
+      <div className="mx-auto max-w-7xl px-4 pb-8 pt-6 lg:px-6">
+        <div className="rounded-lg border bg-card p-4 lg:p-5" aria-hidden>
+          <Bone className="h-4.5 w-44" />
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+            {Array.from({ length: 12 }, (_, i) => (
+              <Bone key={i} className={`h-3.5 ${['w-24', 'w-28', 'w-32', 'w-20'][i % 4]}`} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** اسکلت «جستجوهای کاربران» — /searches: عنوان + نوار فیلتر + گرید عبارت‌ها + صفحه‌بندی */
+export function SearchesSkeleton({ rows = 18 }: { rows?: number }) {
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 lg:px-6 lg:py-8">
+      <Bone className="h-7 w-56 lg:h-8 lg:w-72" />
+
+      {/* نوار فیلتر — چهار فیلد + دکمهٔ اعمال */}
+      <div className="mt-5 flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 sm:gap-3" aria-hidden>
+        <Bone className="h-9 w-36" />
+        <Bone className="h-9 w-28" />
+        <Bone className="h-9 w-24" />
+        <Bone className="h-9 w-52" />
+        <Bone className="h-9 w-24" />
+      </div>
+
+      {/* گرید عبارت‌ها — دو/سه ستونه عین لیست واقعی */}
+      <div className="mt-5">
+        <div className="mb-2.5 flex items-center gap-2">
+          <Bone className="h-5 w-28" />
+          <Bone className="h-3.5 w-14" />
+        </div>
+        <ul className="grid grid-cols-1 gap-x-4 rounded-lg border bg-card p-2 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: rows }, (_, i) => (
+            <li key={i} className="flex items-center justify-between gap-2.5 px-2.5 py-1.5">
+              <Bone className={`h-4 ${i % 4 === 3 ? 'w-24' : 'w-40'}`} />
+              <Bone className="h-3 w-10" />
+            </li>
+          ))}
+        </ul>
+
+        {/* صفحه‌بندی */}
+        <div className="mt-4 flex items-center justify-center gap-1.5">
+          <Bone className="h-8 w-16" />
+          {Array.from({ length: 4 }, (_, i) => (
+            <Bone key={i} className="h-8 min-w-8" />
+          ))}
+          <Bone className="h-8 w-14" />
+        </div>
       </div>
     </div>
   );
