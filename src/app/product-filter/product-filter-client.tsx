@@ -209,7 +209,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       ? (ssr.list as CatalogV2List)
       : undefined;
 
-  const { data, isLoading, isFetching, isFetchingNextPage, fetchNextPage, hasNextPage, isError, refetch, error } =
+  const { data, isLoading, isFetching, isFetchingNextPage, fetchNextPage, hasNextPage, isError, refetch, error, isPlaceholderData } =
     useInfiniteQuery({
       // بیننده جزء کلید است — ورود/خروج کاربر نتایج شخصی‌شده را تازه می‌کند
       queryKey: ['catalog-v2-infinite', filters, user?.phone ?? 'guest'],
@@ -256,6 +256,20 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
 
   const loadedCount = data?.pages.length ?? 0;
   const lastMeta = data?.pages.at(-1);
+
+  // ─── اسکلتون هنگام تعویض دسته (خواستهٔ مالک ۱۵-۱۲) ────────────────────
+  // keepPreviousData برای تغییر نرم فیلترها/سورت عمداً می‌ماند (کارت‌ها
+  // کمی محو می‌شوند و همان‌جا تازه می‌شوند)؛ اما در «تعویض دسته» ادامهٔ نمایش
+  // سیب‌ها هنگام رفتن به گلابی حس گیرکردن می‌دهد. پس گرهِ دیتای واقعاً
+  // نمایش‌داده‌شده را دنبال می‌کنیم: اگر دادهٔ جای‌نگهدار (دستهٔ قبلی) است و
+  // گره فعال عوض شده، به‌جای کارت‌های کهنه گرید اسکلتون می‌آید — بازخورد فوریِ
+  // کلیک؛ سوییچ با کش گرم عملاً بی‌اسکلت (فوری) است.
+  const [loadedNodeKey, setLoadedNodeKey] = useState(f.nodeKey);
+  if (!isPlaceholderData && data && loadedNodeKey !== f.nodeKey) {
+    setLoadedNodeKey(f.nodeKey);
+  }
+  const switchingNode = isPlaceholderData && loadedNodeKey !== f.nodeKey;
+
   const total = lastMeta?.total ?? 0;
   const facets = lastMeta?.facets;
   const tradeFacets = facets?.trade;
@@ -428,6 +442,17 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
           warmBusy.current = false;
         });
     }, 300);
+  };
+
+  /** (۱۵-۱۲ سرعت سوئیچ موبایل) گرم‌کردن فوری لحظهٔ «انتخاب» در دریل موبایل —
+   *  موبایل hover ندارد؛ کاربر بعد از انتخاب ۱-۳ ثانیه بعد «نمایش آگهی‌ها»
+   *  را می‌زند؛ فچ همین لحظه شروع می‌شود و تا اعمال، کش /api پراکسی گرم
+   *  شده است → نتیجه تقریباً فوری. بدون single-flight: انتخاب صریح کاربر
+   *  هرگز به‌خاطر گرم‌کردن دیگری از دست نمی‌رود (کش سرراست درخواست تکراری
+   *  را ارزان می‌کند). */
+  const warmNodeNow = (key: string) => {
+    if (key === f.nodeKey) return;
+    fetchCatalogV2List({ ...pfFilters({ ...f, q }, PER_PAGE), nodeKey: key, page: 1 }).catch(() => {});
   };
 
   const resetFilters = () => {
@@ -1014,7 +1039,10 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
             <CategoryDrill
               tree={tree?.roots}
               selected={draft.nodeKey}
-              onPick={(k) => patchDraft({ nodeKey: k })}
+              onPick={(k) => {
+                patchDraft({ nodeKey: k });
+                warmNodeNow(k);
+              }}
               compact
             />
           </SideFilterBox>
@@ -1326,8 +1354,8 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
 
         {/* ═══ محتوای اصلی ═══ */}
         <main className="min-w-0 space-y-3">
-          {/* کارت‌ها — اسکرول بی‌نهایت */}
-          {isLoading && !data ? (
+          {/* کارت‌ها — اسکرول بی‌نهایت؛ لود اولیه یا تعویض دسته = اسکلتون (۱۵-۱۲) */}
+          {(isLoading && !data) || switchingNode ? (
             <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <CatalogCardSkeleton key={i} />
@@ -1410,7 +1438,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
           )}
 
           {/* ─── اسکرول بی‌نهایت: لینک «مشاهده بیشتر» سئو (عین product-list) ─── */}
-          {!isLoading && items.length > 0 && hasNextPage && (
+          {!isLoading && !switchingNode && items.length > 0 && hasNextPage && (
             <div className="flex justify-center pt-2">
               <Button asChild variant="outline" className="gap-1.5 rounded-md px-6 font-bold">
                 <a
@@ -1432,7 +1460,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
           )}
 
           {/* پایان لیست — همهٔ آگهی‌ها دیده شد */}
-          {!isLoading && items.length > 0 && !hasNextPage && loadedCount > 1 && (
+          {!isLoading && !switchingNode && items.length > 0 && !hasNextPage && loadedCount > 1 && (
             <p className="pt-1 text-center text-xs text-muted-foreground">
               همهٔ {toFa(total)} آگهی این لیست نمایش داده شد
             </p>
@@ -1440,7 +1468,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
 
           {/* دعوت فروشنده — انتهای لیست (موبایل؛ دسکتاپ کارت خودش را در
               سایدبار دارد — دور ۴) */}
-          {!isLoading && items.length > 0 && (
+          {!isLoading && !switchingNode && items.length > 0 && (
             <SellerCtaCard className="mx-auto max-w-md lg:hidden" />
           )}
 

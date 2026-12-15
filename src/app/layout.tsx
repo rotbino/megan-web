@@ -30,6 +30,8 @@ export const metadata: Metadata = {
     "خریدار عمده",
     "فروشنده عمده",
     "ایمچ",
+    "آیمچ",
+    "imach",
   ],
   alternates: {
     canonical: "/",

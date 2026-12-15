@@ -5,6 +5,7 @@ import { Footer } from '@/components/layout/footer';
 import { ProductFilterClient } from './product-filter-client';
 import { CatalogCardSkeleton } from './product-filter-parts';
 import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_PER_PAGE, type PfSsr } from './pf-url';
+import { cachedList } from './pf-server-cache';
 import { serverPost } from '@/lib/api/client';
 import { getProvincesSSR } from '@/lib/mock/api';
 import { chainOf } from '@/lib/catalog-v2';
@@ -51,43 +52,14 @@ interface CacheEntry<T> {
   data: T;
 }
 
-/** لیست — کلید = JSON فیلترها؛ TTL ۵ دقیقه؛ سقف ۴۰ گره (LRU ساده: قدیمی‌ترین حذف) */
-const LIST_TTL_MS = 5 * 60_000;
-const LIST_MAX_ENTRIES = 40;
-const listCache = new Map<string, CacheEntry<CatalogV2List>>();
+/** لیست به کش مشترک pf-server-cache.ts رفت (۱۵-۱۲) — همان کش حالا
+ *  /api/catalog/v2/getList (پراکسی کش‌شدهٔ درخواست‌های مرورگر) هم می‌خواند:
+ *  سوئیچ دستهٔ سیب→گلابی در مرورگر با همان مدخل‌های گرمِ رندر صفحه جواب می‌گیرد
+ *  و بک‌اند فقط یک‌بار در ۵ دقیقه برای هر فیلتر کوئری سنگین می‌پردازد. */
 
 /** درخت — تک‌مدخل؛ TTL ۳۰ دقیقه (فقط با تغییر دسته‌ها عوض می‌شود) */
 const TREE_TTL_MS = 30 * 60_000;
 let treeEntry: CacheEntry<CatalogV2Tree> | undefined;
-
-/**
- * لیست صفحهٔ ۱ برای فیلترهای داده‌شده — SWR: اگر مدخل (هرچند کهنه) هست،
- * همان لحظه برگردانده می‌شود و در صورت انقضا پشت‌صحنه تازه می‌شود؛ فقط
- * نبودِ مدخل یعنی انتظار برای فچ سرد (یک بار در عمر کش).
- */
-async function cachedList(filtersKey: string, body: Record<string, unknown>): Promise<CatalogV2List | undefined> {
-  const hit = listCache.get(filtersKey);
-  if (hit) {
-    if (Date.now() - hit.ts > LIST_TTL_MS) {
-      // کهنه — همین قدیمی را فوراً بده، تازه‌اش پشت‌صحنه بیاید
-      void serverPost<CatalogV2List>('/catalog/v2/getList', body, LIST_TTL_MS / 1000)
-        .then((d) => listCache.set(filtersKey, { ts: Date.now(), data: d }))
-        .catch(() => {});
-    }
-    return hit.data;
-  }
-  try {
-    const data = await serverPost<CatalogV2List>('/catalog/v2/getList', body, LIST_TTL_MS / 1000);
-    if (listCache.size >= LIST_MAX_ENTRIES) {
-      const oldest = listCache.keys().next().value;
-      if (oldest !== undefined) listCache.delete(oldest);
-    }
-    listCache.set(filtersKey, { ts: Date.now(), data });
-    return data;
-  } catch {
-    return undefined; // بک‌اند خواب/خطا → صفحه بدون seed رندر می‌شود، کلاینت خودش فچ می‌کند
-  }
-}
 
 /** درخت v2 — همان GET/POST عمومی که root layout هم می‌خواند (کش دادهٔ نکست مشترک) */
 async function cachedTree(): Promise<CatalogV2Tree | undefined> {
