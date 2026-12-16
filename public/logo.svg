@@ -7,21 +7,21 @@
     <defs>
         <!-- گرادیان اصلی -->
         <linearGradient id="brandGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#4ade80"/>
-            <stop offset="100%" stop-color="#16a34a"/>
+            <stop offset="0%" stop-color="#60a5fa"/>
+            <stop offset="100%" stop-color="#2563eb"/>
         </linearGradient>
 
         <!-- گرادیان نقطه -->
         <radialGradient id="dotGradient" cx="35%" cy="30%" r="75%">
-            <stop offset="0%" stop-color="#86efac"/>
-            <stop offset="60%" stop-color="#22c55e"/>
-            <stop offset="100%" stop-color="#16a34a"/>
+            <stop offset="0%" stop-color="#93c5fd"/>
+            <stop offset="60%" stop-color="#3b82f6"/>
+            <stop offset="100%" stop-color="#2563eb"/>
         </radialGradient>
 
         <!-- هاله‌ی درخشان -->
         <radialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#22c55e" stop-opacity="0.5"/>
-            <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+            <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.5"/>
+            <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
         </radialGradient>
     </defs>
 

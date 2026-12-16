@@ -139,13 +139,13 @@
 
 :root {
   color-scheme: light;
-  /* ─── برندبوک ایمچ v6 — سبز شاداب (انتخاب مالک ۱۶-۱۲) ──────────
-     «پیش‌فرض رنگ برند سایت سبز شاداب باشد — حتی لوگو هم سبز شود».
-     سبز شاداب (#16A34A) = رشد و تازگی بازار عمده — رنگ پیش‌فرض همهٔ
-     دکمه‌ها، لهجه‌ها، نشان احراز و CTAهای بازاریابی (توکن emphasis
-     هم‌خانوادهٔ برند شد). مقادیر با همان فرمول اسکریپت بوت محاسبه
-     شده‌اند تا انتخاب «سبز شاداب» از انتخابگر تم، عیناً همین پالت را
-     بسازد. مکمل‌ها: نشان کهربایی «نردبان» + سبز سنجیدهٔ موفقیت. */
+  /* ─── برندبوک ایمچ v7 — آبی ایمچ (انتخاب مالک ۱۷-۱۲) ──────────
+     «سبز هم خوشم نیامد — برای برند از آبی خوش‌رنگ استفاده کنیم؛
+     رنگ لوگو هم آبی شود». آبی ایمچ (#2563EB) = اعتماد و حرفه‌ای‌بودن
+     بازار عمده — رنگ پیش‌فرض همهٔ دکمه‌ها، لهجه‌ها، نشان احراز و
+     CTAهای بازاریابی (توکن emphasis هم‌خانوادهٔ برند شد). مقادیر با
+     همان فرمول اسکریپت بوت محاسبه شده‌اند تا «آبی ایمچ» عیناً همین
+     پالت را بسازد. مکمل‌ها: نشان کهربایی «نردبان» + سبز سنجیدهٔ موفقیت. */
   --radius: 0.75rem; /* ۱۲px — کارت */
   --background: #ffffff; /* زمینه صفحه — سفید خالص */
   --foreground: #23262b; /* متن اصلی */
@@ -153,15 +153,14 @@
   --card-foreground: #23262b;
   --popover: #ffffff;
   --popover-foreground: #23262b;
-  /* سبز شاداب (#16A34A) — رنگ پیش‌فرض برند (انتخاب مالک ۱۶-۱۲):
-     دکمه‌ها، لهجه‌ها، نشان‌ها و لوگو همه سبز. مقادیر با همان فرمول
-     اسکریپت بوت محاسبه شده‌اند تا انتخاب «سبز شاداب» از انتخابگر تم
-     عیناً همین پالت را بسازد. */
-  --primary: #16a34a;
-  --primary-deep: #138b3f;
+  /* آبی ایمچ (#2563EB) — رنگ پیش‌فرض برند (انتخاب مالک ۱۷-۱۲):
+     دکمه‌ها، لهجه‌ها، نشان‌ها و لوگو همه آبی. مقادیر با همان فرمول
+     اسکریپت بوت محاسبه شده‌اند تا «آبی ایمچ» عیناً همین پالت را بسازد. */
+  --primary: #2563eb;
+  --primary-deep: #1f54c8;
   --primary-foreground: #ffffff;
-  --primary-soft: #ecf8f1; /* حالت انتخاب‌شده/فعال */
-  --primary-line: #bee5cc;
+  --primary-soft: #eef3fd; /* حالت انتخاب‌شده/فعال */
+  --primary-line: #c2d3f9;
   --secondary: #f0f1f4; /* چیپ خاکستری */
   --secondary-foreground: #4a505b;
   --muted: #f0f1f4;
@@ -172,28 +171,27 @@
   --destructive: #c62828;
   --border: #e9ebef; /* خط ظریف کارت‌ها */
   --input: #e2e5ea; /* خط اینپوت‌ها کمی پررنگ‌تر */
-  --ring: #16a34a;
-  --verified: #16a34a; /* رنگ نشان احراز هویت — هم‌رنگ برند */
-  /* سبز شاداب (#16A34A) — توکن emphasis هم‌خانوادهٔ برند شد (انتخاب
-     مالک ۱۶-۱۲): لوگو سبز است، پس CTAهای بازاریابی (فروشنده شوید،
-     ثبت فروشگاه، تبلیغ رایگان) هم سبز برند‌اند — برند یکدست مثل دیوار/باسلام. */
-  --emphasis: #16a34a;
-  --emphasis-deep: #138b3f;
+  --ring: #2563eb;
+  --verified: #2563eb; /* رنگ نشان احراز هویت — هم‌رنگ برند */
+  /* آبی ایمچ (#2563EB) — توکن emphasis هم‌خانوادهٔ برند شد (انتخاب
+     مالک ۱۷-۱۲): لوگو آبی است، پس CTAهای بازاریابی (فروشنده شوید،
+     ثبت فروشگاه، تبلیغ رایگان) هم آبی برند‌اند — برند یکدست مثل دیوار/باسلام. */
+  --emphasis: #2563eb;
+  --emphasis-deep: #1f54c8;
   --emphasis-foreground: #ffffff;
-  --emphasis-soft: #ecf8f1;
-  /* سبز مکمل (خواسته مالک ۱-۱۱): رنگ برند نقره‌ای است اما استفادهٔ محدود و سنجیده از
-     رنگ مکمل برای زیبایی فرم‌ها مجاز — مثلاً CTA «ثبت درخواست خرید» صفحه اصلی */
+  --emphasis-soft: #eef3fd;
+  /* سبز مکمل — رنگ سنجیدهٔ موفقیت/تأیید (معنایی، مستقل از رنگ برند) */
   --success: #0e9f6e;
   --success-deep: #0b8a5f;
   --success-soft: #e9f7f1;
   --sidebar: #ffffff;
   --sidebar-foreground: #23262b;
-  --sidebar-primary: #16a34a;
+  --sidebar-primary: #2563eb;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ecf8f1;
-  --sidebar-accent-foreground: #12863d;
+  --sidebar-accent: #eef3fd;
+  --sidebar-accent-foreground: #1e51c1;
   --sidebar-border: #e9ebef;
-  --sidebar-ring: #16a34a;
+  --sidebar-ring: #2563eb;
   /* کهربایی ملایم — فقط برای نشان «نردبان» (۱۰ هزار تومان در روز) */
   --ladder: #b07818;
   --ladder-foreground: #fffdf7;
@@ -207,12 +205,12 @@
   --card-foreground: #e8eaee;
   --popover: #23262b;
   --popover-foreground: #e8eaee;
-  /* سبز شاداب در تیره — همان فرمول اسکریپت بوت: روشن‌شده ۲۲٪ سفید */
-  --primary: #49b772;
-  --primary-deep: #40a164;
+  /* آبی ایمچ در تیره — همان فرمول اسکریپت بوت: روشن‌شده ۲۲٪ سفید */
+  --primary: #5585ef;
+  --primary-deep: #4b75d2;
   --primary-foreground: #ffffff;
-  --primary-soft: #263231;
-  --primary-line: #2e4f3f;
+  --primary-soft: #272e3b;
+  --primary-line: #314162;
   --secondary: #2a2d33;
   --secondary-foreground: #c8ccd4;
   --muted: #2a2d33;
@@ -223,24 +221,24 @@
   --destructive: #e05c5c;
   --border: #33373d;
   --input: #3a3e45;
-  --ring: #49b772;
-  --verified: #49b772;
-  /* سبز شاداب در تیره — هم‌خانوادهٔ برند (لوگو سبز) */
-  --emphasis: #49b772;
-  --emphasis-deep: #40a164;
+  --ring: #5585ef;
+  --verified: #5585ef;
+  /* آبی ایمچ در تیره — هم‌خانوادهٔ برند (لوگو آبی) */
+  --emphasis: #5585ef;
+  --emphasis-deep: #4b75d2;
   --emphasis-foreground: #ffffff;
-  --emphasis-soft: #263231;
+  --emphasis-soft: #272e3b;
   --success: #2fb98a;
   --success-deep: #26a37a;
   --success-soft: #17332a;
   --sidebar: #23262b;
   --sidebar-foreground: #e8eaee;
-  --sidebar-primary: #49b772;
+  --sidebar-primary: #5585ef;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #263231;
-  --sidebar-accent-foreground: #49b772;
+  --sidebar-accent: #272e3b;
+  --sidebar-accent-foreground: #5585ef;
   --sidebar-border: #33373d;
-  --sidebar-ring: #49b772;
+  --sidebar-ring: #5585ef;
   --ladder: #d0a04a;
   --ladder-foreground: #26200f;
   --ladder-soft: #3a3118;
