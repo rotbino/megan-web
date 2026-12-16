@@ -12,8 +12,9 @@
  *  • کارت‌ها مینیمال به سبک پاسکال (خواستهٔ مالک ۹-۱۱): حداکثر ۷ امکان،
  *    تیک خاکستری، بدون بج قرمز/خط جداکننده؛ در موبایل امکانات پشت دکمهٔ
  *    «امکانات بسته» جمع می‌شود تا کارت کوتاه بماند و اسکرول سریع شود.
- *  • پرداخت کارت به کارت + فیش → تأیید ادمین؛ خرید در حین بسته فعال =
- *    رزرو با امتداد از انقضای فعلی (مالکان فعلی محروم نمی‌شوند).
+ *  • پرداخت آنلاین زیبال (روش اصلی — ۱۷-۱۲): بسته «بلافاصله» فعال می‌شود؛
+ *    کارت به کارت + فیش → تأیید ادمین (روش جایگزین)؛ خرید در حین بسته فعال
+ *    = رزرو با امتداد از انقضای فعلی (مالکان فعلی محروم نمی‌شوند).
  *  • نردبان از این صفحه حذف شده — فقط در کیف پول (جدا بودن دو مفهوم).
  *  • کمپین «کاربران جدید» (خواسته مالک ۹-۱۱): مهلت شخصی هر کاربر
  *    (N ساعت پس از ثبت‌نام) به‌صورت شمارشگر معکوس زنده نمایش داده می‌شود؛
@@ -31,6 +32,7 @@ import {
   Check,
   ChevronDown,
   Copy,
+  CreditCard,
   Crown,
   Gift,
   Hourglass,
@@ -42,8 +44,10 @@ import {
   ShoppingBag,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
+  useCreateZibalPayment,
   useMembershipPlans,
   useMyPackage,
   useMyPackageOrders,
@@ -624,10 +628,12 @@ export default function PricingPage() {
   const { data: myPackage, isLoading: myPkgLoading } = useMyPackage();
   const { data: orders } = useMyPackageOrders();
   const submitOrder = useSubmitPackageOrder();
+  const createZibal = useCreateZibalPayment();
 
   const [buying, setBuying] = useState<MembershipPlan | null>(null);
   const [receipt, setReceipt] = useState<{ url: string; name: string } | null>(null);
   const [sent, setSent] = useState(false);
+  const [payCard, setPayCard] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const plans = planData?.plans ?? [];
@@ -675,10 +681,28 @@ export default function PricingPage() {
     }
   };
 
+  /** پرداخت آنلاین (زیبال) — روش اصلی؛ ریدایرکت به درگاه و بازگشت به نتیجه */
+  const payOnline = async () => {
+    if (!buying) return;
+    try {
+      const res = await createZibal.mutateAsync({ purpose: 'package', planKey: buying.key });
+      window.location.href = res.paymentUrl;
+    } catch (err) {
+      toast({
+        description:
+          err instanceof Error && err.message
+            ? err.message
+            : 'اتصال به درگاه پرداخت برقرار نشد — دوباره تلاش کنید.',
+        variant: 'destructive',
+      });
+    }
+  };
+
   const closeDialog = () => {
     setBuying(null);
     setReceipt(null);
     setSent(false);
+    setPayCard(false);
   };
 
   return (
@@ -803,18 +827,61 @@ export default function PricingPage() {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  {myPackage?.isActive
-                    ? `رزرو اشتراک ${buying?.title} — کارت به کارت`
-                    : `خرید اشتراک ${buying?.title} — کارت به کارت`}
+                  {myPackage?.isActive ? `رزرو اشتراک ${buying?.title}` : `خرید اشتراک ${buying?.title}`}
                 </DialogTitle>
                 <DialogDescription>
-                  {myPackage?.isActive
-                    ? 'مبلغ را کارت به کارت کنید و تصویر فیش را بفرستید؛ پس از تأیید ادمین، اعتبار این بسته از پایان بسته فعلی شما شروع می‌شود.'
-                    : 'مبلغ را کارت به کارت کنید و تصویر فیش را بفرستید؛ پس از تأیید ادمین بسته فعال می‌شود.'}
+                  پرداخت آنلاین بلافاصله بسته را فعال می‌کند؛ یا با کارت‌به‌کارت پرداخت کنید و تصویر فیش را
+                  برای ادمین بفرستید.
                 </DialogDescription>
               </DialogHeader>
 
               <div className="space-y-3">
+                {/* روش اصلی — پرداخت آنلاین (زیبال): بلافاصله فعال/رزرو (۱۷-۱۲) */}
+                <div className="space-y-2">
+                  <Button
+                    className="w-full rounded-md"
+                    disabled={!buying || createZibal.isPending}
+                    onClick={() => void payOnline()}
+                  >
+                    <Zap size={15} />
+                    {createZibal.isPending
+                      ? 'در حال انتقال به درگاه…'
+                      : `پرداخت آنلاین — ${buying ? priceFa(buying.finalAmount ?? buying.amount) : ''}`}
+                  </Button>
+                  <p className="text-center text-[10px] leading-5 text-muted-foreground">
+                    پرداخت امن از درگاه زیبال — بسته بلافاصله پس از پرداخت فعال می‌شود؛ لغو یا پرداخت ناموفق
+                    بدون کسر مبلغ است.
+                  </p>
+                </div>
+
+                {/* جداکنندهٔ دو روش */}
+                <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" /> یا <span className="h-px flex-1 bg-border" />
+                </div>
+
+                {/* روش جایگزین — کارت به کارت: بازشوی فیش + تأیید ادمین */}
+                <button
+                  type="button"
+                  onClick={() => setPayCard((o) => !o)}
+                  aria-expanded={payCard}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                >
+                  <CreditCard size={15} />
+                  پرداخت با کارت به کارت (فیش + تأیید ادمین)
+                  <ChevronDown
+                    size={15}
+                    className={cn('transition-transform duration-300', payCard && 'rotate-180')}
+                  />
+                </button>
+                <div
+                  aria-hidden={!payCard}
+                  className={cn(
+                    'grid transition-all duration-300 ease-in-out',
+                    payCard ? 'visible grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0',
+                  )}
+                >
+                  <div className="overflow-hidden">
+                    <div className="space-y-3">
                 {/* رزرو — دارندگان بسته فعال از جشنواره محروم نمی‌شوند (خواسته مالک ۳۱-۱۰) */}
                 {myPackage?.isActive && myPackage.expiresAt && (
                   <p className="rounded-md bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800">
@@ -884,19 +951,23 @@ export default function PricingPage() {
                     e.target.value = '';
                   }}
                 />
+
+                      <Button
+                        variant="outline"
+                        className="w-full rounded-md"
+                        disabled={!receipt || submitOrder.isPending}
+                        onClick={() => void sendReceipt()}
+                      >
+                        {submitOrder.isPending ? 'در حال ارسال…' : 'ارسال فیش برای تایید ادمین'}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <DialogFooter className="gap-2">
                 <Button variant="outline" size="sm" className="rounded-md" onClick={closeDialog}>
                   انصراف
-                </Button>
-                <Button
-                  size="sm"
-                  className="rounded-md"
-                  disabled={!receipt || submitOrder.isPending}
-                  onClick={() => void sendReceipt()}
-                >
-                  {submitOrder.isPending ? 'در حال ارسال…' : 'ارسال فیش برای تایید ادمین'}
                 </Button>
               </DialogFooter>
             </>
@@ -935,7 +1006,14 @@ function PackageOrderRow({ o }: { o: MyPackageOrder }) {
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold">اشتراک {o.months === 2 ? 'دو ماهه' : o.months === 6 ? 'شش ماهه' : o.months === 12 ? 'یک‌ساله' : `${toFa(o.months)} ماهه`}</p>
+          <p className="text-xs font-bold">
+            اشتراک {o.months === 2 ? 'دو ماهه' : o.months === 6 ? 'شش ماهه' : o.months === 12 ? 'یک‌ساله' : `${toFa(o.months)} ماهه`}
+            {o.method === 'zibal' && (
+              <span className="ms-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold text-primary">
+                پرداخت آنلاین
+              </span>
+            )}
+          </p>
           <p className="mt-0.5 text-[10px] leading-5 text-muted-foreground">
             {priceFa(o.amount)}
             {(o.discountPercent ?? 0) > 0 && o.baseAmount ? (

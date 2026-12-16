@@ -908,6 +908,31 @@ export function useSubmitPackageOrder() {
   });
 }
 
+// ─── پرداخت آنلاین زیبال (درگاه اصلی سایت — ۱۷-۱۲) ───────────────────
+
+/** درخواست پرداخت آنلاین — onSuccess ندارد چون مرورگر به درگاه ریدایرکت
+ *  می‌شود؛ خطا (مثل قطع درگاه/مبلغ نامعتبر) با toast نمایش داده می‌شود. */
+export function useCreateZibalPayment() {
+  return useMutation({ mutationFn: api.createZibalPayment });
+}
+
+/** نتیجهٔ پرداخت آنلاین — صفحهٔ نتیجهٔ /payment/result. سند pending یعنی
+ *  وریفای لحظهٔ callback به خطا خورده؛ هر ۴ ثانیه دوباره پرسیده می‌شود تا
+ *  سرور وریفای/اعمال را تکمیل کند (خودترمیم). */
+export function useZibalPayment(trackId: string | null) {
+  return useQuery({
+    queryKey: ['zibal-payment', trackId],
+    queryFn: () => api.getZibalPayment(trackId as string),
+    enabled: Boolean(trackId),
+    staleTime: 0,
+    refetchInterval: (query) =>
+      (query.state.data as import('@/lib/types').ZibalPaymentResult | undefined)?.state ===
+      'pending'
+        ? 4_000
+        : false,
+  });
+}
+
 // ─── احراز هویت اسناد (B6) ────────────────────────────────────────────
 
 export function useMyVerification() {

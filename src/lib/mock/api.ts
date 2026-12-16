@@ -1825,6 +1825,35 @@ export async function getMyChargeOrders(): Promise<MyChargeOrder[]> {
 
 export { AIMCH_CARD_NUMBER, AIMCH_CARD_OWNER, CHARGE_PACKAGES };
 
+// ─── پرداخت آنلاین زیبال (درگاه اصلی سایت — ۱۷-۱۲) ──────────────────────────
+
+import type { ZibalPaymentResult } from '@/lib/types';
+
+/** درخواست پرداخت آنلاین — purpose=wallet (packageKey [+amount]) یا
+ *  purpose=package (planKey). خروجی paymentUrl: مرورگر باید به آن ریدایرکت
+ *  شود (window.location.href) تا به درگاه زیبال برود؛ پس از پرداخت به
+ *  /payment/result بازمی‌گردد. */
+export async function createZibalPayment(input: {
+  purpose: 'wallet' | 'package';
+  packageKey?: string;
+  /** فقط wallet + packageKey=custom: مبلغ دلخواه (تومان) */
+  amount?: number;
+  planKey?: string;
+}): Promise<{ trackId: string; paymentUrl: string; amount: number; credit: number }> {
+  return apiFetch('/payment/createZibalPayment', {
+    purpose: input.purpose,
+    ...(input.packageKey ? { packageKey: input.packageKey } : {}),
+    ...(input.amount != null ? { amount: Math.round(input.amount) } : {}),
+    ...(input.planKey ? { planKey: input.planKey } : {}),
+  });
+}
+
+/** استعلام نتیجهٔ پرداخت آنلاین — صفحهٔ نتیجهٔ /payment/result؛ اگر سند
+ *  هنوز pending باشد سرور وریفای/اعمال را دوباره تلاش می‌کند (خودترمیم). */
+export async function getZibalPayment(trackId: string): Promise<ZibalPaymentResult> {
+  return apiFetch('/payment/getZibalPayment', { trackId });
+}
+
 // ─── بسته‌های اشتراک (عضویت ویژه — کارت به کارت + تأیید ادمین) ─────────────
 
 import { MEMBERSHIP_PLANS } from './data';

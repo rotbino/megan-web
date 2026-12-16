@@ -431,8 +431,9 @@ export interface WalletTransaction {
   amount: number;
   incoming: boolean; // واریز / کسر
   at: string;
-  /** نوع تراکنش: card = شارژ کارت‌به‌کارت تأییدشده؛ ladder = نردبان؛ adjust = اصلاح ادمین؛ offer = ارسال گروهی پیشنهاد تامین */
-  type: 'card' | 'ladder' | 'adjust' | 'offer';
+  /** نوع تراکنش: card = شارژ کارت‌به‌کارت تأییدشده؛ online = شارژ آنلاین زیبال (۱۷-۱۲)؛
+   * ladder = نردبان؛ adjust = اصلاح ادمین؛ offer = ارسال گروهی پیشنهاد تامین */
+  type: 'card' | 'online' | 'ladder' | 'adjust' | 'offer';
 }
 
 /** فیش شارژ کارت‌به‌کارت کاربر — تب «کارت به کارت» کیف پول */
@@ -549,12 +550,43 @@ export interface MyPackageOrder {
   discountPercent?: number;
   /** عنوان کمپین لحظه خرید */
   campaignTitle?: string | null;
+  /** روش پرداخت (۱۷-۱۲): card = فیش کارت‌به‌کارت؛ zibal = پرداخت آنلاین (فوری تایید) */
+  method?: 'card' | 'zibal';
   rejectionReason?: string | null;
   reviewedAt?: string | null;
   startsAt?: string | null;
   expiresAt?: string | null;
   createdAt: string;
   receipt: { url: string; thumbUrl?: string } | null;
+}
+
+/** نتیجهٔ پرداخت آنلاین زیبال — خروجی POST /payment/getZibalPayment (صفحهٔ نتیجه) */
+export interface ZibalPaymentResult {
+  /** paid | failed | canceled | pending | error */
+  state: 'paid' | 'failed' | 'canceled' | 'pending' | 'error';
+  purpose: 'wallet' | 'package';
+  /** مبلغ قابل پرداخت (تومان) */
+  amount: number;
+  /** فقط wallet: شارژ نهایی افزوده‌شده (با درصد اضافه) */
+  charge: number | null;
+  bonusPercent: number | null;
+  /** فقط package: پلن + کمپین snapshot */
+  planKey: string | null;
+  planTitle: string | null;
+  months: number | null;
+  discountPercent: number | null;
+  /** وضعیت خام سند — pending|paid|failed|canceled|amount_mismatch */
+  status: string;
+  /** شماره پیگیری بانکی زیبال */
+  refNumber: string | null;
+  /** کارت ماسک‌شده پرداخت‌کننده */
+  cardNumber: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  /** فقط package/paid: انقضای اعتبار اعمال‌شده */
+  expiresAt: string | null;
+  /** پیام فارسی وضعیت (خطای دقیق درگاه) — null در موفقیت */
+  message: string | null;
 }
 
 // ─────────────────────────────────────────────────────────────

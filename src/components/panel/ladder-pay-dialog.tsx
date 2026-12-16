@@ -171,7 +171,7 @@ export function LadderPayDialog({
           onClose={() => setNeedWalletMsg(null)}
           kind="wallet"
           message={needWalletMsg}
-          ctaLabel="شارژ کیف پول (کارت به کارت)"
+          ctaLabel="شارژ کیف پول"
         />
       )}
     </>
