@@ -470,7 +470,7 @@ export default function MyRequestsPage() {
           {/* اقدام متناسب با تب — ثبت درخواست فوری / افزودن کالای دوره‌ای +
               تنظیمات دفتر خرید (خواستهٔ مالک ۱۰-۱۱ دور ۵: رنگ، لوگو و آیدی لینک) */}
           {view === 'urgent' ? (
-              <Button asChild className="rounded-md bg-orange-600 ">
+              <Button asChild className="rounded-md bg-emphasis text-emphasis-foreground hover:bg-emphasis-deep">
                 <Link href="/panel/buy-requests/new">
                   <Plus size={16} />
                   ثبت درخواست فوری
@@ -479,7 +479,7 @@ export default function MyRequestsPage() {
           ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <BookSettingsButton />
-                <Button className="rounded-md bg-orange-600 " onClick={() => setAddOpen(true)} disabled={remaining === 0}>
+                <Button className="rounded-md bg-emphasis text-emphasis-foreground hover:bg-emphasis-deep" onClick={() => setAddOpen(true)} disabled={remaining === 0}>
                   <Plus size={16} />
                   ثبت درخواست دوره ای
                 </Button>

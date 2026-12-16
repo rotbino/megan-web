@@ -56,7 +56,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 md:p-3.5">
-            {/* ردیف عنوان + شهر (شهر نارنجی روبروی عنوان) */}
+            {/* ردیف عنوان + شهر (شهر به رنگ برند روبروی عنوان) */}
             <div className="flex min-w-0 items-start gap-2">
               <Link
                   href={href}
@@ -64,7 +64,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
               >
                 {product.productName}
               </Link>
-              <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-orange-500">
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-primary">
               <MapPin size={11} className="shrink-0" />
               <span className="max-w-[80px] truncate">{product.cityName.trim()}</span>
             </span>
