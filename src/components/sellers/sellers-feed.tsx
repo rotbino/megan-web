@@ -228,14 +228,14 @@ export function SellersFeed() {
 
       {/* ── پیام ثبت درخواست — وقتی هنوز درخواستی ثبت نشده (خواستهٔ مالک) ── */}
       {!guest && !hasRequests && (
-        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-orange-200 bg-orange-50 p-4 text-orange-900 sm:flex-row sm:items-center sm:justify-between dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-200">
+        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-emphasis/30 bg-emphasis-soft p-4 text-foreground/85 sm:flex-row sm:items-center sm:justify-between dark:border-emphasis/40 dark:bg-emphasis-soft dark:text-foreground/85">
           <p className="text-[13px] leading-6 nav-desktop:text-sm">
             برای نمایش و پیشنهاد تامین‌کنندگان دقیق‌تر، درخواست‌های خرید عمده دوره‌ای خود را ثبت کنید.
           </p>
           <Button
             asChild
             size="sm"
-            className="shrink-0 rounded-md bg-orange-600 font-bold text-white hover:bg-orange-700"
+            className="shrink-0 rounded-md bg-emphasis font-bold text-emphasis-foreground hover:bg-emphasis-deep"
           >
             <Link href="/panel/my-requests?tab=book" className="gap-1.5">
               <NotebookPen size={15} />

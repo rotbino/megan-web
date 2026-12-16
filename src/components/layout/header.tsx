@@ -456,10 +456,9 @@ export function Header({
                 href="/register"
                 className="flex min-w-20 flex-col items-center rounded-md px-2.5 py-1 text-sm text-secondary-foreground hover:bg-accent hover:text-foreground"
               >
-                {/* نقطه ورود = نارنجی ثابت (خواسته مالک ۲-۱۱ دور دوازدهم) — مثل
-                    طلاییِ فروشنده ویژه از رنگ برند کاربر پیروی نمی‌کند تا در هر تمی
-                    دیده شود؛ آدمک داخل دایره هم‌خانوادهٔ باقی آیکون‌های نوار است */}
-                <MyAccountIcon size={24} className="text-orange-500" />
+                {/* نقطه ورود = رنگ برند (آبی ایمچ ۱۷-۱۲ — با لوگوی آبی هم‌خانواده)
+                    — آدمک داخل دایره هم‌خانوادهٔ باقی آیکون‌های نوار است */}
+                <MyAccountIcon size={24} className="text-primary" />
                 <span className="mt-1">ورود / ثبت نام</span>
               </Link>
             </>

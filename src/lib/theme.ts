@@ -1,14 +1,22 @@
 /**
- * سیستم ظاهر ایمچ — تم روشن/تیره + رنگ برند قابل انتخاب (خواسته مالک ۱-۱۱):
- * ۴۱ رنگ آمادهٔ نام‌دار در ۱۰ خانوادهٔ رنگ + رنگ دلخواه کاربر (color picker).
+ * سیستم ظاهر ایمچ — تم روشن/تیره + (روزی) رنگ برند قابل انتخاب.
  *
- * نام‌ها از فرهنگ رنگ فارسی (مرجع: چیدانه — «آبی نفتی»، «آبی زنگاری»، …)
- * گرفته شده‌اند تا کاربر با سلیقهٔ خودش رنگ را انتخاب کند.
+ * ─── وضعیت فعلی (خواستهٔ مالک ۱۷-۱۲ دور ۱) ─────────────────────
+ * انتخاب رنگ برند توسط کاربر **موقتیاً از کار افتاده** — «این امکان رو از
+ * کاربر بگیریم چون رنگ برندمون رو خراب می‌کنه؛ کدهاشو پاک نکن فقط کامنت
+ * کن». بنابراین:
+ *   • رنگ سایت برای همه، همیشه رنگ پیش‌فرض برند است — حتی اگر کاربر
+ *     قبلاً رنگی را انتخاب/ذخیره کرده باشد (readTheme و اسکریپت بوت
+ *     رنگ ذخیره‌شده را نادیده می‌گیرند؛ کد قبلی به‌صورت کامنت حفظ شده).
+ *   • حالت نمایش (روشن / تیره / روشن تک‌رنگ) مثل قبل به‌دست کاربر است.
+ *   • برای فعال‌سازی دوبارهٔ انتخابگر: در appearance-card.tsx پرچم
+ *     ACCENT_PICKER_ENABLED را true کنید و در این فایل «accent: DEFAULT_ACCENT»
+ *     اجباری و «t.a=DEF» اسکریپت بوت را برمی‌گردانید (کد کامنت‌شده راهنما).
  *
- * رنگ پیش‌فرض برند = **نقره‌ای (#64748B)** — انتخاب مالک (۸-۱۱): «رنگ
- * پیش‌فرض سایت به جای آبی نفتی نقره‌ای باشد؛ رنگ دوم اصلی مثل لوگو نارنجی
- * خوش‌رنگ». نارنجی (توکن emphasis در globals.css = #F97316) فقط برای
- * جاهایی که باید متمایز باشند (CTAهای بازاریابی) — هم‌رنگ نقطهٔ لوگو.
+ * ─── برندبوک v7 (۱۷-۱۲) ───────────────────────────────────────
+ * رنگ پیش‌فرض برند = **آبی ایمچ (#2563EB)** — انتخاب مالک: «سبز هم خوشم
+ * نمیاد؛ بهتره برای برند از رنگ آبی خوش‌رنگ استفاده کنیم؛ رنگ لوگو رو هم
+ * آبی کن». پیش از این سبز شاداب (۱۶-۱۲) و خیلی قبل‌تر نقره‌ای بود.
  *
  * معماری:
  * - همه رنگ‌های برند از توکن‌های CSS می‌آیند (--primary و خانواده‌اش)؛
@@ -18,7 +26,7 @@
  * - یک پیاده‌سازی واحد: محاسبه پالت (روشن/تیره) فقط داخل خودِ اسکریپت بوت
  *   است و به‌صورت window.__aimchTheme در دسترس ری‌اکت قرار می‌گیرد؛
  *   این ماژول فقط پوشش TypeScript/UI روی همان توابع است.
- * - ذخیره: localStorage «aimch:theme» = {"m":"light|dark|mono","a":"نام رنگ|#hex"}
+ * - ذخیره: localStorage «aimch:theme» = {"m":"light|dark|mono","a":"نام رنگ|#hex","v":2}
  */
 
 export type ThemeMode = 'light' | 'dark' | 'mono';
@@ -48,9 +56,13 @@ export interface AccentOption {
   family: AccentFamilyKey;
 }
 
-/** رنگ پیش‌فرض ایمچ — نقره‌ای: خنثی، جدی، تجاری (انتخاب مالک ۸-۱۱) */
-export const DEFAULT_ACCENT = 'نقره‌ای';
-export const DEFAULT_ACCENT_HEX = '#64748B';
+/** رنگ پیش‌فرض ایمچ — آبی ایمچ: خوش‌رنگ، زنده و اعتمادساز (انتخاب مالک ۱۷-۱۲) */
+export const DEFAULT_ACCENT = 'آبی ایمچ';
+export const DEFAULT_ACCENT_HEX = '#2563EB';
+
+/** پیش‌فرض دو دورهٔ قبل (سبز شاداب ۱۶-۱۲؛ قبل‌تر نقره‌ای ۸-۱۱) — فقط در
+ * تاریخچه؛ با ازکارافتادن انتخابگر، مهاجرت دیگر معنایی ندارد. */
+export const PREVIOUS_DEFAULT_ACCENTS = ['سبز شاداب', 'نقره‌ای'] as const;
 
 /** ترتیب خانواده‌ها در نوار افقی — هر خانواده رنگ نمایندهٔ خودش را دارد */
 export const ACCENT_FAMILIES: { key: AccentFamilyKey; hex: string }[] = [
@@ -66,9 +78,10 @@ export const ACCENT_FAMILIES: { key: AccentFamilyKey; hex: string }[] = [
   { key: 'خنثی', hex: '#5C6673' },
 ];
 
-/** ۴۱ رنگ نام‌دار در ۱۰ خانواده — کلیدهای قدیمی (سرمه‌ای، زیتونی، …) حفظ شده‌اند */
+/** ۴۳ رنگ نام‌دار در ۱۰ خانواده — کلیدهای قدیمی (سرمه‌ای، زیتونی، …) حفظ شده‌اند */
 export const ACCENT_OPTIONS: AccentOption[] = [
   // ─── خانوادهٔ آبی ───
+  { key: 'آبی ایمچ', name: 'آبی ایمچ (پیش‌فرض)', hex: '#2563EB', family: 'آبی' },
   { key: 'آبی نفتی', name: 'آبی نفتی', hex: '#245B7A', family: 'آبی' },
   { key: 'آبی لاجوردی', name: 'آبی لاجوردی', hex: '#26619C', family: 'آبی' },
   { key: 'آبی رویال', name: 'آبی رویال', hex: '#4169E1', family: 'آبی' },
@@ -82,6 +95,7 @@ export const ACCENT_OPTIONS: AccentOption[] = [
   { key: 'سبزآبی', name: 'سبزآبی', hex: '#17827E', family: 'فیروزه‌ای' },
   { key: 'آبی زنگاری', name: 'آبی زنگاری', hex: '#43998F', family: 'فیروزه‌ای' },
   // ─── خانوادهٔ سبز ───
+  { key: 'سبز شاداب', name: 'سبز شاداب', hex: '#16A34A', family: 'سبز' },
   { key: 'سبز', name: 'سبز', hex: '#17976B', family: 'سبز' },
   { key: 'سبز زمردی', name: 'سبز زمردی', hex: '#0E8A54', family: 'سبز' },
   { key: 'سبز جنگلی', name: 'سبز جنگلی', hex: '#2F6B4F', family: 'سبز' },
@@ -120,6 +134,9 @@ export const ACCENT_OPTIONS: AccentOption[] = [
   { key: 'نقره‌ای', name: 'نقره‌ای', hex: '#64748B', family: 'خنثی' },
   { key: 'بژ', name: 'بژ', hex: '#A89A85', family: 'خنثی' },
 ];
+
+/* ─── خانوادهٔ «آبی ایمچ» به‌صورت جدایی از فهرست بالا نگه داشته شد که اولین
+   رنگ خانوادهٔ آبی باشد و در انتخابگر (روزی که برگردد) بالای فهرست دیده شود. */
 
 /** مهاجرت کلیدهای قدیمی — «آبی» (پیش‌فرض سابق) اکنون آبی نفتی است */
 const LEGACY_ACCENTS: Record<string, string> = {
@@ -160,17 +177,30 @@ export interface ThemeState {
   accent: string;
 }
 
-/** خواندن تم ذخیره‌شده (کلاینت) — پیش‌فرض: روشن + آبی نفتی */
+/** خواندن تم ذخیره‌شده (کلاینت) — پیش‌فرض: روشن + آبی ایمچ.
+ *  (۱۷-۱۲) رنگ برند از دست کاربر خارج شد (خواستهٔ مالک: «رنگ سایتم همون
+ *  رنگ پیش‌فرض کن حتی اگه کاربر قبلاً رنگش رو تغییر داده باشه») — رنگ
+ *  ذخیره‌شده نادیده گرفته می‌شود و همیشه پیش‌فرض برند برگردانده می‌شود؛
+ *  فقط حالت نمایش (m) از localStorage خوانده می‌شود. کد قبلی برای
+ *  بازگردانی آینده اینجا کامنت شده است: */
 export function readTheme(): ThemeState {
   if (typeof window === 'undefined') return { mode: 'light', accent: DEFAULT_ACCENT };
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (raw) {
-      const t = JSON.parse(raw) as { m?: unknown; a?: unknown };
+      const t = JSON.parse(raw) as { m?: unknown; a?: unknown; v?: unknown };
+      /* کد قبلی (برای فعال‌سازی دوبارهٔ انتخابگر این بلوک را برگردانید و
+         «accent: DEFAULT_ACCENT» اجباری زیر را حذف کنید):
+      const migratedDefault = t?.v !== 2 && t?.a === 'نقره‌ای';
+      accent: migratedDefault
+        ? DEFAULT_ACCENT
+        : typeof t?.a === 'string' && t.a
+          ? normalizeAccent(t.a)
+          : DEFAULT_ACCENT,
+      */
       return {
         mode: t?.m === 'dark' ? 'dark' : t?.m === 'mono' ? 'mono' : 'light',
-        accent:
-          typeof t?.a === 'string' && t.a ? normalizeAccent(t.a) : DEFAULT_ACCENT,
+        accent: DEFAULT_ACCENT, // اجباری (۱۷-۱۲): رنگ سایت همیشه پیش‌فرض برند
       };
     }
   } catch {
@@ -182,10 +212,11 @@ export function readTheme(): ThemeState {
 /** رویداد داخلی — تغییر تم در همین تب را به هوک اعلام می‌کند */
 export const THEME_CHANGE_EVENT = 'aimch:theme-change';
 
-/** اعمال + ذخیرهٔ همیشگی تم (کل سایت — توکن‌های CSS سراسری‌اند) */
+/** اعمال + ذخیرهٔ همیشگی تم (کل سایت — توکن‌های CSS سراسری‌اند)؛
+ *  v=2 یعنی انتخاب صریح کاربر — مهاجرتِ پیش‌فرضِ کهنه دیگر روی آن اجرا نمی‌شود */
 export function writeTheme(t: ThemeState) {
   try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ m: t.mode, a: t.accent }));
+    window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ m: t.mode, a: t.accent, v: 2 }));
   } catch {
     /* حالت ناشناس — فقط همین صفحه اعمال می‌شود */
   }
@@ -205,8 +236,10 @@ const LEGACY_JS = JSON.stringify(LEGACY_ACCENTS);
  *    soft/line = مخلوط با سفید؛ متن دکمه با روشنایی نسبی WCAG انتخاب می‌شود.
  *  - تیره: primary = روشن‌شده با ۲۲٪ سفید تا روی زمینهٔ تیره بنشیند؛
  *    soft/line = مخلوط با کارت تیره.
- *  - مقدار پیش‌فرض (نقره‌ای) توکنی نمی‌گذارد → مقادیر CSS سراسری
+ *  - مقدار پیش‌فرض (آبی ایمچ) توکنی نمی‌گذارد → مقادیر CSS سراسری
  *    (globals.css) اعمال می‌شوند؛ بقیهٔ رنگ‌ها data-accent + توکن‌های خطی.
+ *  - (۱۷-۱۲) ازکارافتادن انتخاب رنگ کاربر: اسکریپت بوت «a» ذخیره‌شده را
+ *    نادیده می‌گیرد و همیشه DEF را اعمال می‌کند؛ حالت (m) محفوظ است.
  */
 export const THEME_BOOT_SCRIPT = `(function(){
 function hexRgb(h){var m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return null;var v=parseInt(m[1],16);return[(v>>16)&255,(v>>8)&255,v&255];}
@@ -262,5 +295,5 @@ var v=accentVars(hex,dark);
 for(var k in v)root.style.setProperty('--'+k,v[k]);
 }
 }};
-try{var s=localStorage.getItem(KEY);if(s)window.__aimchTheme.apply(JSON.parse(s));}catch(e){}
+try{var s=localStorage.getItem(KEY);if(s){var t=JSON.parse(s);/* مهاجرت تاریخی: قالب قدیمیِ بدون v با «نقره‌ای» ← پیش‌فرض برند */if(t&&t.v!==2&&t.a==='نقره‌ای')t.a=DEF;/* (۱۷-۱۲) انتخاب رنگ کاربر موقتیاً از کار افتاده (خواستهٔ مالک: «رنگ سایتم همون رنگ پیش‌فرض کن حتی اگه کاربر قبلاً رنگش رو تغییر داده باشه») — «a» ذخیره‌شده نادیده گرفته می‌شود و همیشه رنگ پیش‌فرض برند (آبی ایمچ) اعمال می‌شود؛ حالت نمایش (m: روشن/تیره/تک‌رنگ) مثل قبل از localStorage می‌آید. برای فعال‌سازی دوبارهٔ انتخابگر: این «t.a=DEF» را حذف کنید. */t.a=DEF;window.__aimchTheme.apply(t);}}catch(e){}
 })();`;

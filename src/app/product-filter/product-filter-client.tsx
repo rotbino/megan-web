@@ -1,19 +1,25 @@
 'use client';
 
 /**
- * صفحهٔ فیلتر پیشرفتهٔ عمده — دور ۲ (بازخورد مالک ۱۵-۱۲ دور ۲، الگوی دیوار):
+ * صفحهٔ فیلتر پیشرفتهٔ عمده — دور ۳ (بازخورد مالک ۱۶-۱۲):
  *
- *  ۱) موبایل: «یک» نوار واحد زیر هدر — دکمهٔ «فیلترها» (با شمار انتخاب‌ها؛
- *     فرم مجتمعِ همهٔ فیلترها را باز می‌کند) + دکمهٔ «سورت» + چیپ‌های
- *     فیلترهای فعالِ حذف‌پذیر در اولِ لیست. نوار نمایشِ جداگانه حذف شد؛
- *  ۲) فرم مجتمع موبایل: همهٔ فیلترها + سورت، دسته‌بندی‌شده در شیت ۸۸٪؛
- *     ویرایش روی درفت می‌نشیند و با «نمایش N آگهی» (شمارش زنده) اعمال
- *     می‌شود؛ انتخاب از فرم و چیپ‌ها همیشه هم‌گام است (یک state واحد)؛
- *  ۳) سورت پیش‌فرض = «جدیدترین» (خواستهٔ مالک: مثل دیوار)؛
- *  ۴) دسکتاپ دست‌نخورده: سایدبار همهٔ فیلترها + نوار نتیجه (چیپ‌ها + سورت).
+ *  ۱) موبایل: «یک» نوار واحد زیر هدر — دکمهٔ «فیلترها» (فرم مجتمعِ همهٔ
+ *     فیلترها) + «همهٔ فیلترها به‌صورت چیپ‌های مستقیم روی نوار» (دسته/شهر/
+ *     نوع فروشنده/سوییچ‌ها/قیمت/حجم/ویژگی‌های تخصصی) + «سورت» همیشه
+ *     آخرین دکمه؛ چیپ‌های فعال (انتخاب‌شده) همیشه جلوتر از خاموش‌ها
+ *     می‌روند و حالت active خود را نگه می‌دارند (خواستهٔ مالک: «فیلتر از
+ *     نوار هم اعمال شود؛ انتخاب‌شده‌ها برون اول؛ سورت آخر»);
+ *  ۲) فرم مجتمع موبایل دست‌نخورده: همهٔ فیلترها + سورت در شیت ۸۸٪؛
+ *     انتخاب از فرم و نوار همیشه هم‌گام است (یک state واحد)؛
+ *  ۳) (۱۶-۱۲) لیست هرگز خالی نمی‌شود: اگر تیک‌های فیلتر (چکی/تولیدکننده/…)
+ *     روی دادهٔ هنوز ناقص هیچ آگهی‌ای نگه نگذاشت، ابتدا مطابق فیلترها و
+ *     سپس بقیهٔ آگهی‌های همان بخش (و اگر لازم شد کل بازار) می‌آیند — با
+ *     بنر شفاف «حذف فیلترها»؛ لود اولیهٔ عادی هیچ تأخیری نمی‌گیرد؛
+ *  ۴) سورت پیش‌فرض = «جدیدترین» (مثل دیوار)؛ دسکتاپ دست‌نخورده:
+ *     سایدبار همهٔ فیلترها + نوار نتیجه (چیپ‌ها + سورت).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -23,6 +29,7 @@ import {
   Banknote,
   ChevronDown,
   ImageOff,
+  Info,
   Layers,
   Loader2,
   MapPin,
@@ -62,11 +69,15 @@ import {
   CatalogCard,
   CatalogCardSkeleton,
   CategoryDrill,
+  CategorySheetBody,
   CountLabel,
   DualChip,
+  LocationPickerBody,
   MoqChips,
+  OptionsSheetBody,
   PER_PAGE,
   RangeInputs,
+  RangeSheetBody,
   SearchDropdown,
   SellerCtaCard,
   SellerCtaTop,
@@ -74,6 +85,7 @@ import {
   SideFilterBox,
   SORTS,
   SwitchRow,
+  ToggleChip,
   unitShort,
   type FilterState,
 } from './product-filter-parts';
@@ -257,6 +269,121 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
   const loadedCount = data?.pages.length ?? 0;
   const lastMeta = data?.pages.at(-1);
 
+  // ─── (۱۶-۱۲) پشتیبان لیست خالی — «اول مطابق فیلترها، بعد بقیهٔ آگهی‌ها» ──
+  /** چون ویژگی‌های آگهی‌ها هنوز کامل پر نشده‌اند، تیکِ فیلترهایی مثل «چکی» یا
+   *  «تولیدکننده» گاهی هیچ کالایی نگه نمی‌گذارد و لیستِ خالی حس بدی می‌دهد
+   *  (خواستهٔ مالک). پشتیبان فقط بعد از «پاسخ خالیِ» کوئری اصلی روشن می‌شود —
+   *  لود اولیهٔ عادی هیچ تأخیر اضافه‌ای نمی‌گیرد؛ دو مرحله:
+   *  ۱) همان دسته/جستجو، بدون تیک‌های فیلتر/بازه‌ها/مکان؛
+   *  ۲) اگر دسته خودش هم خالی بود، کل بازار.
+   *  جستجوی متنِ بی‌نتیجه (بدون هیچ فیلتر دیگری) پشتیبان نمی‌گیرد — حالت
+   *  خالی صادقانه می‌ماند (الگوی دیوار برای جست‌وجوست). */
+  const strictEmpty = !isLoading && !isPlaceholderData && !isError && items.length === 0;
+  const hasOtherFilters =
+    f.nodeKey !== 'all' ||
+    Object.keys(f.attrs).length > 0 ||
+    f.sellerTypes.length > 0 ||
+    f.chequeOnly ||
+    f.commissionOnly ||
+    f.analysisOnly ||
+    f.shippingOnly ||
+    Boolean(f.priceMin || f.priceMax || f.moqMin || f.moqMax || f.provinceId || f.cityId);
+  const fbEnabled = strictEmpty && hasOtherFilters;
+
+  /** پارامتر مرحلهٔ ۱ — فقط دسته + جستجو + سورت؛ تیک‌ها/بازه‌ها/مکان می‌روند */
+  const fbL1 = useMemo(
+    () =>
+      pfFilters(
+        {
+          ...f,
+          q,
+          attrs: {},
+          sellerTypes: [],
+          chequeOnly: false,
+          commissionOnly: false,
+          analysisOnly: false,
+          shippingOnly: false,
+          shippingPayer: undefined,
+          priceMin: undefined,
+          priceMax: undefined,
+          moqMin: undefined,
+          moqMax: undefined,
+          provinceId: undefined,
+          cityId: undefined,
+        },
+        PER_PAGE,
+      ),
+    [f, q],
+  );
+  const fbKey = useMemo(() => JSON.stringify(filters), [filters]);
+  /** مرحلهٔ انتخاب‌شده (۱/۲؛ ۰ = همه‌جا خالی) — keyed به فیلترهای فعال */
+  const fbState = useRef<{ key: string; level: 0 | 1 | 2 } | null>(null);
+
+  const fbQuery = useInfiniteQuery({
+    queryKey: ['catalog-v2-fallback', filters, user?.phone ?? 'guest'],
+    enabled: fbEnabled,
+    queryFn: async ({ pageParam }: { pageParam: number }) => {
+      if (!fbState.current || fbState.current.key !== fbKey) {
+        // مرحلهٔ ۱ — همان دسته/جستجو بدون تیک‌ها
+        const r1 = await fetchCatalogV2List({ ...fbL1, page: 1 });
+        if (r1.total > 0) {
+          fbState.current = { key: fbKey, level: 1 };
+          return r1;
+        }
+        // مرحلهٔ ۲ — دسته خودش خالی بود ← کل بازار (بدون دسته)
+        if (f.nodeKey !== 'all') {
+          const r2 = await fetchCatalogV2List({ ...fbL1, nodeKey: 'all', page: 1 });
+          if (r2.total > 0) {
+            fbState.current = { key: fbKey, level: 2 };
+            return r2;
+          }
+        }
+        fbState.current = { key: fbKey, level: 0 };
+        return r1; // همه‌جا خالی — حالت خالی می‌ماند
+      }
+      const level = fbState.current?.level ?? 1;
+      const base = level === 2 ? { ...fbL1, nodeKey: 'all' } : fbL1;
+      return fetchCatalogV2List({ ...base, page: pageParam });
+    },
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+      lastPage.page < lastPage.pageCount && lastPage.page >= (lastPageParam as number)
+        ? lastPage.page + 1
+        : undefined,
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    retry: 2,
+    retryDelay: 1200,
+  });
+
+  const fbItems = useMemo(() => {
+    const seen = new Set<number>();
+    const out: CatalogV2Row[] = [];
+    for (const pg of fbQuery.data?.pages ?? []) {
+      for (const p of pg.items) {
+        if (!seen.has(p.id)) {
+          seen.add(p.id);
+          out.push(p);
+        }
+      }
+    }
+    return out;
+  }, [fbQuery.data]);
+  const fbLastMeta = fbQuery.data?.pages.at(-1);
+  const fbActive = fbEnabled && fbItems.length > 0;
+  const fbLoading = fbEnabled && fbQuery.isLoading;
+  /** مرحلهٔ ۲ (کل بازار) را از خودِ پاسخ تشخیص می‌دهیم — node=null و دستهٔ فعال ≠ همه */
+  const fbLevel2 = fbActive && f.nodeKey !== 'all' && !fbLastMeta?.node;
+
+  // ─── نمای فعال لیست — در حالت پشتیبان از داده‌های پشتیبان می‌آید ──────
+  const listItems = fbActive ? fbItems : items;
+  const listPages = fbActive ? (fbQuery.data?.pages.length ?? 0) : loadedCount;
+  const listMeta = fbActive ? fbLastMeta : lastMeta;
+  const listHasNext = fbActive ? Boolean(fbQuery.hasNextPage) : hasNextPage;
+  const listFetchNext = fbActive ? fbQuery.fetchNextPage : fetchNextPage;
+  const listFetchingNext = fbActive ? fbQuery.isFetchingNextPage : isFetchingNextPage;
+  const listFetching = fbActive ? fbQuery.isFetching : isFetching;
+
   // ─── اسکلتون هنگام تعویض دسته (خواستهٔ مالک ۱۵-۱۲) ────────────────────
   // keepPreviousData برای تغییر نرم فیلترها/سورت عمداً می‌ماند (کارت‌ها
   // کمی محو می‌شوند و همان‌جا تازه می‌شوند)؛ اما در «تعویض دسته» ادامهٔ نمایش
@@ -270,10 +397,10 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
   }
   const switchingNode = isPlaceholderData && loadedNodeKey !== f.nodeKey;
 
-  const total = lastMeta?.total ?? 0;
-  const facets = lastMeta?.facets;
+  const total = listMeta?.total ?? 0;
+  const facets = listMeta?.facets;
   const tradeFacets = facets?.trade;
-  const unit = lastMeta?.unit?.top;
+  const unit = listMeta?.unit?.top;
   const bounds = facets ?? {
     price: { min: null, max: null },
     moq: { min: null, max: null },
@@ -298,11 +425,11 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     const measure = () => {
       raf = 0;
       const rect = el.getBoundingClientRect();
-      if (rect.height <= 0 || loadedCount <= 0) return;
-      const perPage = rect.height / loadedCount; // میانگین ارتفاع هر صفحه
+      if (rect.height <= 0 || listPages <= 0) return;
+      const perPage = rect.height / listPages; // میانگین ارتفاع هر صفحه
       if (perPage <= 0) return;
       const depth = Math.ceil((window.innerHeight - rect.top) / perPage);
-      const v = Math.max(1, Math.min(loadedCount, depth));
+      const v = Math.max(1, Math.min(listPages, depth));
       setViewedPage((prev) => (prev !== v ? v : prev));
     };
     const onScroll = () => {
@@ -316,18 +443,18 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       window.removeEventListener('resize', onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [loadedCount]);
+  }, [listPages]);
 
   /** بافر پیش‌واکش (عین product-list): همیشه ۲ صفحه جلوترِ صفحهٔ در حال
    *  مشاهده در پس‌زمینه آماده باشد؛ بعد از لود اولیه idle می‌شود تا با
    *  هیدریشن/LCP رقابت نکند. */
   useEffect(() => {
-    if (!hasNextPage || isFetching || isLoading) return;
-    if (loadedCount >= viewedPage + 2) return; // بافر کامل
+    if (!listHasNext || listFetching || isLoading) return;
+    if (listPages >= viewedPage + 2) return; // بافر کامل
 
     let cancelled = false;
     const go = () => {
-      if (!cancelled) void fetchNextPage();
+      if (!cancelled) void listFetchNext();
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
@@ -340,7 +467,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       if (ric !== undefined) w.cancelIdleCallback?.(handle);
       else window.clearTimeout(handle);
     };
-  }, [viewedPage, hasNextPage, isFetching, isLoading, loadedCount, fetchNextPage]);
+  }, [viewedPage, listHasNext, listFetching, isLoading, listPages, listFetchNext]);
 
   /** نگهبان انتهای گرید — ۱۲۰۰px قبل از رسیدن کاربر صفحهٔ بعد را می‌خواهد */
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -349,15 +476,15 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting) && hasNextPage && !isFetchingNextPage) {
-          void fetchNextPage();
+        if (entries.some((e) => e.isIntersecting) && listHasNext && !listFetchingNext) {
+          void listFetchNext();
         }
       },
       { rootMargin: '1200px 0px' },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [listHasNext, listFetchingNext, listFetchNext]);
 
   // ─── زیر-هدر چسبان — اندازه‌گیری زندهٔ ارتفاع هدر (دور ۴) ───────────────
   /** نوار «دسته بندی | فروشنده شوید» روی این صفحه حذف است (hideNavRow)؛
@@ -399,8 +526,8 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
   );
 
   useEffect(() => {
-    window.history.replaceState(null, '', buildUrl(loadedCount > 1 ? loadedCount : undefined));
-  }, [buildUrl, loadedCount]);
+    window.history.replaceState(null, '', buildUrl(listPages > 1 ? listPages : undefined));
+  }, [buildUrl, listPages]);
 
   // ─── زنجیرهٔ گره + اتریبیوت‌های مؤثر (خانواده + خود دسته) ────────────
   const nodeChain = useMemo(() => chainOf(tree?.roots, f.nodeKey), [tree, f.nodeKey]);
@@ -481,6 +608,17 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
    *  «هاشمی» می‌ماند، کشور=پاکستان → «هاشمی» می‌رود). */
   const toggleAttr = (key: string, label: string) => {
     patch({ attrs: toggleAttrIn(f.attrs, attrList, key, label) });
+  };
+
+  /** (۱۶-۱۲ دور ۳) اعمال دسته‌ایِ انتخاب‌های یک ویژگی از شیتِ نوار — از
+   *  مسیر toggleAttrIn می‌گذرد تا وابستگی والد/فرزند («صدری پاکستانی» ←
+   *  کشور=پاکستان) و هرسِ انتخاب ناهمخوان عین بقیهٔ مسیرها برقرار بماند */
+  const applyAttrValues = (attr: CatalogV2Attr, vals: string[]) => {
+    const cur = f.attrs[attr.key] ?? [];
+    let next = f.attrs;
+    for (const l of cur) if (!vals.includes(l)) next = toggleAttrIn(next, attrList, attr.key, l);
+    for (const l of vals) if (!cur.includes(l)) next = toggleAttrIn(next, attrList, attr.key, l);
+    patch({ attrs: next });
   };
 
   // ─── (دور ۵/۷؛ ۲۹-۱۱) شرایط معاملهٔ عمده ─────────────────────────────
@@ -941,17 +1079,275 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     };
   }, [formOpen, draftKey, activeKey, total]);
 
-  // ─── نوار فیلتر موبایل (۱۵-۱۲ دور ۲ — الگوی دیوار) ─────────────────────
-  // یک نوار واحد: «فیلترها» (شمار انتخاب‌ها → فرم مجتمع) + «سورت» (شیت خودش)
-  // + چیپ‌های فیلترهای فعال در اولِ لیست (حذف‌پذیر با ✕). نوار نمایشِ
-  // جداگانهٔ قبلی حذف شد (خواستهٔ مالک: «نوار زیریش رو حذف کنیم»).
+  // ─── نوار فیلتر موبایل (۱۶-۱۲ دور ۳ — الگوی دیوار، بازخورد مالک) ────────
+  // یک نوار واحد زیر هدر: «فیلترها» (فرم مجتمع همهٔ فیلترها — دکمهٔ اول)
+  // + «همهٔ فیلترها به‌صورت چیپ‌های مستقیمِ نوار» (دسته/شهر/نوع فروشنده/
+  // سوییچ‌های معامله/قیمت/حجم/ویژگی‌های تخصصی) + «سورت» همیشه آخرین دکمه.
+  // چیپ‌های فعال (انتخاب‌شده) همیشه جلوتر از خاموش‌ها می‌روند و حالت
+  // انتخاب‌شدهٔ خود را نگه می‌دارند (خواستهٔ مالک: «فیلتر هم از نوار افقی
+  // اعمال شود؛ انتخاب‌شده‌ها برون اول و active بمانند؛ سورت وسط نروید»).
+  /** چیپ‌های فیلتر نوار — هر کدام شیت خودش را دارد (DualChip) یا یک‌کلیکی
+   *  روشن/خاموش می‌شود (ToggleChip)؛ انتخاب‌ها بی‌درنگ روی همان state
+   *  واحدِ فرم می‌نشینند و همیشه هم‌گام‌اند. */
+  const barChips: { key: string; active: boolean; node: ReactNode }[] = [];
+
+  // دسته‌بندی — شیت دریل (دسکتاپ سایدبار خودش را دارد)
+  barChips.push({
+    key: 'cat',
+    active: f.nodeKey !== 'all',
+    node: (
+      <DualChip
+        mobileOnly
+        label="دسته‌بندی"
+        value={selectedNode?.name}
+        active={f.nodeKey !== 'all'}
+        icon={Layers}
+        sheet={(close) => (
+          <CategorySheetBody
+            tree={tree?.roots}
+            selected={f.nodeKey}
+            onPick={(k) => {
+              patch({ nodeKey: k });
+              warmNodeNow(k);
+              close();
+            }}
+          />
+        )}
+      />
+    ),
+  });
+
+  // استان و شهر — شیت دریل دو-مرحله‌ای مشترک
+  barChips.push({
+    key: 'loc',
+    active: Boolean(f.provinceId || f.cityId),
+    node: (
+      <DualChip
+        mobileOnly
+        label="شهر"
+        value={cityLabel}
+        active={Boolean(f.provinceId || f.cityId)}
+        icon={MapPin}
+        sheet={(close) => (
+          <LocationPickerBody
+            provinces={provinces ?? []}
+            provinceId={f.provinceId}
+            cityId={f.cityId}
+            provinceCount={provinceCount}
+            cityCount={cityCount}
+            onAll={() => {
+              patch({ provinceId: undefined, cityId: undefined });
+              close();
+            }}
+            onProvince={(id) => patch({ provinceId: id, cityId: undefined })}
+            onCity={(pid, cid) => {
+              patch({ provinceId: pid, cityId: cid });
+              close();
+            }}
+          />
+        )}
+      />
+    ),
+  });
+
+  // نوع فروشنده — گزینه‌های متناسب با شاخهٔ فعال؛ شیت چندانتخابی با شمارش
+  barChips.push({
+    key: 'seller',
+    active: f.sellerTypes.length > 0,
+    node: (
+      <DualChip
+        mobileOnly
+        label="نوع فروشنده"
+        icon={Store}
+        value={
+          f.sellerTypes.length === 1
+            ? f.sellerTypes[0]
+            : f.sellerTypes.length > 1
+              ? `${toFa(f.sellerTypes.length)} گزینه`
+              : undefined
+        }
+        active={f.sellerTypes.length > 0}
+        sheet={(close) => (
+          <OptionsSheetBody
+            attr={{ key: 'sellerTypes', label: 'نوع فروشنده', options: sellerOptions.map((l) => ({ label: l })) }}
+            selected={f.sellerTypes}
+            counts={tradeFacets?.sellerTypes}
+            onApply={(vals) => {
+              patch({ sellerTypes: vals });
+              close();
+            }}
+          />
+        )}
+      />
+    ),
+  });
+
+  // سوییچ‌های شرایط معامله — یک‌کلیکی روی نوار (بدون شیت)
+  barChips.push({
+    key: 'cheque',
+    active: f.chequeOnly,
+    node: (
+      <ToggleChip
+        label="پرداخت چکی"
+        on={f.chequeOnly}
+        onToggle={() => patch({ chequeOnly: !f.chequeOnly })}
+        count={chequeCount}
+      />
+    ),
+  });
+  if (isAgri) {
+    barChips.push({
+      key: 'comm',
+      active: f.commissionOnly,
+      node: (
+        <ToggleChip
+          label="حق‌العمل‌کاری"
+          on={f.commissionOnly}
+          onToggle={() => patch({ commissionOnly: !f.commissionOnly })}
+          count={commissionCount}
+        />
+      ),
+    });
+  }
+  barChips.push({
+    key: 'cert',
+    active: f.analysisOnly,
+    node: (
+      <ToggleChip
+        label="گواهی/آنالیز"
+        on={f.analysisOnly}
+        onToggle={() => patch({ analysisOnly: !f.analysisOnly })}
+        count={tradeFacets?.analysis}
+      />
+    ),
+  });
+  barChips.push({
+    key: 'ship',
+    active: f.shippingOnly,
+    node: (
+      <ToggleChip
+        label="ارسال بار"
+        on={f.shippingOnly}
+        onToggle={() => patch({ shippingOnly: !f.shippingOnly, shippingPayer: undefined })}
+        count={tradeFacets?.shipping}
+      />
+    ),
+  });
+
+  // قیمت — شیت بازه
+  barChips.push({
+    key: 'price',
+    active: Boolean(f.priceMin || f.priceMax),
+    node: (
+      <DualChip
+        mobileOnly
+        label="قیمت"
+        icon={Banknote}
+        value={
+          f.priceMin && f.priceMax
+            ? `${priceFa(f.priceMin)}–${priceFa(f.priceMax)}`
+            : f.priceMin
+              ? `از ${priceFa(f.priceMin)}`
+              : f.priceMax
+                ? `تا ${priceFa(f.priceMax)}`
+                : undefined
+        }
+        active={Boolean(f.priceMin || f.priceMax)}
+        sheet={(close) => (
+          <RangeSheetBody
+            kind="price"
+            unit={unit}
+            bounds={bounds}
+            current={{ min: f.priceMin, max: f.priceMax }}
+            onApply={(min, max) => {
+              patch({ priceMin: min, priceMax: max });
+              close();
+            }}
+          />
+        )}
+      />
+    ),
+  });
+
+  // حجم خرید — فقط وقتی واحد دسته مشخص است (عین سایدبار/فرم)
+  if (unit) {
+    barChips.push({
+      key: 'moq',
+      active: Boolean(f.moqMin || f.moqMax),
+      node: (
+        <DualChip
+          mobileOnly
+          label="حجم خرید"
+          icon={Package}
+          value={
+            f.moqMin && f.moqMax
+              ? `${toFa(f.moqMin)}–${toFa(f.moqMax)} ${uShort}`.trim()
+              : f.moqMin
+                ? `از ${toFa(f.moqMin)} ${uShort}`.trim()
+                : f.moqMax
+                  ? `تا ${toFa(f.moqMax)} ${uShort}`.trim()
+                  : undefined
+          }
+          active={Boolean(f.moqMin || f.moqMax)}
+          sheet={(close) => (
+            <RangeSheetBody
+              kind="moq"
+              unit={unit}
+              bounds={bounds}
+              current={{ min: f.moqMin, max: f.moqMax }}
+              onApply={(min, max) => {
+                patch({ moqMin: min, moqMax: max });
+                close();
+              }}
+            />
+          )}
+        />
+      ),
+    });
+  }
+
+  // ویژگی‌های تخصصی دستهٔ فعال — چیپ خودشان؛ شیت چندانتخابی با شمارش زنده
+  for (const attr of visibleAttrList) {
+    const selected = f.attrs[attr.key] ?? [];
+    barChips.push({
+      key: attr.key,
+      active: selected.length > 0,
+      node: (
+        <DualChip
+          mobileOnly
+          label={attr.label}
+          value={attrValue(attr)}
+          active={selected.length > 0}
+          sheet={(close) => (
+            <OptionsSheetBody
+              attr={attr}
+              options={visibleAttrOptions(attr, f.attrs)}
+              selected={selected}
+              counts={facets?.attrs?.[attr.key]}
+              onApply={(vals) => {
+                applyAttrValues(attr, vals);
+                close();
+              }}
+            />
+          )}
+        />
+      ),
+    });
+  }
+
+  // انتخاب‌شده‌ها اولِ نوار — ترتیب نسبی در هر گروه حفظ می‌شود
+  const orderedBarChips = [
+    ...barChips.filter((c) => c.active),
+    ...barChips.filter((c) => !c.active),
+  ];
+
   const mobileBar = (
     <div
       className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="toolbar"
       aria-label="فیلترها"
     >
-      {/* فیلترها — دکمهٔ اول؛ شمار فیلترهای انتخاب‌شده (الگوی دیوار) */}
+      {/* فیلترها — دکمهٔ اول؛ فرم مجتمعِ همهٔ فیلترها را باز می‌کند (الگوی دیوار) */}
       <button
         type="button"
         onClick={openForm}
@@ -970,7 +1366,15 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
         )}
       </button>
 
-      {/* سورت — دومین دکمه؛ برچسب سورت فعلی را نشان می‌دهد (الگوی دیوار) */}
+      {/* همهٔ فیلترها روی نوار — انتخاب‌شده‌ها اول، بعد بقیه؛ هر چیپ بی‌درنگ
+          روی همان state واحدِ فرم می‌نشیند (هم‌گامی ذاتی) */}
+      {orderedBarChips.map((c) => (
+        <div key={c.key} className="shrink-0">
+          {c.node}
+        </div>
+      ))}
+
+      {/* سورت — «همیشه» آخرین دکمهٔ نوار (خواستهٔ مالک ۱۶-۱۲: وسط نروید) */}
       <button
         type="button"
         onClick={() => setSortSheetOpen(true)}
@@ -981,11 +1385,6 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
         <span className="max-w-32 truncate">{sortValue ?? 'جدیدترین'}</span>
         <ChevronDown size={12} className="shrink-0 opacity-60" />
       </button>
-
-      {/* چیپ‌های فیلترهای فعال — اولِ لیست، حذف‌پذیر تکی (الگوی دیوار) */}
-      {chips.map((c, i) => (
-        <ActiveChip key={`${i}:${c.label}`} label={c.label} onClear={c.onClear} />
-      ))}
     </div>
   );
 
@@ -1354,8 +1753,29 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
 
         {/* ═══ محتوای اصلی ═══ */}
         <main className="min-w-0 space-y-3">
-          {/* کارت‌ها — اسکرول بی‌نهایت؛ لود اولیه یا تعویض دسته = اسکلتون (۱۵-۱۲) */}
-          {(isLoading && !data) || switchingNode ? (
+          {/* (۱۶-۱۲) بنر شفافیت پشتیبان — لیست خالی ماند اما «بقیهٔ آگهی‌ها»
+              می‌آیند؛ کاربر می‌داند چرا نتیجهٔ دقیق نیست و با یک دکمه فیلترها
+              را پاک می‌کند (حس بدِ لیست خالی حذف شد — خواستهٔ مالک) */}
+          {fbActive && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2.5">
+              <Info size={15} className="shrink-0 text-primary" aria-hidden />
+              <p className="min-w-0 flex-1 text-[11.5px] leading-5 text-foreground/80">
+                {fbLevel2
+                  ? 'در این دسته فعلاً آگهی‌ای موجود نیست — آگهی‌های سایر دسته‌های ایمچ را می‌بینی.'
+                  : 'با فیلترهای انتخابی‌ات آگهی‌ای پیدا نشد — بقیهٔ آگهی‌های این بخش را می‌بینی.'}
+              </p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="shrink-0 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground transition-colors hover:bg-primary-deep"
+              >
+                حذف فیلترها
+              </button>
+            </div>
+          )}
+
+          {/* کارت‌ها — اسکرول بی‌نهایت؛ لود اولیه/تعویض دسته/پشتیبان = اسکلتون */}
+          {(isLoading && !data) || switchingNode || fbLoading ? (
             <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <CatalogCardSkeleton key={i} />
@@ -1380,7 +1800,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
                 <p className="mt-3 text-[10px] text-muted-foreground/70">{String(error.message ?? '')}</p>
               ) : null}
             </div>
-          ) : items.length === 0 ? (
+          ) : listItems.length === 0 ? (
             <div className="rounded-xl border bg-card px-6 py-12 text-center">
               <ImageOff size={36} className="mx-auto text-muted-foreground/40" />
               <p className="mt-3 text-[13px] font-bold">با این فیلترها آگهی‌ای پیدا نشد</p>
@@ -1428,27 +1848,27 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
               ref={gridRef}
               className={cn(
                 'grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity',
-                isFetching && !isFetchingNextPage && 'opacity-60',
+                listFetching && !listFetchingNext && 'opacity-60',
               )}
             >
-              {items.map((row) => (
+              {listItems.map((row) => (
                 <CatalogCard key={row.id} row={row} />
               ))}
             </div>
           )}
 
           {/* ─── اسکرول بی‌نهایت: لینک «مشاهده بیشتر» سئو (عین product-list) ─── */}
-          {!isLoading && !switchingNode && items.length > 0 && hasNextPage && (
+          {!isLoading && !switchingNode && listItems.length > 0 && listHasNext && (
             <div className="flex justify-center pt-2">
               <Button asChild variant="outline" className="gap-1.5 rounded-md px-6 font-bold">
                 <a
-                  href={buildUrl(loadedCount + 1)}
+                  href={buildUrl(listPages + 1)}
                   onClick={(e) => {
                     e.preventDefault();
-                    if (!isFetchingNextPage) void fetchNextPage();
+                    if (!listFetchingNext) void listFetchNext();
                   }}
                 >
-                  {isFetchingNextPage ? (
+                  {listFetchingNext ? (
                     <Loader2 size={15} className="animate-spin" />
                   ) : (
                     <ChevronDown size={15} />
@@ -1460,7 +1880,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
           )}
 
           {/* پایان لیست — همهٔ آگهی‌ها دیده شد */}
-          {!isLoading && !switchingNode && items.length > 0 && !hasNextPage && loadedCount > 1 && (
+          {!isLoading && !switchingNode && listItems.length > 0 && !listHasNext && listPages > 1 && (
             <p className="pt-1 text-center text-xs text-muted-foreground">
               همهٔ {toFa(total)} آگهی این لیست نمایش داده شد
             </p>
@@ -1468,7 +1888,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
 
           {/* دعوت فروشنده — انتهای لیست (موبایل؛ دسکتاپ کارت خودش را در
               سایدبار دارد — دور ۴) */}
-          {!isLoading && !switchingNode && items.length > 0 && (
+          {!isLoading && !switchingNode && listItems.length > 0 && (
             <SellerCtaCard className="mx-auto max-w-md lg:hidden" />
           )}
 
