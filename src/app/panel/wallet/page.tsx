@@ -373,11 +373,10 @@ export default function WalletPage() {
           disabled={createZibal.isPending || !pkg}
         >
           <Zap size={15} />
-          {createZibal.isPending ? 'در حال انتقال به درگاه…' : 'پرداخت آنلاین (درگاه زیبال)'}
+          {createZibal.isPending ? 'در حال انتقال به درگاه…' : 'پرداخت آنلاین'}
         </Button>
         <p className="text-center text-[10px] leading-5 text-muted-foreground">
-          پرداخت امن از طریق درگاه رسمی زیبال؛ اگر پرداخت را لغو کنید یا ناموفق باشد، هیچ مبلغی از حساب شما
-          کسر نمی‌شود.
+          پرداخت امن آنلاین؛ اگر پرداخت را لغو کنید یا ناموفق باشد، هیچ مبلغی از حساب شما کسر نمی‌شود.
         </p>
       </PanelCard>
 

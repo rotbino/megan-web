@@ -830,13 +830,24 @@ export default function PricingPage() {
                   {myPackage?.isActive ? `رزرو اشتراک ${buying?.title}` : `خرید اشتراک ${buying?.title}`}
                 </DialogTitle>
                 <DialogDescription>
-                  پرداخت آنلاین بلافاصله بسته را فعال می‌کند؛ یا با کارت‌به‌کارت پرداخت کنید و تصویر فیش را
-                  برای ادمین بفرستید.
+                  {myPackage?.isActive
+                    ? 'پرداخت آنلاین بلافاصله این بسته را برای شما رزرو می‌کند و اعتبار آن از پایان بستهٔ فعلی شروع می‌شود؛ یا با کارت‌به‌کارت پرداخت کنید و تصویر فیش را برای ادمین بفرستید.'
+                    : 'پرداخت آنلاین بلافاصله بسته را فعال می‌کند؛ یا با کارت‌به‌کارت پرداخت کنید و تصویر فیش را برای ادمین بفرستید.'}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="space-y-3">
-                {/* روش اصلی — پرداخت آنلاین (زیبال): بلافاصله فعال/رزرو (۱۷-۱۲) */}
+                {/* رزرو — دارندگان بستهٔ فعال از جشنواره محروم نمی‌شوند (خواسته مالک ۳۱-۱۰)؛
+                    این نکته برای «هر دو روش» پرداخت صادق است، پس بالای دیالوگ است */}
+                {myPackage?.isActive && myPackage.expiresAt && (
+                  <p className="rounded-md bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800">
+                    <b>خرید شما به‌عنوان رزرو ثبت می‌شود:</b> چون الان بسته فعال دارید، اعتبار این خرید از تاریخ
+                    انقضای فعلی ({dateFa(myPackage.expiresAt)}) شروع و به آن اضافه می‌شود — هیچ روزی از اعتبار شما هدر
+                    نمی‌رود.
+                  </p>
+                )}
+
+                {/* روش اصلی — پرداخت آنلاین: بلافاصله فعال/رزرو (۱۷-۱۲) */}
                 <div className="space-y-2">
                   <Button
                     className="w-full rounded-md"
@@ -849,7 +860,7 @@ export default function PricingPage() {
                       : `پرداخت آنلاین — ${buying ? priceFa(buying.finalAmount ?? buying.amount) : ''}`}
                   </Button>
                   <p className="text-center text-[10px] leading-5 text-muted-foreground">
-                    پرداخت امن از درگاه زیبال — بسته بلافاصله پس از پرداخت فعال می‌شود؛ لغو یا پرداخت ناموفق
+                    پرداخت امن آنلاین — بسته بلافاصله پس از پرداخت فعال/رزرو می‌شود؛ لغو یا پرداخت ناموفق
                     بدون کسر مبلغ است.
                   </p>
                 </div>
@@ -882,15 +893,6 @@ export default function PricingPage() {
                 >
                   <div className="overflow-hidden">
                     <div className="space-y-3">
-                {/* رزرو — دارندگان بسته فعال از جشنواره محروم نمی‌شوند (خواسته مالک ۳۱-۱۰) */}
-                {myPackage?.isActive && myPackage.expiresAt && (
-                  <p className="rounded-md bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800">
-                    <b>خرید شما به‌عنوان رزرو ثبت می‌شود:</b> چون الان بسته فعال دارید، اعتبار این خرید از تاریخ
-                    انقضای فعلی ({dateFa(myPackage.expiresAt)}) شروع و به آن اضافه می‌شود — هیچ روزی از اعتبار شما هدر
-                    نمی‌رود.
-                  </p>
-                )}
-
                 {/* مبلغ + کارت */}
                 <div className="rounded-lg bg-secondary/60 p-3">
                   <p className="text-xs leading-6">

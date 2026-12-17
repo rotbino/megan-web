@@ -130,7 +130,7 @@ function ResultInner() {
           icon={<Loader2 size={30} className="animate-spin" />}
           tone="muted"
           title="در حال بررسی پرداخت…"
-          desc="چند لحظه؛ وضعیت پرداخت از درگاه زیبال استعلام می‌شود."
+          desc="چند لحظه؛ نتیجهٔ پرداخت آنلاین از درگاه استعلام می‌شود."
         />
       </ResultShell>
     );
