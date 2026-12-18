@@ -150,6 +150,51 @@ const nextConfig: NextConfig = {
         destination: "/panel",
         permanent: false,
       },
+      // ── (۱۹-۱۲) URLهای قدیمی مسیر-محور /product-list/* → فرم جدید ─────────
+      // این‌ها «قبل از» روت‌های فایل‌سیستم اجرا می‌شوند و مستقل از گارد
+      // [...rest] کار می‌کنند؛ ترتیب: خاص → عام. شهر-فرودهای قدیمی
+      // search/{q}/{شهر} نام شهر را رها می‌کنند (کم‌بسامدند) — مقصد
+      // دست‌کم جستجوی درست است. الگوهای ناشناخته هم به خود بازار می‌رسند.
+      {
+        source: "/product-list/category/:slug/:page(\\d+)",
+        destination: "/product-list?node=:slug&page=:page",
+        permanent: true,
+      },
+      {
+        source: "/product-list/category/:slug",
+        destination: "/product-list?node=:slug",
+        permanent: true,
+      },
+      {
+        source: "/product-list/search/:q/page/:page(\\d+)",
+        destination: "/product-list?q=:q&page=:page",
+        permanent: true,
+      },
+      {
+        source: "/product-list/search/:q/:city",
+        destination: "/product-list?q=:q",
+        permanent: true,
+      },
+      {
+        source: "/product-list/search/:q",
+        destination: "/product-list?q=:q",
+        permanent: true,
+      },
+      {
+        source: "/product-list/:page(\\d+)",
+        destination: "/product-list?page=:page",
+        permanent: true,
+      },
+      {
+        source: "/product-list/:a/:b",
+        destination: "/product-list",
+        permanent: true,
+      },
+      {
+        source: "/product-list/:a",
+        destination: "/product-list",
+        permanent: true,
+      },
     ];
   },
   images: {

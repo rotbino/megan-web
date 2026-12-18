@@ -94,6 +94,12 @@ function spFromRaw(raw: Record<string, string | string[] | undefined>): URLSearc
     const val = Array.isArray(v) ? v[0] : v;
     if (typeof val === 'string') sp.set(k, val);
   }
+  // پل قدیمی F5 (?s=جستجو) — (۱۹-۱۲) /product-list دیگر از روت گارد
+  // نمی‌گذرد؛ لینک‌های ?s= مستقیم به همین صفحه می‌آیند
+  if (!sp.get('q')) {
+    const s = sp.get('s');
+    if (s) sp.set('q', s);
+  }
   return sp;
 }
 
