@@ -33,7 +33,7 @@ export function CategoryCards() {
               key={c.id}
               /* (۱۳-۱۲ خواستهٔ مالک) کلیک دسته‌ها → صفحهٔ فیلتر پیشرفتهٔ همان
                  دسته (?node=key) — slug == key در تاکسونومی v2 */
-              href={`/product-filter?node=${encodeURIComponent(c.key ?? c.slug)}`}
+              href={`/product-list?node=${encodeURIComponent(c.key ?? c.slug)}`}
               className="group flex flex-col items-center"
               aria-label={c.categoryName}
             >

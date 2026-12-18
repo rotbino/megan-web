@@ -260,7 +260,7 @@ export function SellersFeed() {
               ورود / ثبت نام
             </Button>
             <Button asChild variant="outline" className="rounded-md font-bold">
-              <Link href="/product-filter">مشاهده همه آگهی‌ها</Link>
+              <Link href="/product-list">مشاهده همه آگهی‌ها</Link>
             </Button>
           </div>
         </div>

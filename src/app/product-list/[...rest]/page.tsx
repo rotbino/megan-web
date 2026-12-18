@@ -4,27 +4,25 @@ import { getCategoryTreeSSR, resolveSlugSSR } from '@/lib/mock/api';
 import { findCategoryPath } from '@/lib/categories';
 
 /**
- * نگهبان مهاجرت /product-list → /product-filter (خواستهٔ مالک ۱۵-۱۲ دور ۲:
- * «لینک‌هایی از هر جا که به product-list می‌رن الان همه باید برن به
- * product-filter») — کل خانوادهٔ روت‌های قدیمی لیست، دسته، جستجو و صفحهٔ فرود
- * شهری با «یک» روتِ نگهبان جایگزین شد تا هر URL قدیمی (ایندکس گوگل، بوکمارک،
- * لینک‌های تلگرام/واقع‌ها) با ۳۰۸ دائمی و حفظ کامل فیلترها به همان شکلِ
- * صفحهٔ فیلتر پیشرفته برسد و اعتبار سئو هم منتقل شود:
+ * نگهبان URLهای قدیمیِ مسیر-محور /product-list/* (پیش از ۱۵-۱۲) — (۱۹-۱۲:
+ * بازار به /product-list برگشت؛ این نگهبان حالا الگوهای قدیمی را به فرم
+ * استاندارد کنونی «/product-list?qs» می‌رساند تا هر URL ایندکس‌شده/بوکمارک
+ * با ۳۰۸ دائمی و حفظ کامل فیلترها درست کار کند و اعتبار سئو هم حفظ شود:
  *
- *   /product-list                              → /product-filter
- *   /product-list/2                           → /product-filter?page=2
- *   /product-list/category/{slug}              → /product-filter?node={کلید v2}
- *   /product-list/category/{slug}/3            → /product-filter?node=…&page=3
- *   /product-list/search/{q}                   → /product-filter?q={q}
- *   /product-list/search/{q}/page/2            → /product-filter?q=…&page=2
- *   /product-list/search/{q}/{شهر}             → /product-filter?q=…&city={id}&province={pid}
+ *   /product-list/category/{slug}              → /product-list?node={کلید v2}
+ *   /product-list/category/{slug}/3            → /product-list?node=…&page=3
+ *   /product-list/search/{q}                   → /product-list?q={q}
+ *   /product-list/search/{q}/page/2            → /product-list?q=…&page=2
+ *   /product-list/search/{q}/{شهر}             → /product-list?q=…&city={id}&province={pid}
  *   /product-list/search/{q}/{شهر}/2           → … + &page=2
+ *   /product-list/2                           → /product-list?page=2
  *
  * رزولوشن‌ها همان منابع زندهٔ قبلی‌اند: resolveSlugSSR (نام/اسلاگ قدیمیِ
  * باسکول → کلید v2)، درخت تاکسونومی v2 و resolveCityByName (نام شهر → id).
  * کوئری‌های قدیمی ?s= (پل F5) و province/city/page نیز حمل می‌شوند. شهر یا
- * دستهٔ ناشناخته ساکت حذف می‌شود (مقصد همچنان نتیجه‌دار است) — هر URL قدیمی
- * بدون استثنا به product-filter می‌رسد، نه 404.
+ * دستهٔ ناشناخته ساکت حذف می‌شود (مقصد همچنان نتیجه‌دار است) — هیچ URL قدیمی
+ * بدون استثنا ۴۰۴ نمی‌شود. خودِ /product-list (بدون سگمنت) را page.tsx
+ * کنار همین فایل جواب می‌دهد؛ این نگهبانِ [...rest] فقط سگمنت‌دارها را می‌گیرد.
  */
 
 interface Props {
@@ -83,7 +81,7 @@ export default async function ProductListLegacyRedirect({ params, searchParams }
     // صفحهٔ ۲ به بعد لیست اصلی — عمق اسکرول بی‌نهایت
     qp.set('page', a);
   }
-  // هر الگوی ناشناختهٔ دیگر → /product-filter ساده (بدون فیلتر)
+  // هر الگوی ناشناختهٔ دیگر → /product-list ساده (بدون فیلتر)
 
   // کوئری‌های قدیمی صفحهٔ لیست — پل F5 (s=جستجو) + فیلتر استان/شهر + عمق
   if (!qp.get('q')) {
@@ -102,5 +100,5 @@ export default async function ProductListLegacyRedirect({ params, searchParams }
   }
 
   const qs = qp.toString();
-  permanentRedirect(qs ? `/product-filter?${qs}` : '/product-filter');
+  permanentRedirect(qs ? `/product-list?${qs}` : '/product-list');
 }

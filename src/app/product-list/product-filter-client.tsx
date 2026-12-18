@@ -55,7 +55,7 @@ import {
   type CatalogV2TreeNode,
   type ShippingPayer,
 } from '@/lib/catalog-v2';
-import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_DEFAULT_SORT, type PfSsr } from './pf-url';
+import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_DEFAULT_SORT, PF_ATTR_FACETS, type PfSsr } from './pf-url';
 import { FILTER_SEARCH_SUBMIT, dispatchFilterSearchSync } from '@/lib/filter-search';
 import { getCities, getProvinces } from '@/lib/mock/api';
 import { useAuth } from '@/lib/mock/auth';
@@ -537,9 +537,13 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
   const isAgri = nodeChain.length > 0 && nodeChain[0].key === 'agri';
 
   /** ویژگی‌های سایدبار دسکتاپ + چیپ‌های نوار موبایل — زنجیرهٔ خانواده،
-   *  بی‌تکرار (برگ بر خانواده مقدم — دور ۷: کادر «درجه کیفیت» دوبار نمی‌آید) */
+   *  بی‌تکرار (برگ بر خانواده مقدم — دور ۷). (۱۹-۱۲ — خواستهٔ مالک)
+   *  موقتاً خاموش: فروشندگان هنوز ویژگی‌های آگهی‌ها را پر نکرده‌اند؛
+   *  PF_ATTR_FACETS در pf-url.ts را true کنید تا سایدبار/شیت/چیپ‌های
+   *  ویژگی برگردند — درخت و فاست‌های سرور و URLهای ؟a= قدیمی همین
+   *  حالا هم سالم‌اند. */
   const attrList = useMemo(
-    () => chainAttrs(nodeChain),
+    () => (PF_ATTR_FACETS ? chainAttrs(nodeChain) : []),
     [nodeChain],
   );
   /** (۲۹-۱۱) ویژگی‌های فعال — وابستهٔ سطح‌ویژگی (وضعیت آبستنی فقط جنسیت=

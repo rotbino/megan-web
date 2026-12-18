@@ -45,7 +45,8 @@ import { Separator } from '@/components/ui/separator';
 import { stockFa, toFa, priceFa, descToText } from '@/lib/format';
 import { getCategoryTreeSSR, getRelatedProductsSSR } from '@/lib/mock/api';
 import { findCategoryPath } from '@/lib/categories';
-import { apiBase, joinUrl } from '@/lib/api/client';
+import { apiBase, joinUrl, serverPost } from '@/lib/api/client';
+import { chainAttrs, chainOf, type CatalogV2Tree } from '@/lib/catalog-v2';
 import { SITE_URL } from '@/lib/site';
 import type { Product } from '@/lib/types';
 
@@ -75,6 +76,7 @@ async function getProduct(id: number): Promise<Product | null> {
       myuserId: string; seller: { id: string; userName: string; firstName: string; lastName: string; activePakageType: number; isVerified: boolean; avatarUrl?: string | null };
       isLadder: boolean; isElevated?: boolean; hasVideo: boolean; isOld: boolean; viewCount: number;
       createdAt: string; updatedAt: string; photos: string[]; photoThumbs?: string[];
+      features?: Array<{ key: string; value: string }>;
     };
     return {
       ...p,
@@ -178,9 +180,9 @@ export default async function ProductViewPage({ params }: Props) {
   const catTree = await getCategoryTreeSSR(3600);
   const catPath = catTree && product.v2Key ? findCategoryPath(catTree, product.v2Key) : null;
 
-  // (۱۵-۱۲ دور ۲) breadcrumbها مستقیم به همان دسته در فیلتر پیشرفته — slug == key v2
+  // (۱۹-۱۲) breadcrumbها مستقیم به همان دسته در بازار (/product-list) — slug == key v2
   const categoryHref = (nameOrSlug: string) =>
-    `/product-filter?node=${encodeURIComponent(nameOrSlug)}`;
+    `/product-list?node=${encodeURIComponent(nameOrSlug)}`;
 
   interface Crumb {
     name: string;
@@ -201,9 +203,32 @@ export default async function ProductViewPage({ params }: Props) {
     });
   } else {
     // آگهی بدون نگاشت v2 — مسیر قدیمی باسکول (فالبک امن)
-    crumbs.push({ name: 'همه دسته ها', href: '/product-filter' });
+    crumbs.push({ name: 'همه دسته ها', href: '/product-list' });
     crumbs.push({ name: product.categoryName, href: categoryHref(product.categoryName) });
     crumbs.push({ name: product.subCategoryName, href: categoryHref(product.subCategoryName) });
+  }
+
+  // ─── ویژگی‌های کالا (خواستهٔ مالک ۱۹-۱۲ — «در عوضِ» بازگشت به لیست) ───
+  // فقط مقادیر پرشده نمایش می‌آیند: نه لیبلِ خالی، نه مقدارِ خالی. برچسب
+  // فارسی هر کلید از درخت تاکسونومی (زنجیرهٔ دستهٔ همین آگهی) می‌آید — کلیدهای
+  // تاریخی/فارسی خودِ کلید نمایش داده می‌شود. درخت فقط وقتی آگهی ویژگی
+  // پرشده دارد خوانده می‌شود و کش همان getTree عمومی (layout/بازار) را به
+  // اشتراک می‌گذارد — فچ اضافه‌ای نمی‌رود.
+  const filledFeatures = (product.features ?? []).filter((x) => x?.value?.trim());
+  const attrRows: Array<{ label: string; value: string }> = [];
+  if (filledFeatures.length) {
+    const rawTree = await serverPost<CatalogV2Tree>('/catalog/v2/getTree', {}, 3600).catch(
+      () => undefined,
+    );
+    const chain = rawTree && product.v2Key ? chainOf(rawTree.roots, product.v2Key) : [];
+    const labelOf = new Map(chainAttrs(chain).map((a) => [a.key, a.label] as const));
+    const seen = new Set<string>();
+    for (const f of filledFeatures) {
+      if (seen.has(f.key)) continue;
+      seen.add(f.key);
+      const label = (labelOf.get(f.key) ?? f.key).trim();
+      if (label) attrRows.push({ label, value: f.value.trim() });
+    }
   }
 
   const info = [
@@ -328,6 +353,26 @@ export default async function ProductViewPage({ params }: Props) {
                 {plainDesc || '—'}
               </p>
             </section>
+
+            {/* ویژگی‌های کالا (خواستهٔ مالک ۱۹-۱۲) — فقط مقادیر پرشده:
+                فروشنده‌ای که ویژگی‌های آگهی‌اش را کامل کرده همین‌جا دیده
+                می‌شود؛ خالی = هیچ (نه لیبل، نه مقدار) */}
+            {attrRows.length > 0 && (
+              <section aria-labelledby="specs-title" className="rounded-md border bg-card p-5">
+                <h2 id="specs-title" className="mb-3 text-base font-bold">ویژگی‌های کالا</h2>
+                <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                  {attrRows.map(({ label, value }) => (
+                    <div
+                      key={label}
+                      className="flex items-baseline justify-between gap-3 border-b border-border/60 pb-1.5 text-[13px]"
+                    >
+                      <dt className="shrink-0 text-muted-foreground">{label}:</dt>
+                      <dd className="text-left font-bold">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
 
             {/* پرسش‌های متداول — محتوای واقعی هم‌گام با JSON-LD (سئو) */}
             <section aria-labelledby="faq-title" className="rounded-md border bg-card p-5">
@@ -511,6 +556,11 @@ export default async function ProductViewPage({ params }: Props) {
           image: product.photos.slice(0, 4).map(absoluteUrl),
           url: `${SITE_URL}${productUrl}`,
           sku: String(product.id),
+          // (۱۹-۱۲) فقط ویژگی‌های پرشده — هم‌گام با بخش دیدنی صفحه
+          additionalProperty:
+            attrRows.length > 0
+              ? attrRows.map((r) => ({ '@type': 'PropertyValue', name: r.label, value: r.value }))
+              : undefined,
           offers: {
             '@type': 'Offer',
             priceCurrency: 'IRT',

@@ -179,12 +179,12 @@ export function stripSearchNoise(raw: string): string {
 }
 
 /**
- * مسیر صفحهٔ جستجو — (۱۵-۱۲ دور ۲، خواستهٔ مالک) مستقیم به فیلتر پیشرفته:
- * /product-filter?q={عبارت هسته‌ای کدشده}. هر ورودی گوگل (چه از فوتر، چه
+ * مسیر صفحهٔ جستجو — (۱۹-۱۲، خواستهٔ مالک) بازار در /product-list است:
+ * /product-list?q={عبارت هسته‌ای کدشده}. هر ورودی گوگل (چه از فوتر، چه
  * تایپ کاربر) اول پاکسازی می‌شود تا صفحهٔ مقصد همیشه کنونیکالِ یکتا و
- * نتیجه‌دار باشد. روت‌های قدیمی /product-list/search/* هم با ۳۰۸ همین‌جا
- * می‌رسند (نگهبان src/app/product-list/[[...rest]]).
+ * نتیجه‌دار باشد. روت‌های قدیمی /product-list/search/* و /product-filter
+ * هم با ۳۰۸ همین‌جا می‌رسند (نگهبان‌های [...rest]).
  */
 export function searchPath(q: string): string {
-  return `/product-filter?q=${encodeURIComponent(stripSearchNoise(q))}`;
+  return `/product-list?q=${encodeURIComponent(stripSearchNoise(q))}`;
 }

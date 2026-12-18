@@ -44,7 +44,7 @@ export function Hero() {
                 </h2>
                 
                 <Link
-                    href="/product-filter"
+                    href="/product-list"
                     className="mt-8 inline-flex h-12 w-[204px] items-center justify-center gap-1.5 rounded-md bg-white text-base font-medium text-primary-deep transition-colors hover:bg-white/90"
                 >
                     شروع جستجوی عمده

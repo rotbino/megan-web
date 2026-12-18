@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { pfFilters, pfFiltersKey, PF_PER_PAGE, type PfUrlState } from '@/app/product-filter/pf-url';
-import { cachedList } from '@/app/product-filter/pf-server-cache';
+import { pfFilters, pfFiltersKey, PF_PER_PAGE, type PfUrlState } from '@/app/product-list/pf-url';
+import { cachedList } from '@/app/product-list/pf-server-cache';
 import { joinUrl, apiBase } from '@/lib/api/client';
 import type { CatalogV2List, CatalogV2Sort } from '@/lib/catalog-v2';
 

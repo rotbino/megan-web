@@ -83,11 +83,11 @@ function suggestedSellersHref(req: MyBuyRequest): string {
   const slug = req.categorySlug?.trim() || req.subcategoryName;
   const params = new URLSearchParams();
   // (۱۵-۱۲ دور ۲) مقصد = همان دسته در فیلتر پیشرفته؛ استان/شهر به پارامترهای
-  // خود /product-filter نگاشت می‌شوند (province/city به‌جای provinceId/cityId)
+  // خود /product-list نگاشت می‌شوند (province/city به‌جای provinceId/cityId)
   if (req.provinceId) params.set('province', String(req.provinceId));
   if (req.cityId) params.set('city', String(req.cityId));
   const qs = params.toString();
-  return `/product-filter?node=${encodeURIComponent(slug)}${qs ? `&${qs}` : ''}`;
+  return `/product-list?node=${encodeURIComponent(slug)}${qs ? `&${qs}` : ''}`;
 }
 
 /** پارامترهای اولیه از URL — ?tab=book | ?tab=pending|confirmed|rejected (قدمی) | ?status=… */

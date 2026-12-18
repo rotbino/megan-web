@@ -38,7 +38,7 @@ interface NavItem {
   match: (p: string) => boolean;
 }
 
-const isMarket = (p: string) => p === '/product-filter' || p.startsWith('/product-filter');
+const isMarket = (p: string) => p === '/product-list' || p.startsWith('/product-list');
 const isMessages = (p: string) => p === '/panel/messages' || p.startsWith('/panel/messages/');
 const isSuggestedBuyers = (p: string) => p.startsWith('/panel/suggested-buyers');
 const isSellersFeed = (p: string) => p === '/sellers' || p.startsWith('/sellers/');
@@ -55,7 +55,7 @@ const isMyAimach = (p: string) =>
 
 /** منوی فروشنده */
 const sellerItems: NavItem[] = [
-  { href: '/product-filter', label: 'بازار', Icon: Store, match: isMarket },
+  { href: '/product-list', label: 'بازار', Icon: Store, match: isMarket },
   // خریداران — برای فروشندهٔ واردشده نسخهٔ پنل (سورت امتیاز تطابق — خواسته
   // مالک ۴-۱۱)؛ برای بقیه همان صفحهٔ عمومی. خریداران پیشنهادی هم همین‌جا روشن می‌ماند (ریدایرکت)
   {
@@ -73,7 +73,7 @@ const sellerItems: NavItem[] = [
  *  فید آگهی‌های مطابق درخواست‌های خرید او (دوره‌ای + فوری) است؛ درخواست‌ها
  *  از «ایمچ من» و کاشی‌های پنل در دسترس می‌مانند */
 const buyerItems: NavItem[] = [
-  { href: '/product-filter', label: 'بازار', Icon: Store, match: isMarket },
+  { href: '/product-list', label: 'بازار', Icon: Store, match: isMarket },
   { href: '/sellers', label: 'فروشندگان', Icon: SellersIcon, match: isSellersFeed },
   { href: '/panel/buy-requests/new', label: 'ثبت درخواست', Icon: AddProductIcon, match: (p) => p === '/panel/buy-requests/new' },
   { href: '/panel/messages', label: 'پیام ها', Icon: MessagesIcon, match: isMessages },
@@ -82,7 +82,7 @@ const buyerItems: NavItem[] = [
 
 /** لاگین‌نشده — هر دو لینک خریداران و فروشندگان، بدون پیام‌ها (خواسته مالک) */
 const loggedOutItems: NavItem[] = [
-  { href: '/product-filter', label: 'بازار', Icon: Store, match: isMarket },
+  { href: '/product-list', label: 'بازار', Icon: Store, match: isMarket },
   { href: '/buyers', label: 'خریداران', Icon: BuyersIcon, match: (p) => p === '/buyers' || p.startsWith('/buyers/') || p === '/buyAd-requests' || p.startsWith('/buyAd-requests/') },
   { href: '/sellers', label: 'فروشندگان', Icon: SellersIcon, match: isSellersFeed },
   { href: '/panel/products/new', label: 'ثبت محصول', Icon: AddProductIcon, match: () => false },

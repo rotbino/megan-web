@@ -30,7 +30,7 @@ export async function register(): Promise<void> {
 
   const port = process.env.PORT || '3000';
   const base = `http://127.0.0.1:${port}`;
-  const paths = (process.env.IMACH_WARM_PATHS ?? '/product-filter,/product-filter?node=food')
+  const paths = (process.env.IMACH_WARM_PATHS ?? '/product-list,/product-list?node=food')
     .split(',')
     .map((p) => p.trim())
     .filter(Boolean);

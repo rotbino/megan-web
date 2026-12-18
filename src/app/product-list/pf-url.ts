@@ -1,5 +1,5 @@
 /**
- * پارس/ساخت فیلترهای /product-filter — منبع واحد بین سرور (page.tsx برای
+ * پارس/ساخت فیلترهای /product-list — منبع واحد بین سرور (page.tsx برای
  * prefetch اولیه) و کلاینت (ProductFilterClient). «هم‌شکل‌بودن» کلید فیلترها
  * سمت سرور و کلاینت شرط سازگاری initialData است؛ این ماژول خالص است
  * (بدون 'use client'/'use server') تا هر دو طرف آن را ایمپورت کنند.
@@ -23,6 +23,14 @@ import type { Province } from '@/lib/types';
 /** در هر صفحهٔ فهرست چند آگهی — عین PER_PAGE قبلی (این‌جا تعریف می‌شود تا
  *  سرور هم بدون ایمپورت از فایل client به آن دسترسی داشته باشد) */
 export const PF_PER_PAGE = 24;
+
+/** (۱۹-۱۲ — خواستهٔ مالک) فاست‌های ویژگی موقتاً خاموش‌اند: فروشندگان هنوز
+ *  ویژگی‌های آگهی‌ها را پر نکرده‌اند و فیلترهای تخصصیِ (تقریباً) خالی
+ *  صفحهٔ بازار را شلوغ می‌کنند. کد، درخت و URLهای ؟a= قدیمی سالم‌اند؛ فقط
+ *  رابط فیلتر رندر نمی‌شود. برای روشن‌کردن این ثابت را true کنید —
+ *  سایدبار/شیت/چیپ‌های ویژگی و وعدهٔ «ویژگی‌های تخصصی» در متادیتای
+ *  صفحهٔ /product-list خودکار برمی‌گردند. */
+export const PF_ATTR_FACETS = false;
 
 /** وضعیت کامل فیلترها که از URL خوانده می‌شود (عین FilterState + q + page) */
 export interface PfUrlState {
@@ -169,5 +177,5 @@ export function pfCanonicalUrl(state: PfFiltersSource): string {
   const attrEntries = Object.entries(state.attrs).filter(([, v]) => v.length > 0);
   if (attrEntries.length) qp.set('a', attrEntries.map(([k, v]) => `${k}:${v.join('|')}`).join(','));
   const qs = qp.toString();
-  return qs ? `/product-filter?${qs}` : '/product-filter';
+  return qs ? `/product-list?${qs}` : '/product-list';
 }

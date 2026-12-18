@@ -51,8 +51,8 @@ import type { Category } from '@/lib/types';
  *         لیست/جستجو انتخاب می‌شود (product-listing)؛ جعبهٔ جستجو فقط جستجوست.
  *
  * دو پراپ جدید (خواستهٔ مالک ۲۸-۱۱ دور ۴ — صفحهٔ فیلتر پیشرفته):
- *  • filterSearch — جعبهٔ جستجو همین‌جا در صفحه فیلتر می‌زند (رویداد محلی
- *    به /product-filter) نه مهاجرت به روت قدیمی جستجو؛ عبارت فعال هم
+ *  • filterSearch — جعبهٔ جستجو همین‌جا در صفحه بازار می‌زند (رویداد محلی
+ *    به /product-list) نه مهاجرت به روت قدیمی جستجو؛ عبارت فعال هم
  *    با چیپ جستجو آینه می‌شود (پاک‌شدن چیپ = خالی شدن جعبه). صفحات دیگر
  *    بدون پراپ = رفتار پیش‌فرض (جستجوی سراسری).
  *  • hideNavRow — نوار ردیف ۲ (دسته بندی + فروشنده شوید) در این صفحه حذف
@@ -61,7 +61,7 @@ import type { Category } from '@/lib/types';
  *
  * (۲۸-۱۱ دور ۶ — خواستهٔ مالک): در صفحات دستهٔ /product-list/category/* دکمهٔ
  * «دسته بندی» (مگامنو) جایش را «فیلتر پیشرفته» می‌گیرد — لینک مستقیم به
- * /product-filter?node=<slug> یعنی همان دسته در فیلتر پیشرفتهٔ عمده. در آن
+ * /product-list?node=<slug> یعنی همان دسته در بازار عمده. در آن
  * صفحات درخت دسته سایدبار خود صفحه هست و مگامنو لازم نیست؛ «فروشنده شوید»
  * سر جایش می‌ماند. موبایل چنین نواری ندارد (nav-desktop) و پیمایش دسته از
  * سایدبار/شیت خود صفحه انجام می‌شود.
@@ -72,7 +72,7 @@ export function Header({
   hideNavRow = false,
 }: {
   backButton?: boolean;
-  /** جعبهٔ جستجو به صفحهٔ فیلتر همین‌جا وصل می‌شود (/product-filter) */
+  /** جعبهٔ جستجو به صفحهٔ بازار همین‌جا وصل می‌شود (/product-list) */
   filterSearch?: boolean;
   /** نوار «دسته بندی | فروشنده شوید» رندر نشود (جایش را زیر-هدر صفحه می‌گیرد) */
   hideNavRow?: boolean;
@@ -87,9 +87,9 @@ export function Header({
   // عبارت فعال از URL خوانده می‌شود؛ حذف چیپ جستجو/«حذف همهٔ فیلترها» که
   // به /product-list برمی‌گردد، جعبه را همان لحظه خالی می‌کند.
   const routeTerm = useMemo(() => {
-    // (۱۵-۱۲ دور ۲) روت‌های کهنهٔ /product-list حذف و با ۳۰۸ به /product-filter
-    // می‌روند — عبارت فعال فقط از ?q= خودِ فیلتر پیشرفته آینه می‌شود
-    if (!pathname?.startsWith('/product-filter')) return '';
+    // (۱۹-۱۲) بازار در /product-list است — عبارت فعال از ?q= همان صفحه
+    // آینه می‌شود (روت‌های کهنهٔ مسیر-محور و /product-filter با ۳۰۸ می‌آیند)
+    if (!pathname?.startsWith('/product-list')) return '';
     try {
       return new URLSearchParams(window.location.search).get('q') ?? '';
     } catch {
@@ -206,7 +206,7 @@ export function Header({
   }, []);
 
   // ── (دور ۶) صفحهٔ دستهٔ لیست محصولات؟ ← دکمهٔ «دسته بندی» به «فیلتر پیشرفته»
-  //    تغییر می‌کند و به همان دسته در /product-filter لینک می‌دهد (خواستهٔ مالک:
+  //    تغییر می‌کند و به همان دسته در /product-list لینک می‌دهد (خواستهٔ مالک:
   //    «در زیر هدر به جای اون دسته بندی که کنار فروشنده شوید هست، بذار فیلتر
   //    پیشرفته. و لینک بده به صفحه فیلتر پیشرفته»).
   const goBack = () => {
@@ -437,7 +437,7 @@ export function Header({
           ) : (
             <>
               <Link
-                href="/product-filter"
+                href="/product-list"
                 className="flex min-w-20 flex-col items-center rounded-md px-2.5 py-1 text-sm text-secondary-foreground hover:bg-accent hover:text-foreground"
               >
                 <SellersIcon size={24} />
@@ -597,7 +597,7 @@ function MegaMenu({
         {current?.children?.map((l2) => (
           <div key={l2.id}>
             <Link
-              href={`/product-filter?node=${encodeURIComponent(l2.key ?? l2.slug)}`}
+              href={`/product-list?node=${encodeURIComponent(l2.key ?? l2.slug)}`}
               onClick={onNavigate}
               className="text-sm font-bold text-foreground hover:text-primary"
             >
@@ -607,7 +607,7 @@ function MegaMenu({
               {l2.children?.map((l3) => (
                 <li key={l3.id}>
                   <Link
-                    href={`/product-filter?node=${encodeURIComponent(l3.key ?? l3.slug)}`}
+                    href={`/product-list?node=${encodeURIComponent(l3.key ?? l3.slug)}`}
                     onClick={onNavigate}
                     className="line-clamp-1 block text-[13px] text-muted-foreground hover:text-primary"
                   >

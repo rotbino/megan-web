@@ -41,7 +41,7 @@ function flattenCategories(nodes: Category[], out: Category[] = []): Category[] 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${BASE}/`, changeFrequency: 'daily', priority: 1 },
-    { url: `${BASE}/product-filter`, changeFrequency: 'hourly', priority: 0.9 },
+    { url: `${BASE}/product-list`, changeFrequency: 'hourly', priority: 0.9 },
     { url: `${BASE}/buyAd-requests`, changeFrequency: 'hourly', priority: 0.8 },
     { url: `${BASE}/searches`, changeFrequency: 'hourly', priority: 0.8 },
     { url: `${BASE}/help`, changeFrequency: 'monthly', priority: 0.6 },
@@ -51,9 +51,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   // سه منبع واقعی — هر کدام مستقل؛ خرابی یکی بقیه را نمی‌اندازد
-  // (۱۵-۱۲ دور ۲) همهٔ URLهای بازار به /product-filter مهاجرت کردند:
-  // دسته‌ها = /product-filter?node={کلید v2}؛ جستجوها = /product-filter?q=…
-  // (شمار آگهی هر گره هم به‌عنوان weight صفحه)
+  // (۱۹-۱۲) بازار در /product-list است: دسته‌ها = /product-list?node={کلید
+  // v2}؛ جستجوها = /product-list?q=… (شمار آگهی هر گره weight صفحه)
   const [taxonomyTree, productListPage, universe, majorCities] = await Promise.all([
     getCategoryTreeSSR(3600).catch(() => []),
     // رفع باگ قدیمی (۲۶-۱۱): سقف pageSize اندپوینت ۴۸ است — درخواست ۱۰۰تایی
@@ -91,7 +90,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // (۲۶-۱۱) صفحات دسته = کلیدهای v2؛ وزن = شمار آگهی گره
   const categoryPages: MetadataRoute.Sitemap = flatTaxonomy.map((c) => ({
-    url: `${BASE}/product-filter?node=${encodeURIComponent(c.key ?? c.slug)}`,
+    url: `${BASE}/product-list?node=${encodeURIComponent(c.key ?? c.slug)}`,
     changeFrequency: 'daily' as const,
     priority: (c.count ?? 0) > 1000 ? 0.8 : 0.6,
   }));
@@ -144,7 +143,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...new Set(universe.map((p) => p.core).filter((c) => !seedCores.has(c))),
   ];
   const searchPages: MetadataRoute.Sitemap = searchCores.map((q) => ({
-    url: `${BASE}/product-filter?q=${encodeURIComponent(q)}`,
+    url: `${BASE}/product-list?q=${encodeURIComponent(q)}`,
     changeFrequency: 'daily' as const,
     priority: 0.7,
   }));

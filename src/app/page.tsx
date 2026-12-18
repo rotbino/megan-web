@@ -44,7 +44,8 @@ export default function HomePage() {
           description: 'بازار خرید و فروش عمده محصولات بدون واسطه',
           potentialAction: {
             '@type': 'SearchAction',
-            target: '/product-filter?q={search_term_string}',
+            // (۱۹-۱۲) بازار در /product-list است — هدف مطلق طبق قرارداد گوگل
+            target: `${SITE_URL}/product-list?q={search_term_string}`,
             'query-input': 'required name=search_term_string',
           },
         }}
