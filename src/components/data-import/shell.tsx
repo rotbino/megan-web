@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowRight,
+  ArrowRightLeft,
   BarChart3,
   Boxes,
   DatabaseBackup,
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
   { href: '/data-import/reports', label: 'داشبورد گزارش آگهی‌ها', Icon: BarChart3 },
   { href: '/data-import/pascal', label: 'ایمپورتر پاسکال', Icon: DatabaseZap },
   { href: '/data-import/update', label: 'آپدیت', Icon: RefreshCw },
+  { href: '/data-import/atlas-transfer', label: 'انتقال اطلس و تصاویر باسکول', Icon: ArrowRightLeft },
   { href: '/data-import/backup', label: 'بک‌آپ دیتابیس', Icon: DatabaseBackup },
   { href: '/data-import/users', label: 'مدیریت کاربران', Icon: Users },
   { href: '/data-import/products', label: 'آگهی‌ها', Icon: Boxes },

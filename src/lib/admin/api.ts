@@ -1863,3 +1863,61 @@ export function startBackupTransfer(database: string): Promise<{ jobId: string }
 export function fetchBackupJob(jobId: string): Promise<BackupJob> {
   return adminFetch<BackupJob>('/admin/backup/getJob', { jobId });
 }
+
+// ─── انتقال تدریجی اطلس → مونگوی پارس‌پک (۱۹-۱۲) ─────────────────────────────
+
+export interface AtlasTransferInfo {
+  server: { isVercel: boolean; platform: string; node: string; profile: string; uploadPath: string };
+  source: { url: string; ok: boolean; error: string | null; users: number };
+  destination: {
+    url: string;
+    ok: boolean;
+    error: string | null;
+    database: string;
+    transferred: number;
+  };
+  progress: { transferred: number; failed: number; remaining: number; imagesDone: number };
+  currentJobId: string | null;
+}
+
+export interface AtlasTransferJob {
+  id: string;
+  status: 'running' | 'done' | 'failed' | 'stopped';
+  startedAt: string;
+  finishedAt?: string | null;
+  limit: number;
+  offset: number;
+  usersDone: number;
+  usersFailed: number;
+  usersSkipped: number;
+  docsCopied: number;
+  imagesDone: number;
+  imagesFailed: number;
+  imagesSkipped: number;
+  error?: string | null;
+  log: { t: number; msg: string; level: 'info' | 'warn' | 'success' | 'error' }[];
+}
+
+/** وضعیت مبدأ (اطلس) و مقصد (مونگوی پارس‌پک) + پیشرفت کلی انتقال */
+export function fetchAtlasTransferInfo(): Promise<AtlasTransferInfo> {
+  return adminFetch<AtlasTransferInfo>('/admin/atlas-transfer/getInfo', {});
+}
+
+/** شروع/ادامهٔ انتقال per-user — limit کاربر از offset؛ تصاویر با حذف واترمارک باسکول */
+export function startAtlasTransfer(input: {
+  limit?: number;
+  offset?: number;
+  images?: boolean;
+}): Promise<{ jobId: string }> {
+  return adminFetch<{ jobId: string }>('/admin/atlas-transfer/start', input);
+}
+
+/** وضعیت لحظه‌ای جاب انتقال — لاگ/شمارنده‌های زنده */
+export function fetchAtlasTransferJob(jobId: string): Promise<AtlasTransferJob | null> {
+  return adminFetch<AtlasTransferJob | null>('/admin/atlas-transfer/getJob', { jobId });
+}
+
+/** توقف جاب — پیشرفت ذخیره؛ ادامه با start بعدی از همان‌جا */
+export function stopAtlasTransfer(jobId: string): Promise<{ stopped: boolean; status: string }> {
+  return adminFetch<{ stopped: boolean; status: string }>('/admin/atlas-transfer/stop', { jobId });
+}

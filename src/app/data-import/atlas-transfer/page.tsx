@@ -1,0 +1,447 @@
+'use client';
+
+/**
+ * انتقال تدریجی اطلس → مونگوی پارس‌پک (خواستهٔ مالک ۱۹-۱۲ — بحران حذف ۷ گیگ
+ * تصاویر آروان): کاربر به کاربر؛ هر کاربر = همهٔ اسناد وابسته‌اش در مونگوی
+ * پارس‌پک + تصاویرش از سرچشمهٔ باسکول با حذف واترمارک روی دیسک سرور.
+ *
+ *  • جاب با start/stop و پیشرفت لحظه‌ای (لاگ زنده)
+ *  • پیشرفت هر کاربر در کالکشن __atlasTransfer «مقصد» ماندگار است — قطعی
+ *    اینترنت/برق وسط کار: دوباره start → از همان کاربر ادامه می‌یابد
+ *  • کاربران شکست‌خورده علامت می‌خورند و کار ادامه می‌یابد (عین ایمپورتر)
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  CheckCircle2,
+  Cloud,
+  HardDrive,
+  Image as ImageIcon,
+  Loader2,
+  Pause,
+  Play,
+  RefreshCw,
+  Square,
+  XCircle,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  fetchAtlasTransferInfo,
+  fetchAtlasTransferJob,
+  startAtlasTransfer,
+  stopAtlasTransfer,
+  type AtlasTransferInfo,
+  type AtlasTransferJob,
+} from '@/lib/admin/api';
+import { cn } from '@/lib/utils';
+
+const POLL_MS = 1500;
+
+function faNum(n: number | null | undefined): string {
+  if (n == null) return '—';
+  return n.toLocaleString('fa-IR');
+}
+
+/** mm:ss از شروع جاب */
+function elapsed(job: AtlasTransferJob): string {
+  const end = job.finishedAt ? new Date(job.finishedAt).getTime() : Date.now();
+  const s = Math.max(0, Math.round((end - new Date(job.startedAt).getTime()) / 1000));
+  const m = Math.floor(s / 60);
+  return `${m.toLocaleString('fa-IR')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export default function AtlasTransferPage() {
+  const [info, setInfo] = useState<AtlasTransferInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [job, setJobState] = useState<AtlasTransferJob | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [limit, setLimit] = useState('10');
+  const [withImages, setWithImages] = useState(true);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const jobRef = useRef<AtlasTransferJob | null>(null);
+  const adoptRef = useRef<(jobId: string) => void>(() => {});
+
+  const setJob = useCallback((j: AtlasTransferJob | null) => {
+    jobRef.current = j;
+    setJobState(j);
+  }, []);
+
+  const stopPoll = useCallback(() => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await fetchAtlasTransferInfo();
+      setInfo(data);
+      if (data.currentJobId && !jobRef.current) adoptRef.current(data.currentJobId);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'خطا در دریافت اطلاعات');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const pollJob = useCallback(
+    (jobId: string) => {
+      stopPoll();
+      pollRef.current = setInterval(async () => {
+        try {
+          const j = await fetchAtlasTransferJob(jobId);
+          setJob(j);
+          if (j?.status !== 'running') {
+            stopPoll();
+            void load();
+          }
+        } catch {
+          /* نظرسنجی ادامه می‌یابد — خطای گذرا */
+        }
+      }, POLL_MS);
+    },
+    [load, setJob, stopPoll],
+  );
+
+  const adoptJob = useCallback(
+    async (jobId: string) => {
+      try {
+        const j = await fetchAtlasTransferJob(jobId);
+        setJob(j);
+        if (j?.status === 'running') pollJob(jobId);
+      } catch {
+        /* جاب ناشناخته — بی‌صدا */
+      }
+    },
+    [pollJob, setJob],
+  );
+  adoptRef.current = adoptJob;
+
+  useEffect(() => {
+    void load();
+    return stopPoll;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const start = async () => {
+    const n = Math.max(1, Math.min(Number(limit) || 10, 100000));
+    try {
+      setStarting(true);
+      const { jobId } = await startAtlasTransfer({ limit: n, images: withImages });
+      setJob(null);
+      pollJob(jobId);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'شروع انتقال ناموفق بود');
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const stop = async () => {
+    if (!job) return;
+    try {
+      await stopAtlasTransfer(job.id);
+    } catch {
+      /* دکمهٔ توقف ثبت شد — جاب در ایستگاه بعدی می‌ایستد */
+    }
+  };
+
+  const jobRunning = job?.status === 'running';
+  const srcOk = info?.source.ok === true;
+  const dstOk = info?.destination.ok === true;
+  const bothOk = srcOk && dstOk;
+  const processed = job ? job.usersDone + job.usersFailed + job.usersSkipped : 0;
+  const pct = job && job.limit > 0 ? Math.min(100, Math.round((processed / job.limit) * 100)) : 0;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4">
+      {/* سربرگ */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-lg font-extrabold">
+            <ArrowRightLeft className="size-5 text-primary" />
+            انتقال اطلس و تصاویر باسکول
+          </h1>
+          <p className="mt-1 max-w-2xl text-xs leading-6 text-muted-foreground">
+            مهاجرت کاربر‌به‌کاربر دیتای ابری (Atlas) به مونگوی سرور پارس‌پک + بازسازی تصاویر همان کاربر از
+            سرچشمهٔ باسکول با حذف واترمارک — همه‌چیز (دیتا و تصاویر) منظم روی سرور خودمان جمع می‌شود و
+            ارتباط با اطلس روزی قطع می‌شود. قطعی وسط کار مشکلی نیست — دوباره «شروع» را بزنید؛ از همان‌جا
+            ادامه می‌یابد.
+          </p>
+        </div>
+        <Button size="sm" variant="outline" className="gap-1.5 rounded-md" onClick={() => void load()} disabled={loading}>
+          {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+          به‌روزرسانی
+        </Button>
+      </div>
+
+      {/* خطا */}
+      {loadError && (
+        <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs leading-6 text-red-700">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{loadError}</span>
+          <button type="button" className="mr-auto shrink-0 font-bold underline" onClick={() => setLoadError(null)}>
+            بستن
+          </button>
+        </div>
+      )}
+
+      {/* وضعیت دو سرور */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-md border border-border bg-card px-3.5 py-3">
+          <div className="flex items-center gap-2 text-[13px] font-bold">
+            <Cloud className="size-4 text-primary" />
+            مبدأ — Atlas ابری
+            {srcOk ? (
+              <span className="mr-auto flex items-center gap-1 text-[11px] font-bold text-emerald-600">
+                <CheckCircle2 className="size-3.5" /> متصل
+              </span>
+            ) : (
+              <span className="mr-auto flex items-center gap-1 text-[11px] font-bold text-red-600">
+                <XCircle className="size-3.5" /> قطع
+              </span>
+            )}
+          </div>
+          <p className="mt-1.5 truncate font-mono text-[11px] text-muted-foreground" dir="ltr">
+            {info?.source.url ?? '…'}
+          </p>
+          {info?.source.error && <p className="mt-1 text-[11px] leading-5 text-red-600">{info.source.error}</p>}
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            {faNum(info?.source.users)} کاربر در مبدأ
+          </p>
+        </div>
+        <div className="rounded-md border border-border bg-card px-3.5 py-3">
+          <div className="flex items-center gap-2 text-[13px] font-bold">
+            <HardDrive className="size-4 text-primary" />
+            مقصد — مونگوی پارس‌پک
+            {dstOk ? (
+              <span className="mr-auto flex items-center gap-1 text-[11px] font-bold text-emerald-600">
+                <CheckCircle2 className="size-3.5" /> متصل
+              </span>
+            ) : (
+              <span className="mr-auto flex items-center gap-1 text-[11px] font-bold text-red-600">
+                <XCircle className="size-3.5" /> در دسترس نیست
+              </span>
+            )}
+          </div>
+          <p className="mt-1.5 truncate font-mono text-[11px] text-muted-foreground" dir="ltr">
+            {info?.destination.url ?? 'mongodb://127.0.0.1:27017'}
+          </p>
+          {info?.destination.error && (
+            <p className="mt-1 text-[11px] leading-5 text-red-600">{info.destination.error}</p>
+          )}
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            {faNum(info?.progress.transferred)} کاربر منتقل‌شده
+            {info?.progress.failed ? ` — ${faNum(info.progress.failed)} شکست` : ''}
+          </p>
+        </div>
+      </div>
+
+      {/* پیشرفت کلی */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-md border bg-card p-3">
+          <p className="text-[11px] text-muted-foreground">منتقل‌شده</p>
+          <p className="mt-1 text-lg font-extrabold tabular-nums">{faNum(info?.progress.transferred)}</p>
+        </div>
+        <div className="rounded-md border bg-card p-3">
+          <p className="text-[11px] text-muted-foreground">باقی‌مانده</p>
+          <p className="mt-1 text-lg font-extrabold tabular-nums">{faNum(info?.progress.remaining)}</p>
+        </div>
+        <div className="rounded-md border bg-card p-3">
+          <p className="text-[11px] text-muted-foreground">شکست</p>
+          <p className="mt-1 text-lg font-extrabold tabular-nums text-red-600">{faNum(info?.progress.failed)}</p>
+        </div>
+        <div className="rounded-md border bg-card p-3">
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <ImageIcon className="size-3" />
+            تصاویر بازسازی‌شده
+          </p>
+          <p className="mt-1 text-lg font-extrabold tabular-nums">{faNum(info?.progress.imagesDone)}</p>
+        </div>
+      </div>
+
+      {/* فرم شروع/ادامه */}
+      <div className="rounded-md border bg-card p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-40">
+            <Label htmlFor="limit" className="text-xs">
+              تعداد کاربر این جاب
+            </Label>
+            <Input
+              id="limit"
+              type="number"
+              min={1}
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+              disabled={jobRunning}
+              className="mt-1.5 h-9 rounded-md"
+            />
+          </div>
+          <label className="flex items-center gap-2 pb-2 text-xs" dir="ltr">
+            <input
+              type="checkbox"
+              checked={withImages}
+              onChange={(e) => setWithImages(e.target.checked)}
+              disabled={jobRunning}
+              className="size-4 accent-primary"
+            />
+            <span>با دانلود تصاویر باسکول (حذف واترمارک)</span>
+          </label>
+          <div className="mr-auto flex items-center gap-2">
+            {jobRunning ? (
+              <Button
+                size="sm"
+                variant="destructive"
+                className="gap-1.5 rounded-md"
+                onClick={() => void stop()}
+              >
+                <Square className="size-4" />
+                توقف
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                className="gap-1.5 rounded-md"
+                onClick={() => void start()}
+                disabled={starting || !bothOk}
+              >
+                {starting ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+                شروع / ادامهٔ انتقال
+              </Button>
+            )}
+          </div>
+        </div>
+        {!bothOk && (
+          <p className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
+            {srcOk
+              ? 'مقصد در دسترس نیست — مونگوی پارس‌پک هنوز نصب/روشن نیست ( mongod ). اسکریپت نصب را اجرا کنید.'
+              : 'مبدأ (Atlas) در دسترس نیست — IP سرور باید در Network Access اطلس آزاد باشد.'}
+          </p>
+        )}
+        <p className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
+          هر بار «شروع» = ادامه از اولین کاربرِ منتقل‌نشده (پیشرفت روی مقصد ذخیره می‌شود). تصاویر روی{' '}
+          <span dir="ltr" className="font-mono">
+            {info?.server.uploadPath ?? './uploads'}
+          </span>{' '}
+          با همان کلیدهای قبلی ذخیره می‌شوند — عین پایپ‌لاین بازسازی.
+        </p>
+      </div>
+
+      {/* جاب جاری */}
+      {job && (
+        <div className="rounded-md border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold',
+                job.status === 'running'
+                  ? 'bg-primary/10 text-primary'
+                  : job.status === 'done'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : job.status === 'stopped'
+                      ? 'bg-amber-50 text-amber-700'
+                      : 'bg-red-50 text-red-700',
+              )}
+            >
+              {job.status === 'running' && <Loader2 className="size-3 animate-spin" />}
+              {job.status === 'running'
+                ? 'در حال انتقال'
+                : job.status === 'done'
+                  ? 'کامل شد'
+                  : job.status === 'stopped'
+                    ? 'متوقف شد'
+                    : 'خطا'}
+            </span>
+            <span className="text-[11px] text-muted-foreground" dir="ltr">
+              {elapsed(job)}
+            </span>
+            <span className="text-[11px] text-muted-foreground">
+              ردیف {faNum(job.offset)} — {faNum(job.limit)} کاربر در این جاب
+            </span>
+          </div>
+
+          {/* نوار پیشرفت */}
+          <div className="mt-3">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>
+                {faNum(processed)} از {faNum(job.limit)} کاربر
+              </span>
+              <span className="tabular-nums">{faNum(pct)}٪</span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary">
+              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+
+          {/* شمارنده‌ها */}
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-6">
+            {[
+              ['انجام', job.usersDone],
+              ['شکست', job.usersFailed],
+              ['رد', job.usersSkipped],
+              ['اسناد', job.docsCopied],
+              ['تصاویر', job.imagesDone],
+              ['خطای تصویر', job.imagesFailed],
+            ].map(([label, val]) => (
+              <div key={String(label)} className="rounded-md border bg-background px-2 py-1.5">
+                <p className="text-[10px] text-muted-foreground">{label}</p>
+                <p className="text-sm font-extrabold tabular-nums">{faNum(Number(val))}</p>
+              </div>
+            ))}
+          </div>
+
+          {job.error && (
+            <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[11px] leading-5 text-red-700">
+              {job.error}
+            </p>
+          )}
+
+          {/* لاگ زنده */}
+          <div className="mt-3 max-h-64 overflow-y-auto rounded-md bg-background p-2.5" dir="rtl">
+            {job.log.slice(-80).map((line, i) => (
+              <p
+                key={i}
+                className={cn(
+                  'whitespace-pre-wrap py-0.5 font-mono text-[11px] leading-5',
+                  line.level === 'success'
+                    ? 'text-emerald-700'
+                    : line.level === 'error'
+                      ? 'text-red-700'
+                      : line.level === 'warn'
+                        ? 'text-amber-700'
+                        : 'text-muted-foreground',
+                )}
+              >
+                {line.msg}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* راهنمای بعد از اتمام */}
+      <div className="rounded-md border border-border bg-card px-3.5 py-3 text-[11px] leading-6 text-muted-foreground">
+        <p className="font-bold text-foreground">بعد از اتمام انتقال همهٔ کاربران:</p>
+        <p className="mt-1">
+          ۱) روی سرور پارس‌پک، در <span className="font-mono" dir="ltr">.env</span> بک‌اند:{' '}
+          <span className="font-mono" dir="ltr">DATABASE_URL=mongodb://127.0.0.1:27017/&lt;نام-دیتابیس&gt;</span> و{' '}
+          <span className="font-mono" dir="ltr">STORAGE_DRIVER=local</span> و{' '}
+          <span className="font-mono" dir="ltr">PUBLIC_BASE_URL=https://imach.ir</span> — سپس ری‌استارت بک‌اند؛
+          سایت از این به بعد فقط دیتای منتقل‌شده را می‌بیند.
+        </p>
+        <p className="mt-1">
+          ۲) اسکریپت بازنویسی URLهای آروانِ مرده (switch-restored-to-local) دیگر لازم نیست — تصاویر همین
+          حالا با URL عمومی سرور ذخیره می‌شوند اگر بک‌اند با درایور local بالا بیاید.
+        </p>
+      </div>
+    </div>
+  );
+}
