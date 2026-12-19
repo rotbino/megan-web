@@ -13,6 +13,7 @@ import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  other: { enamad: "60858684" },
   metadataBase: new URL(SITE_URL),
   manifest: "/manifest.webmanifest",
   title: {
