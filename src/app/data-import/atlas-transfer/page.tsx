@@ -23,7 +23,9 @@ import {
   Pause,
   Play,
   RefreshCw,
+  RotateCcw,
   Square,
+  WifiOff,
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,6 +34,8 @@ import { Label } from '@/components/ui/label';
 import {
   fetchAtlasTransferInfo,
   fetchAtlasTransferJob,
+  pauseAtlasTransfer,
+  resumeAtlasTransfer,
   startAtlasTransfer,
   stopAtlasTransfer,
   type AtlasTransferInfo,
@@ -151,6 +155,24 @@ export default function AtlasTransferPage() {
       await stopAtlasTransfer(job.id);
     } catch {
       /* دکمهٔ توقف ثبت شد — جاب در ایستگاه بعدی می‌ایستد */
+    }
+  };
+
+  const pause = async () => {
+    if (!job) return;
+    try {
+      await pauseAtlasTransfer(job.id);
+    } catch {
+      /* ثبت شد — در ایستگاه بعدی مکث می‌کند */
+    }
+  };
+
+  const resume = async () => {
+    if (!job) return;
+    try {
+      await resumeAtlasTransfer(job.id);
+    } catch {
+      /* ثبت شد */
     }
   };
 
@@ -297,16 +319,22 @@ export default function AtlasTransferPage() {
           </label>
           <div className="mr-auto flex items-center gap-2">
             {jobRunning ? (
-              <Button
-                size="sm"
-                variant="destructive"
-                className="gap-1.5 rounded-md"
-                onClick={() => void stop()}
-              >
-                <Square className="size-4" />
-                توقف
-              </Button>
-            ) : (
+              <>
+                <Button size="sm" variant="outline" className="gap-1.5 rounded-md" onClick={() => void pause()}>
+                  <Pause className="size-4" />
+                  توقف موقت
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="gap-1.5 rounded-md"
+                  onClick={() => void stop()}
+                >
+                  <Square className="size-4" />
+                  توقف
+                </Button>
+              </>
+            ) : job?.status === 'running' ? null : (
               <Button
                 size="sm"
                 className="gap-1.5 rounded-md"
@@ -319,6 +347,13 @@ export default function AtlasTransferPage() {
             )}
           </div>
         </div>
+        {/* ادامهٔ جاب متوقف‌شدهٔ همین پروسه */}
+        {!jobRunning && job && job.status === 'stopped' && job.offset < job.limit && (
+          <div className="mt-2.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+            <RotateCcw className="size-3.5" />
+            جاب متوقف شد در ردیف {faNum(job.offset)} — برای ادامه «شروع» را بزنید؛ از همان‌جا می‌رود.
+          </div>
+        )}
         {!bothOk && (
           <p className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
             {srcOk
@@ -366,6 +401,12 @@ export default function AtlasTransferPage() {
             <span className="text-[11px] text-muted-foreground">
               ردیف {faNum(job.offset)} — {faNum(job.limit)} کاربر در این جاب
             </span>
+            {job.waitingForNet && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+                <WifiOff className="size-3" />
+                در انتظار بازگشت اینترنت — خودکار ادامه می‌یابد
+              </span>
+            )}
           </div>
 
           {/* نوار پیشرفت */}
@@ -421,6 +462,23 @@ export default function AtlasTransferPage() {
                 )}
               >
                 {line.msg}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* کاربران شکست‌خورده — با start بعدی دوباره تلاش می‌شوند */}
+      {!!info?.failedList?.length && (
+        <div className="rounded-md border border-amber-200 bg-amber-50/60 px-3.5 py-3">
+          <p className="flex items-center gap-1.5 text-[12px] font-bold text-amber-800">
+            <AlertTriangle className="size-3.5" />
+            {faNum(info.failedList.length)} کاربر شکست‌خوردهٔ اخیر — با «شروع» بعدی خودکار تلاش مجدد می‌شوند
+          </p>
+          <div className="mt-2 max-h-40 space-y-1 overflow-y-auto" dir="rtl">
+            {info.failedList.map((f) => (
+              <p key={f.userId} className="font-mono text-[11px] leading-5 text-amber-900/80">
+                <span className="font-bold">{f.userName || f.userId}</span> — {f.error}
               </p>
             ))}
           </div>

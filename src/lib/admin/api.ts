@@ -1876,7 +1876,15 @@ export interface AtlasTransferInfo {
     database: string;
     transferred: number;
   };
-  progress: { transferred: number; failed: number; remaining: number; imagesDone: number };
+  progress: {
+    transferred: number;
+    failed: number;
+    remaining: number;
+    imagesDone: number;
+    imagesFailed: number;
+  };
+  /** کاربران شکست‌خوردهٔ اخیر — با start بعدی دوباره تلاش می‌شوند */
+  failedList?: { userId: string; userName: string; error: string }[];
   currentJobId: string | null;
 }
 
@@ -1894,6 +1902,9 @@ export interface AtlasTransferJob {
   imagesDone: number;
   imagesFailed: number;
   imagesSkipped: number;
+  /** «در انتظار شبکه» — قطعی اینترنت؛ خودکار با وصل شدن ادامه می‌یابد */
+  waitingForNet: boolean;
+  netWaitSince: string | null;
   error?: string | null;
   log: { t: number; msg: string; level: 'info' | 'warn' | 'success' | 'error' }[];
 }
@@ -1920,4 +1931,14 @@ export function fetchAtlasTransferJob(jobId: string): Promise<AtlasTransferJob |
 /** توقف جاب — پیشرفت ذخیره؛ ادامه با start بعدی از همان‌جا */
 export function stopAtlasTransfer(jobId: string): Promise<{ stopped: boolean; status: string }> {
   return adminFetch<{ stopped: boolean; status: string }>('/admin/atlas-transfer/stop', { jobId });
+}
+
+/** توقف موقت جاب — نگه‌داشتن همان جاب در حافظهٔ پروسه */
+export function pauseAtlasTransfer(jobId: string): Promise<{ paused: boolean; status: string }> {
+  return adminFetch<{ paused: boolean; status: string }>('/admin/atlas-transfer/pause', { jobId });
+}
+
+/** ادامهٔ جاب بعد از توقف موقت */
+export function resumeAtlasTransfer(jobId: string): Promise<{ resumed: boolean; status: string }> {
+  return adminFetch<{ resumed: boolean; status: string }>('/admin/atlas-transfer/resume', { jobId });
 }
