@@ -180,7 +180,7 @@ export default function AtlasTransferPage() {
   const srcOk = info?.source.ok === true;
   const dstOk = info?.destination.ok === true;
   const bothOk = srcOk && dstOk;
-  const processed = job ? job.usersDone + job.usersFailed + job.usersSkipped : 0;
+  const processed = job ? job.usersDone + job.retriedUsers + job.usersFailed + job.usersSkipped : 0;
   const pct = job && job.limit > 0 ? Math.min(100, Math.round((processed / job.limit) * 100)) : 0;
 
   return (
@@ -263,12 +263,13 @@ export default function AtlasTransferPage() {
           <p className="mt-1.5 text-[11px] text-muted-foreground">
             {faNum(info?.progress.transferred)} کاربر منتقل‌شده
             {info?.progress.failed ? ` — ${faNum(info.progress.failed)} شکست` : ''}
+            {info?.progress.partialImages ? ` — ${faNum(info.progress.partialImages)} ناقص (تصاویر)` : ''}
           </p>
         </div>
       </div>
 
       {/* پیشرفت کلی */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="rounded-md border bg-card p-3">
           <p className="text-[11px] text-muted-foreground">منتقل‌شده</p>
           <p className="mt-1 text-lg font-extrabold tabular-nums">{faNum(info?.progress.transferred)}</p>
@@ -287,6 +288,13 @@ export default function AtlasTransferPage() {
             تصاویر بازسازی‌شده
           </p>
           <p className="mt-1 text-lg font-extrabold tabular-nums">{faNum(info?.progress.imagesDone)}</p>
+        </div>
+        <div className="rounded-md border bg-card p-3">
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <ImageIcon className="size-3" />
+            تصاویر مرده
+          </p>
+          <p className="mt-1 text-lg font-extrabold tabular-nums text-amber-600">{faNum(info?.progress.imagesDead)}</p>
         </div>
       </div>
 
@@ -362,8 +370,10 @@ export default function AtlasTransferPage() {
           </p>
         )}
         <p className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
-          هر بار «شروع» = ادامه از کاربر بعدیِ bookmark ذخیره‌شده (پیشرفت روی مقصد ذخیره می‌شود؛ شکست‌ها هم
-          دوباره تلاش می‌شوند). تصاویر (آگهی + آواتار + گالری + مدارک) در{' '}
+          هر بار «شروع» = ادامه از کاربر بعدیِ bookmark ذخیره‌شده. تعداد ورودی = فقط کاربران «جدید» — کاربران
+          کامل‌شده رد می‌شوند و به سهمیه نمی‌خورند؛ بازتلاش ناقص‌ها هم جدا از سهمیهٔ اصلی انجام می‌شود. تصویری
+          که ۳ بار از سرچشمه نیامده «مرده» اعلام می‌شود و آگهی‌اش در سایت تصویر پیش‌فرض تمیز نشان می‌دهد.
+          تصاویر (آگهی + آواتار + گالری + مدارک) در{' '}
           <span dir="ltr" className="font-mono">
             {info?.server.uploadPath ?? './uploads'}
           </span>{' '}
@@ -428,14 +438,16 @@ export default function AtlasTransferPage() {
           </div>
 
           {/* شمارنده‌ها */}
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-6">
+          <div className="mt-3 grid grid-cols-4 gap-2 text-center sm:grid-cols-8">
             {[
               ['انجام', job.usersDone],
+              ['بازتلاش', job.retriedUsers],
               ['شکست', job.usersFailed],
               ['رد', job.usersSkipped],
               ['اسناد', job.docsCopied],
               ['تصاویر', job.imagesDone],
-              ['خطای تصویر', job.imagesFailed],
+              ['ناکام', job.imagesFailed],
+              ['مرده', job.imagesDead],
             ].map(([label, val]) => (
               <div key={String(label)} className="rounded-md border bg-background px-2 py-1.5">
                 <p className="text-[10px] text-muted-foreground">{label}</p>

@@ -1879,9 +1879,13 @@ export interface AtlasTransferInfo {
   progress: {
     transferred: number;
     failed: number;
+    /** کاربرانی که اسنادشان آمده ولی تصویر ناکام/مرده دارند */
+    partialImages: number;
     remaining: number;
     imagesDone: number;
     imagesFailed: number;
+    /** تصاویر «مرده» — سرچشمه پس از ۳ تلاش جواب نمی‌دهد؛ آگهی تصویر پیش‌فرض نشان می‌دهد */
+    imagesDead: number;
   };
   /** کاربران شکست‌خوردهٔ اخیر — با start بعدی دوباره تلاش می‌شوند */
   failedList?: { userId: string; userName: string; error: string }[];
@@ -1902,6 +1906,10 @@ export interface AtlasTransferJob {
   imagesDone: number;
   imagesFailed: number;
   imagesSkipped: number;
+  /** تصاویر مردهٔ سرچشمه — بعد از ۳ تلاش رها شده‌اند */
+  imagesDead: number;
+  /** بازتلاش ناقص‌ها — جدا از سهمیهٔ limit */
+  retriedUsers: number;
   /** «در انتظار شبکه» — قطعی اینترنت؛ خودکار با وصل شدن ادامه می‌یابد */
   waitingForNet: boolean;
   netWaitSince: string | null;

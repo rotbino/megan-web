@@ -28,7 +28,6 @@ export function ProductCard({ product, priority = false }: { product: Product; p
                   thumbs={product.photoThumbs}
                   alt={product.productName}
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  iconSize={48}
                   priority={priority}
               />
               {/* فروشنده ویژه — گوشهٔ بالا-چپ عکس */}

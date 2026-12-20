@@ -390,21 +390,39 @@ function MyProductsPageInner() {
                     className="relative size-20 shrink-0 overflow-hidden rounded-md border bg-secondary transition-opacity hover:opacity-85 sm:size-24"
                   >
                     {p.photos[0] ? (
-                      <img src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0]} alt={p.productName} className="size-full object-cover" />
+                      <img
+                        src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0] ?? '/images/product-placeholder.png'}
+                        alt={p.productName}
+                        className="size-full object-cover"
+                        onError={(e) => {
+                          const el = e.currentTarget;
+                          if (el.src.endsWith('/images/product-placeholder.png')) return;
+                          el.onerror = null;
+                          el.src = '/images/product-placeholder.png';
+                          el.className = 'size-full object-contain';
+                        }}
+                      />
                     ) : (
-                      <span className="grid size-full place-items-center text-muted-foreground/40">
-                        <ImageIcon size={26} />
-                      </span>
+                      <img src="/images/product-placeholder.png" alt="" aria-hidden className="size-full object-contain" />
                     )}
                   </Link>
                 ) : (
                   <div className="relative size-20 shrink-0 overflow-hidden rounded-md border bg-secondary sm:size-24">
                     {p.photos[0] ? (
-                      <img src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0]} alt={p.productName} className="size-full object-cover" />
+                      <img
+                        src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0] ?? '/images/product-placeholder.png'}
+                        alt={p.productName}
+                        className="size-full object-cover"
+                        onError={(e) => {
+                          const el = e.currentTarget;
+                          if (el.src.endsWith('/images/product-placeholder.png')) return;
+                          el.onerror = null;
+                          el.src = '/images/product-placeholder.png';
+                          el.className = 'size-full object-contain';
+                        }}
+                      />
                     ) : (
-                      <span className="grid size-full place-items-center text-muted-foreground/40">
-                        <ImageIcon size={26} />
-                      </span>
+                      <img src="/images/product-placeholder.png" alt="" aria-hidden className="size-full object-contain" />
                     )}
                   </div>
                 )}

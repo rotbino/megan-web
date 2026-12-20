@@ -145,7 +145,6 @@ function ProductRowHead({ item }: { item: FollowItem }) {
           thumbs={p.photoThumbs}
           alt={p.productName}
           className="object-cover"
-          iconSize={22}
         />
       </div>
       <div className="min-w-0 flex-1">

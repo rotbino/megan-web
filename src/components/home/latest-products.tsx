@@ -41,7 +41,7 @@ export function LatestProducts() {
               className="w-[124px] shrink-0 overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-md nav-desktop:w-44"
             >
               <div className="relative aspect-square">
-                <ProductImage photos={p.photos} thumbs={p.photoThumbs} alt={p.productName} className="object-cover" iconSize={32} priority={i === 0} />
+                <ProductImage photos={p.photos} thumbs={p.photoThumbs} alt={p.productName} className="object-cover" priority={i === 0} />
               </div>
               <div className="p-2">
                 <h3 className="line-clamp-1 text-xs font-bold leading-5 nav-desktop:text-[13px]">{p.productName}</h3>

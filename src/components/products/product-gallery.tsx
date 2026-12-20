@@ -24,6 +24,18 @@ import { cn } from '@/lib/utils';
 const ARROW_CLS =
     'grid size-9 place-items-center rounded-full bg-black/40 text-white shadow-sm backdrop-blur-sm transition hover:bg-black/65 sm:size-10';
 
+/** تصویر پیش‌فرض — عکس مرده/ناکام به‌جای آیکون زشت همین را نشان می‌دهد (خواستهٔ مالک ۲۰-۱۲) */
+const PLACEHOLDER = '/images/product-placeholder.png';
+
+/** عکس شکست‌خورده → placeholder؛ بدون حلقهٔ بی‌نهایت */
+function onImgError(e: React.SyntheticEvent<HTMLImageElement>) {
+  const el = e.currentTarget;
+  if (el.src.endsWith(PLACEHOLDER)) return;
+  el.onerror = null;
+  el.src = PLACEHOLDER;
+  el.className = 'object-contain';
+}
+
 export function ProductGallery({
                                  photos,
                                  alt,
@@ -108,7 +120,7 @@ export function ProductGallery({
     return (
         <div className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-md border">
           <Image
-              src="/images/product-placeholder.png"
+              src={PLACEHOLDER}
               alt=""
               fill
               aria-hidden
@@ -147,6 +159,7 @@ export function ProductGallery({
                       // اسلایدهای مجاور از قبل لود می‌شوند تا سوییپ بدون تصویرِ خالی باشد
                       loading={i <= sel + 1 ? 'eager' : 'lazy'}
                       draggable={false}
+                      onError={onImgError}
                       className="bg-muted object-cover"
                   />
                 </div>
@@ -405,6 +418,7 @@ function GalleryLightbox({
                           loading={i <= sel + 1 ? 'eager' : 'lazy'}
                           draggable={false}
                           onLoad={(e) => onImgLoad(i, e.currentTarget)}
+                          onError={onImgError}
                           className="object-contain"
                       />
                       {/* واترمارک داخل خود فایل است (دور ۲۷) — لایهٔ نمایشی حذف شد */}
