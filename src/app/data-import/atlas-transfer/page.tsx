@@ -59,6 +59,14 @@ function elapsed(job: AtlasTransferJob): string {
   return `${m.toLocaleString('fa-IR')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** مدت مکص در انتظار شبکه — از netWaitSince تا حالا */
+function netWaitElapsed(job: AtlasTransferJob): string {
+  if (!job.netWaitSince) return '';
+  const s = Math.max(0, Math.round((Date.now() - new Date(job.netWaitSince).getTime()) / 1000));
+  const m = Math.floor(s / 60);
+  return m > 0 ? `${m.toLocaleString('fa-IR')} دقیقه` : `${s.toLocaleString('fa-IR')} ثانیه`;
+}
+
 export default function AtlasTransferPage() {
   const [info, setInfo] = useState<AtlasTransferInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -178,11 +186,20 @@ export default function AtlasTransferPage() {
   };
 
   const jobRunning = job?.status === 'running';
+  const waitingForNet = jobRunning && job.waitingForNet === true;
   const srcOk = info?.source.ok === true;
   const dstOk = info?.destination.ok === true;
   const bothOk = srcOk && dstOk;
   const processed = job ? job.usersDone + job.retriedUsers + job.usersFailed + job.usersSkipped : 0;
   const pct = job && job.limit > 0 ? Math.min(100, Math.round((processed / job.limit) * 100)) : 0;
+
+  // تیک‌تاک مدت انتظار شبکه — بدون انتظار برای نظرسنجی بعدی (۲۱-۱۲)
+  const [, forceTick] = useState(0);
+  useEffect(() => {
+    if (!waitingForNet) return;
+    const t = setInterval(() => forceTick((n) => n + 1), 1_000);
+    return () => clearInterval(t);
+  }, [waitingForNet]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -196,8 +213,8 @@ export default function AtlasTransferPage() {
           <p className="mt-1 max-w-2xl text-xs leading-6 text-muted-foreground">
             مهاجرت کاربر‌به‌کاربر دیتای ابری (Atlas) به مونگوی سرور پارس‌پک + بازسازی تصاویر همان کاربر از
             سرچشمهٔ باسکول با حذف واترمارک — همه‌چیز (دیتا و تصاویر) منظم روی سرور خودمان جمع می‌شود و
-            ارتباط با اطلس روزی قطع می‌شود. قطعی وسط کار مشکلی نیست — دوباره «شروع» را بزنید؛ از همان‌جا
-            ادامه می‌یابد.
+            ارتباط با اطلس روزی قطع می‌شود. قطعی اینترنت وسط کار: جاب همان‌جا مکث می‌کند و با وصل شدن
+            خودکار از همان‌جا ادامه می‌یابد — نیازی به «شروع» دوباره نیست.
           </p>
         </div>
         <Button size="sm" variant="outline" className="gap-1.5 rounded-md" onClick={() => void load()} disabled={loading}>
@@ -379,13 +396,15 @@ export default function AtlasTransferPage() {
           </p>
         )}
         <p className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
-          هر بار «شروع» = ادامه از کاربر بعدیِ bookmark ذخیره‌شده. تعداد ورودی = فقط کاربران «جدید» — کاربران
-          کامل‌شده رد می‌شوند و به سهمیه نمی‌خورند؛ بازتلاش ناقص‌ها هم جدا از سهمیهٔ اصلی انجام می‌شود. تصویری
-          که ۳ بار از سرچشمه نیامده «مرده» اعلام می‌شود و آگهی‌اش در سایت بدون تصویر (کادر سادهٔ تمیز) نشان
-          داده می‌شود. خطاهای گذرا (محدودیت نرخ/خطای سرور سرچشمه) به سهمیهٔ «مرگ» نمی‌خورند و با فاصلهٔ نمایی
-          تلاش می‌شوند. اصلِ بدون واترمارکِ هر تصویر آگهی هم در پوشهٔ uploads-originals کنار uploads برای
-          روز ریبرند ذخیره می‌شود؛ سایت همان نسخهٔ واترمارک‌دار ایمچ را سرو می‌کند. تصاویر (آگهی + آواتار +
-          گالری + مدارک) در{' '}
+          هر بار «شروع» = ادامه از کاربر بعدیِ bookmark ذخیره‌شده. قطعی اینترنت وسط کار: جاب خودکار مکث
+          می‌کند و با وصل شدن، همان کاربر/تصویری که وسطش ماند ادامه می‌یابد — چیزی «شکست» ثبت نمی‌شود و
+          «شروع» دوباره لازم نیست. تعداد ورودی = فقط کاربران «جدید» — کاربران کامل‌شده رد می‌شوند و به
+          سهمیه نمی‌خورند؛ بازتلاش ناقص‌ها هم جدا از سهمیهٔ اصلی انجام می‌شود. تصویری که ۳ بار از
+          سرچشمه نیامده «مرده» اعلام می‌شود و آگهی‌اش در سایت بدون تصویر (کادر سادهٔ تمیز) نشان داده
+          می‌شود. خطاهای گذرا (محدودیت نرخ/خطای سرور سرچشمه) به سهمیهٔ «مرگ» نمی‌خورند و با فاصلهٔ
+          نمایی تلاش می‌شوند. اصلِ بدون واترمارکِ هر تصویر آگهی هم در پوشهٔ uploads-originals کنار uploads
+          برای روز ریبرند ذخیره می‌شود؛ سایت همان نسخهٔ واترمارک‌دار ایمچ را سرو می‌کند. تصاویر (آگهی +
+          آواتار + گالری + مدارک) در{' '}
           <span dir="ltr" className="font-mono">
             {info?.server.uploadPath ?? './uploads'}
           </span>{' '}
@@ -400,27 +419,44 @@ export default function AtlasTransferPage() {
       {/* جاب جاری */}
       {job && (
         <div className="rounded-md border bg-card p-4">
+          {/* مکص در انتظار شبکه — پررنگ و با مدت‌سنج (خواستهٔ مالک ۲۱-۱۲:
+              «وقتی اینترنت قطع میشه فرایند پالز بشه» باید دیده شود) */}
+          {waitingForNet && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-amber-800">
+              <WifiOff className="size-4 shrink-0" />
+              <span className="text-xs font-bold">
+                قطع‌شدن اتصال — جاب همین‌جا مکث کرده؛ با وصل شدن خودکار از همان‌جا ادامه می‌یابد
+                {netWaitElapsed(job) ? ` (${netWaitElapsed(job)} در انتظار)` : ''}
+              </span>
+              <span className="mr-auto shrink-0 animate-pulse text-[11px] font-bold">در انتظار شبکه…</span>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold',
-                job.status === 'running'
-                  ? 'bg-primary/10 text-primary'
-                  : job.status === 'done'
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : job.status === 'stopped'
-                      ? 'bg-amber-50 text-amber-700'
-                      : 'bg-red-50 text-red-700',
+                waitingForNet
+                  ? 'bg-amber-50 text-amber-700'
+                  : job.status === 'running'
+                    ? 'bg-primary/10 text-primary'
+                    : job.status === 'done'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : job.status === 'stopped'
+                        ? 'bg-amber-50 text-amber-700'
+                        : 'bg-red-50 text-red-700',
               )}
             >
-              {job.status === 'running' && <Loader2 className="size-3 animate-spin" />}
-              {job.status === 'running'
-                ? 'در حال انتقال'
-                : job.status === 'done'
-                  ? 'کامل شد'
-                  : job.status === 'stopped'
-                    ? 'متوقف شد'
-                    : 'خطا'}
+              {waitingForNet && <WifiOff className="size-3" />}
+              {job.status === 'running' && !waitingForNet && <Loader2 className="size-3 animate-spin" />}
+              {waitingForNet
+                ? 'در انتظار شبکه'
+                : job.status === 'running'
+                  ? 'در حال انتقال'
+                  : job.status === 'done'
+                    ? 'کامل شد'
+                    : job.status === 'stopped'
+                      ? 'متوقف شد'
+                      : 'خطا'}
             </span>
             <span className="text-[11px] text-muted-foreground" dir="ltr">
               {elapsed(job)}
@@ -428,12 +464,6 @@ export default function AtlasTransferPage() {
             <span className="text-[11px] text-muted-foreground">
               {faNum(processed)} از {faNum(job.limit)} کاربر این جاب
             </span>
-            {job.waitingForNet && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
-                <WifiOff className="size-3" />
-                در انتظار بازگشت اینترنت — خودکار ادامه می‌یابد
-              </span>
-            )}
           </div>
 
           {/* نوار پیشرفت */}
