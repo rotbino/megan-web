@@ -348,10 +348,10 @@ export default function AtlasTransferPage() {
           </div>
         </div>
         {/* ادامهٔ جاب متوقف‌شدهٔ همین پروسه */}
-        {!jobRunning && job && job.status === 'stopped' && job.offset < job.limit && (
+        {!jobRunning && job && job.status === 'stopped' && (
           <div className="mt-2.5 flex items-center gap-2 text-[11px] text-muted-foreground">
             <RotateCcw className="size-3.5" />
-            جاب متوقف شد در ردیف {faNum(job.offset)} — برای ادامه «شروع» را بزنید؛ از همان‌جا می‌رود.
+            جاب متوقف شد — برای ادامه «شروع» را بزنید؛ از همان کاربر (bookmark ذخیره‌شده) ادامه می‌یابد.
           </div>
         )}
         {!bothOk && (
@@ -362,11 +362,16 @@ export default function AtlasTransferPage() {
           </p>
         )}
         <p className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
-          هر بار «شروع» = ادامه از اولین کاربرِ منتقل‌نشده (پیشرفت روی مقصد ذخیره می‌شود). تصاویر روی{' '}
+          هر بار «شروع» = ادامه از کاربر بعدیِ bookmark ذخیره‌شده (پیشرفت روی مقصد ذخیره می‌شود؛ شکست‌ها هم
+          دوباره تلاش می‌شوند). تصاویر (آگهی + آواتار + گالری + مدارک) در{' '}
           <span dir="ltr" className="font-mono">
             {info?.server.uploadPath ?? './uploads'}
           </span>{' '}
-          با همان کلیدهای قبلی ذخیره می‌شوند — عین پایپ‌لاین بازسازی.
+          ذخیره و URLهایشان به‌صورت خودکار به{' '}
+          <span dir="ltr" className="font-mono">
+            /uploads/…
+          </span>{' '}
+          همین سرور بازنویسی می‌شود.
         </p>
       </div>
 
@@ -399,7 +404,7 @@ export default function AtlasTransferPage() {
               {elapsed(job)}
             </span>
             <span className="text-[11px] text-muted-foreground">
-              ردیف {faNum(job.offset)} — {faNum(job.limit)} کاربر در این جاب
+              {faNum(processed)} از {faNum(job.limit)} کاربر این جاب
             </span>
             {job.waitingForNet && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
@@ -496,8 +501,12 @@ export default function AtlasTransferPage() {
           سایت از این به بعد فقط دیتای منتقل‌شده را می‌بیند.
         </p>
         <p className="mt-1">
-          ۲) اسکریپت بازنویسی URLهای آروانِ مرده (switch-restored-to-local) دیگر لازم نیست — تصاویر همین
-          حالا با URL عمومی سرور ذخیره می‌شوند اگر بک‌اند با درایور local بالا بیاید.
+          ۲) بازنویسی URLهای آروانِ مرده (switch-restored-to-local) دیگر لازم نیست — URLها در لحظهٔ انتقال
+          خودکار به <span className="font-mono" dir="ltr">PUBLIC_BASE_URL/uploads/…</span> بازنویسی می‌شوند.
+        </p>
+        <p className="mt-1">
+          ۳) مهاجرت که به پایان رسید و همه‌چیز تأیید شد، بخش بزرگی از دادهٔ اطلس دیگر لازم نیست — فکر بک‌آپ
+          سرد کردن و بعد خداحافظی با کلاستر ابری.
         </p>
       </div>
     </div>
