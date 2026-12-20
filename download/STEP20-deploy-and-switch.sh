@@ -1,7 +1,9 @@
 #!/bin/bash
 # ── STEP 20 (۲۰-۱۲-۲۰۲۶) ─────────────────────────────────────────────────────
 # دیپلوی وصله‌های atlas-transfer روی سرور + سوییچ بک‌اند به مونگوی پارس‌پک.
-# کد از GitHub می‌آید (megan-back: c4c7151) — کامیت‌ها آنجا push شده‌اند.
+# کد از GitHub می‌آید (megan-back: f718863) — کامیت‌ها آنجا push شده‌اند.
+# نکتهٔ مهم: f718863 باگ «لاگین ادمین در لودینگ» را رفع می‌کند — دیپلوی حتماً
+# تا این sha برود (کامیت‌های c4c7151 و f718863 هر دو لازم‌اند).
 #
 # کارها:
 #  ۱) دیپلوی بک‌اند (imach-deploy.sh megan-back <sha>)
@@ -26,7 +28,7 @@ echo '═══ [A] دیپلوی بک‌اند ═══'
 cd /var/www/megan-back
 # HEAD ریموت — deploy script خودش fetch می‌کند؛ اگر خالی بود sha دستی بدهید
 BACK_SHA=$(git ls-remote origin HEAD 2>/dev/null | cut -f1)
-[ -z "$BACK_SHA" ] && { say 'ls-remote ناموفق — sha دستی بدهید (c4c7151)'; BACK_SHA=c4c7151; }
+[ -z "$BACK_SHA" ] && { say 'ls-remote ناموفق — sha دستی بدهید (f718863)'; BACK_SHA=f718863; }
 say "megan-back HEAD=$BACK_SHA"
 bash /var/www/deploy/imach-deploy.sh megan-back "$BACK_SHA" 2>&1 | tail -5
 sleep 3
@@ -47,6 +49,11 @@ pm2 restart ${PMN:-megan-back} --update-env >/dev/null 2>&1
 sleep 6
 systemctl is-active mongod && echo 'mongod: active' || echo 'mongod: DOWN — ابتدا STEP18'
 pm2 logs ${PMN:-megan-back} --lines 12 --nostream | grep -E 'پروفایل|DB|مونگو|error' | tail -6
+
+echo '═══ [C2] تست لاگین ادمین (همان چیزی که قفل بود) ═══'
+LOGIN=$(curl -s --max-time 15 -X POST http://127.0.0.1:4000/api/v1/admin/auth/login \
+  -H 'Content-Type: application/json' -d '{"username":"test-probe","password":"wrong"}')
+echo "$LOGIN" | grep -q '"status"' && echo '  API پاسخ داد ✓ (اگر status:false با رمز غلط، یعنی اتصال DB سالم)' || echo "  ⚠ بی‌پاسخ: $LOGIN"
 
 echo '═══ [D] تست دیتا از مونگوی لوکال ═══'
 cd /var/www/megan-back
