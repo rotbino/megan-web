@@ -24,16 +24,12 @@ import { cn } from '@/lib/utils';
 const ARROW_CLS =
     'grid size-9 place-items-center rounded-full bg-black/40 text-white shadow-sm backdrop-blur-sm transition hover:bg-black/65 sm:size-10';
 
-/** تصویر پیش‌فرض — عکس مرده/ناکام به‌جای آیکون زشت همین را نشان می‌دهد (خواستهٔ مالک ۲۰-۱۲) */
-const PLACEHOLDER = '/images/product-placeholder.png';
-
-/** عکس شکست‌خورده → placeholder؛ بدون حلقهٔ بی‌نهایت */
+/**
+ * عکس شکست‌خورده → لایه پنهان می‌شود؛ بدون حلقهٔ بی‌نهایت.
+ * (۲۱-۱۲ خواستهٔ مالک): هیچ placeholder جایگزین نمی‌شود — بک‌گراند
+ * سادهٔ کانتینر (bg-muted) خودش کادرِ تمیزِ خالی را می‌سازد. */
 function onImgError(e: React.SyntheticEvent<HTMLImageElement>) {
-  const el = e.currentTarget;
-  if (el.src.endsWith(PLACEHOLDER)) return;
-  el.onerror = null;
-  el.src = PLACEHOLDER;
-  el.className = 'object-contain';
+  e.currentTarget.style.visibility = 'hidden';
 }
 
 export function ProductGallery({
@@ -114,20 +110,14 @@ export function ProductGallery({
       [emblaApi],
   );
 
-  // بدون عکس — تصویر پیش‌فرض تمیز (خواستهٔ مالک ۲۰-۱۲): نه آیکون زشت،
-  // نه alt تولتیپ؛ همان placeholder مشترک ProductImage.
+  // بدون عکس (خواستهٔ مالک ۲۱-۱۲): هیچ تصویری نشان نمی‌دهیم — فقط همان
+  // کادرِ نسبت‌دار با بک‌گراند سادهٔ خودش؛ چیدمان صفحه دست‌نخورده می‌ماند.
   if (photos.length === 0) {
     return (
-        <div className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-md border">
-          <Image
-              src={PLACEHOLDER}
-              alt=""
-              fill
-              aria-hidden
-              sizes="(max-width: 640px) 100vw, 420px"
-              className="object-contain"
-          />
-        </div>
+        <div
+            className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-md border bg-muted"
+            aria-label="این آگهی تصویر ندارد"
+        />
     );
   }
 

@@ -7,12 +7,13 @@ import { cn } from '@/lib/utils';
 /**
  * تصویر محصول — next/image (الزام پروژه: بهینه‌سازی + lazy + preload هوشمند).
  * کارت‌ها تامبنیل ۴۰۰px را می‌کشند (سرعت)؛ صفحه جزئیات تصویر اصلی ۱۶۰۰px.
- * جایگزین پیش‌فرض (خواستهٔ مالک ۲۰-۱۲): وقتی عکس نیست یا لود نشد، به‌جای
- * آیکون/alt زشت، یک تصویر پیش‌فرض ساده و تمیز (/images/product-placeholder)
- * می‌نشیند — alt خالی می‌ماند تا تولتیپ متن روی تصویر نیاید.
+ *
+ * بدون عکس (خواستهٔ مالک ۲۱-۱۲ — جایگزین policy تصویر پیش‌فرض ۲۰-۱۲):
+ * «هیچ چیزی نشان نده؛ همان بک‌گراند کانتینر خودش به‌اندازه‌ای زیباست» —
+ * نه placeholder، نه آیکون، نه alt زشت. والدِ همهٔ فراخوانی‌ها relative
+ * با ابعاد ثابت است؛ لایهٔ خالی absolute inset-0 دقیقاً جای fill را می‌گیرد
+ * و هیچ لرشی در چیدمان نمی‌اندازد.
  */
-const PLACEHOLDER = '/images/product-placeholder.png';
-
 export function ProductImage({
                                photos,
                                thumbs,
@@ -52,16 +53,6 @@ export function ProductImage({
     );
   }
 
-  // بدون عکس (یا شکست لود) — تصویر پیش‌فرض تمیز؛ alt خالی = بدون تولتیپ
-  return (
-      <Image
-          src={PLACEHOLDER}
-          alt=""
-          fill
-          sizes={sizes}
-          priority={priority}
-          aria-hidden
-          className={cn('bg-muted object-contain', className)}
-      />
-  );
+  // بدون عکس (یا شکست لود) — فقط بک‌گراند سادهٔ کانتینر؛ هیچ تصویری نیست
+  return <div aria-hidden className="absolute inset-0 bg-muted" />;
 }

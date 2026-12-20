@@ -389,41 +389,30 @@ function MyProductsPageInner() {
                     title={`مشاهدهٔ «${p.productName}» در ایمچ`}
                     className="relative size-20 shrink-0 overflow-hidden rounded-md border bg-secondary transition-opacity hover:opacity-85 sm:size-24"
                   >
+                    {/* بدون عکس → هیچ تصویری؛ فقط بک‌گراند سادهٔ کادر (۲۱-۱۲) */}
                     {p.photos[0] ? (
                       <img
-                        src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0] ?? '/images/product-placeholder.png'}
+                        src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0]}
                         alt={p.productName}
                         className="size-full object-cover"
                         onError={(e) => {
-                          const el = e.currentTarget;
-                          if (el.src.endsWith('/images/product-placeholder.png')) return;
-                          el.onerror = null;
-                          el.src = '/images/product-placeholder.png';
-                          el.className = 'size-full object-contain';
+                          e.currentTarget.style.visibility = 'hidden';
                         }}
                       />
-                    ) : (
-                      <img src="/images/product-placeholder.png" alt="" aria-hidden className="size-full object-contain" />
-                    )}
+                    ) : null}
                   </Link>
                 ) : (
                   <div className="relative size-20 shrink-0 overflow-hidden rounded-md border bg-secondary sm:size-24">
                     {p.photos[0] ? (
                       <img
-                        src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0] ?? '/images/product-placeholder.png'}
+                        src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0]}
                         alt={p.productName}
                         className="size-full object-cover"
                         onError={(e) => {
-                          const el = e.currentTarget;
-                          if (el.src.endsWith('/images/product-placeholder.png')) return;
-                          el.onerror = null;
-                          el.src = '/images/product-placeholder.png';
-                          el.className = 'size-full object-contain';
+                          e.currentTarget.style.visibility = 'hidden';
                         }}
                       />
-                    ) : (
-                      <img src="/images/product-placeholder.png" alt="" aria-hidden className="size-full object-contain" />
-                    )}
+                    ) : null}
                   </div>
                 )}
 

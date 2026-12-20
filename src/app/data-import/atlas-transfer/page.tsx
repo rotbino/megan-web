@@ -20,6 +20,7 @@ import {
   HardDrive,
   Image as ImageIcon,
   Loader2,
+  PackageSearch,
   Pause,
   Play,
   RefreshCw,
@@ -268,10 +269,18 @@ export default function AtlasTransferPage() {
         </div>
       </div>
 
-      {/* پیشرفت کلی */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {/* پیشرفت کلی — جعبهٔ اول = مهم‌ترین عدد: کل آگهی‌های منتقل‌شده (۲۱-۱۲) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="rounded-md border border-primary/30 bg-primary/5 p-3">
+          <p className="flex items-center gap-1 text-[11px] font-bold text-primary">
+            <PackageSearch className="size-3.5" />
+            آگهی منتقل‌شده
+          </p>
+          <p className="mt-1 text-2xl font-extrabold tabular-nums text-primary">{faNum(info?.progress.products)}</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">هم‌ارز آگهی‌های فعال سایت</p>
+        </div>
         <div className="rounded-md border bg-card p-3">
-          <p className="text-[11px] text-muted-foreground">منتقل‌شده</p>
+          <p className="text-[11px] text-muted-foreground">کاربر منتقل‌شده</p>
           <p className="mt-1 text-lg font-extrabold tabular-nums">{faNum(info?.progress.transferred)}</p>
         </div>
         <div className="rounded-md border bg-card p-3">
@@ -372,8 +381,11 @@ export default function AtlasTransferPage() {
         <p className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
           هر بار «شروع» = ادامه از کاربر بعدیِ bookmark ذخیره‌شده. تعداد ورودی = فقط کاربران «جدید» — کاربران
           کامل‌شده رد می‌شوند و به سهمیه نمی‌خورند؛ بازتلاش ناقص‌ها هم جدا از سهمیهٔ اصلی انجام می‌شود. تصویری
-          که ۳ بار از سرچشمه نیامده «مرده» اعلام می‌شود و آگهی‌اش در سایت تصویر پیش‌فرض تمیز نشان می‌دهد.
-          تصاویر (آگهی + آواتار + گالری + مدارک) در{' '}
+          که ۳ بار از سرچشمه نیامده «مرده» اعلام می‌شود و آگهی‌اش در سایت بدون تصویر (کادر سادهٔ تمیز) نشان
+          داده می‌شود. خطاهای گذرا (محدودیت نرخ/خطای سرور سرچشمه) به سهمیهٔ «مرگ» نمی‌خورند و با فاصلهٔ نمایی
+          تلاش می‌شوند. اصلِ بدون واترمارکِ هر تصویر آگهی هم در پوشهٔ uploads-originals کنار uploads برای
+          روز ریبرند ذخیره می‌شود؛ سایت همان نسخهٔ واترمارک‌دار ایمچ را سرو می‌کند. تصاویر (آگهی + آواتار +
+          گالری + مدارک) در{' '}
           <span dir="ltr" className="font-mono">
             {info?.server.uploadPath ?? './uploads'}
           </span>{' '}
@@ -438,13 +450,14 @@ export default function AtlasTransferPage() {
           </div>
 
           {/* شمارنده‌ها */}
-          <div className="mt-3 grid grid-cols-4 gap-2 text-center sm:grid-cols-8">
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-9">
             {[
               ['انجام', job.usersDone],
               ['بازتلاش', job.retriedUsers],
               ['شکست', job.usersFailed],
               ['رد', job.usersSkipped],
               ['اسناد', job.docsCopied],
+              ['آگهی', job.productsDone],
               ['تصاویر', job.imagesDone],
               ['ناکام', job.imagesFailed],
               ['مرده', job.imagesDead],
@@ -462,25 +475,30 @@ export default function AtlasTransferPage() {
             </p>
           )}
 
-          {/* لاگ زنده */}
-          <div className="mt-3 max-h-64 overflow-y-auto rounded-md bg-background p-2.5" dir="rtl">
-            {job.log.slice(-80).map((line, i) => (
-              <p
-                key={i}
-                className={cn(
-                  'whitespace-pre-wrap py-0.5 font-mono text-[11px] leading-5',
-                  line.level === 'success'
-                    ? 'text-emerald-700'
-                    : line.level === 'error'
-                      ? 'text-red-700'
-                      : line.level === 'warn'
-                        ? 'text-amber-700'
-                        : 'text-muted-foreground',
-                )}
-              >
-                {line.msg}
-              </p>
-            ))}
+          {/* لاگ زنده — سقف ۱۲۰ خط سمت سرور (۲۱-۱۲): جاب ۱۰۰۰کاربره سبک می‌ماند */}
+          <div className="mt-3 rounded-md bg-background" dir="rtl">
+            <p className="px-2.5 pt-2 text-[10px] text-muted-foreground">
+              فقط آخرین خطوط نگه داشته می‌شود — گزارش جاب‌های بزرگ صفحه را قفل نمی‌کند
+            </p>
+            <div className="max-h-64 overflow-y-auto p-2.5">
+              {job.log.slice(-120).map((line, i) => (
+                <p
+                  key={i}
+                  className={cn(
+                    'whitespace-pre-wrap py-0.5 font-mono text-[11px] leading-5',
+                    line.level === 'success'
+                      ? 'text-emerald-700'
+                      : line.level === 'error'
+                        ? 'text-red-700'
+                        : line.level === 'warn'
+                          ? 'text-amber-700'
+                          : 'text-muted-foreground',
+                  )}
+                >
+                  {line.msg}
+                </p>
+              ))}
+            </div>
           </div>
         </div>
       )}

@@ -1375,22 +1375,20 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
     >
       {/* ── عکس — تمام‌عرض، نسبت ثابت؛ لِیزی‌لود + دکودینگ غیرمسدودکننده ── */}
       <div className="relative aspect-[5/3] w-full shrink-0 overflow-hidden bg-muted">
-        {/* عکس نبود/لینک مرده → تصویر پیش‌فرض تمیز — نه آیکون زشت و نه کادر خالی (خواستهٔ مالک ۲۰-۱۲) */}
-        <img
-          src={row.photo || '/images/product-placeholder.png'}
-          alt={row.photo ? row.product_name : ''}
-          aria-hidden={row.photo ? undefined : true}
-          className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-          loading="lazy"
-          decoding="async"
-          onError={(e) => {
-            const el = e.currentTarget;
-            if (el.src.endsWith('/images/product-placeholder.png')) return;
-            el.onerror = null;
-            el.src = '/images/product-placeholder.png';
-            el.className = 'size-full object-contain';
-          }}
-        />
+        {/* بدون عکس → هیچ تصویری نیست؛ بک‌گراند سادهٔ کانتینر کافی است
+            (خواستهٔ مالک ۲۱-۱۲ — نه placeholder). عکس مرده هم فقط پنهان می‌شود. */}
+        {row.photo && (
+          <img
+            src={row.photo}
+            alt={row.product_name}
+            className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            loading="lazy"
+            decoding="async"
+            onError={(e) => {
+              e.currentTarget.style.visibility = 'hidden';
+            }}
+          />
+        )}
         {row.is_ladder && (
           <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
             <TrendingUp size={9} /> نردبان

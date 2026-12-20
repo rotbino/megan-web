@@ -1882,9 +1882,11 @@ export interface AtlasTransferInfo {
     /** کاربرانی که اسنادشان آمده ولی تصویر ناکام/مرده دارند */
     partialImages: number;
     remaining: number;
+    /** (۲۱-۱۲) کل آگهی‌های مقصد — مهم‌ترین عدد گزارش؛ هم‌ارز چیزی که سایت نشان می‌دهد */
+    products: number;
     imagesDone: number;
     imagesFailed: number;
-    /** تصاویر «مرده» — سرچشمه پس از ۳ تلاش جواب نمی‌دهد؛ آگهی تصویر پیش‌فرض نشان می‌دهد */
+    /** تصاویر «مرده» — سرچشمه پس از ۳ تلاش جواب نمی‌دهد؛ آگهی بدون تصویر می‌ماند */
     imagesDead: number;
   };
   /** کاربران شکست‌خوردهٔ اخیر — با start بعدی دوباره تلاش می‌شوند */
@@ -1903,6 +1905,8 @@ export interface AtlasTransferJob {
   usersFailed: number;
   usersSkipped: number;
   docsCopied: number;
+  /** (۲۱-۱۲) آگهی‌های همین جاب — شمارندهٔ زنده */
+  productsDone: number;
   imagesDone: number;
   imagesFailed: number;
   imagesSkipped: number;
