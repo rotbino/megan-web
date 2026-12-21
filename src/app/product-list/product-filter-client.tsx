@@ -1662,24 +1662,26 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       aria-label="نتیجه‌ها و فیلترهای فعال"
     >
-      {/* چیپ‌ها + حذف همه — (دور ۷) بدون شمارش‌ها: نه «N آگهی» و نه شمار
-          گزینه‌ها (خواستهٔ مالک: «لازم نیست تعداد آگهی‌ها را نشان بدهی») */}
-      {chips.map((c, i) => (
-        <ActiveChip key={`${i}:${c.label}`} label={c.label} onClear={c.onClear} />
-      ))}
-
+      {/* (۲۱-۱۲ خواستهٔ مالک) «حذف همه» اولِ ردیف — نه وسطِ بین چیپ‌ها و
+          مرتب‌سازی؛ مرتب‌سازی همچنان انتهای لیست افقی می‌ماند (۱۵-۱۲ دور ۸) */}
       {chips.length > 0 && (
         <button
           type="button"
           onClick={resetFilters}
-          className="shrink-0 rounded-full text-[11px] font-bold text-primary hover:underline"
+          className="shrink-0 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[11px] font-bold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
         >
           حذف همه
         </button>
       )}
 
+      {/* چیپ‌ها — (دور ۷) بدون شمارش‌ها: نه «N آگهی» و نه شمار گزینه‌ها
+          (خواستهٔ مالک: «لازم نیست تعداد آگهی‌ها را نشان بدهی») */}
+      {chips.map((c, i) => (
+        <ActiveChip key={`${i}:${c.label}`} label={c.label} onClear={c.onClear} />
+      ))}
+
       {/* مرتب‌سازی — داخل همان ردیف اسکرولی، انتهای لیست افقی؛ پیش‌فرض
-          «جدیدترین» (۱۵-۱۲ دور ۲ — الگوی دیوار) */}
+          «مرتبط‌ترین» = فرمول تطابق؛ نردبان اول، بعد ویژه‌ها (۲۱-۱۲) */}
       <DualChip
         label="مرتب‌سازی"
         value={sortValue}

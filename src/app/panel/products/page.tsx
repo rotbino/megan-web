@@ -45,6 +45,7 @@ import { REJECTION_REASONS } from '@/lib/mock/data';
 import { priceFa, stockFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Product, ProductStatus } from '@/lib/types';
+import { productViewUrl } from '@/lib/product-url';
 
 const TABS: { key: ProductStatus; label: string }[] = [
   { key: 'confirmed', label: 'تایید شده' },
@@ -378,7 +379,7 @@ function MyProductsPageInner() {
                فروشنده محصولش را از دید بقیه کاربران ببیند */
             const publicHref =
               p.status === 'confirmed' && !p.ownerPaused
-                ? `/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`
+                ? productViewUrl(p)
                 : null;
             return (
             <article key={p.id} className="rounded-lg border bg-card p-4 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">

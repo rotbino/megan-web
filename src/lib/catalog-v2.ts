@@ -135,6 +135,8 @@ export type ShippingPayer = 'خریدار' | 'فروشنده';
 export interface CatalogV2Row {
   id: number;
   product_name: string;
+  /** (۲۱-۱۲) slug دیتابیس برای URL کنونیکال /product-view/{عنوان}/{گروه}/{نوع}/{id} */
+  slug?: string | null;
   v2_path: string[];
   v2_key: string;
   province_name: string;

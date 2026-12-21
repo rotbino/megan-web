@@ -6,6 +6,7 @@ import { ProductImage } from '@/components/shared/product-image';
 import { useProducts } from '@/lib/mock/hooks';
 import { Skeleton } from '@/components/ui/skeleton';
 import { stockFa } from '@/lib/format';
+import { productViewUrl } from '@/lib/product-url';
 
 /** «جدیدترین محصولات» — ردیف افقی مثل پاسکال: عکس + نام + موجودی */
 export function LatestProducts() {
@@ -37,7 +38,7 @@ export function LatestProducts() {
           {items.map((p, i) => (
             <Link
               key={p.id}
-              href={`/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`}
+              href={productViewUrl(p)}
               className="w-[124px] shrink-0 overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-md nav-desktop:w-44"
             >
               <div className="relative aspect-square">

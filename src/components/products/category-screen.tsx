@@ -6,6 +6,7 @@ import { getCategoryTreeSSR, getProductsSSR, resolveSlugSSR } from '@/lib/mock/a
 import { findCategoryPath } from '@/lib/categories';
 import { SITE_URL } from '@/lib/site';
 import type { Category } from '@/lib/types';
+import { productViewUrl } from '@/lib/product-url';
 
 /**
  * اسکرین مشترک «دستهٔ لیست محصولات» — /product-list/category/[slug] و
@@ -95,7 +96,7 @@ export async function CategoryScreen({ slug, page }: { slug: string; page: numbe
             itemListElement: initial.items.slice(0, 20).map((p, i) => ({
               '@type': 'ListItem',
               position: i + 1,
-              url: `${SITE_URL}/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`,
+              url: `${SITE_URL}${productViewUrl(p)}`,
               name: p.productName,
             })),
           }}

@@ -8,6 +8,7 @@ import { searchPath, stripSearchNoise } from '@/lib/popular-searches';
 import { normalizeQuery } from '@/lib/search-log';
 import { resolveCityByName } from '@/lib/city-resolver';
 import { SITE_URL } from '@/lib/site';
+import { productViewUrl } from '@/lib/product-url';
 
 /**
  * اسکرین مشترک «جستجوی سئو» — /product-list/search/[q] و
@@ -83,7 +84,7 @@ export async function SearchScreen({ rawQ, page }: { rawQ: string; page: number 
             itemListElement: initial.items.slice(0, 20).map((p, i) => ({
               '@type': 'ListItem',
               position: i + 1,
-              url: `${SITE_URL}/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`,
+              url: `${SITE_URL}${productViewUrl(p)}`,
               name: p.productName,
             })),
           }}
@@ -167,7 +168,7 @@ export async function CitySearchScreen({
             itemListElement: initial.items.slice(0, 20).map((p, i) => ({
               '@type': 'ListItem',
               position: i + 1,
-              url: `${SITE_URL}/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`,
+              url: `${SITE_URL}${productViewUrl(p)}`,
               name: p.productName,
             })),
           }}

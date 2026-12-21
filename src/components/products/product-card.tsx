@@ -7,10 +7,12 @@ import { ProductImage } from '@/components/shared/product-image';
 import { ProductPrice } from '@/components/shared/product-price';
 import { RelativeTime } from '@/components/shared/relative-time';
 import { parseServerDate, stockFa } from '@/lib/format';
+import { productViewUrl } from '@/lib/product-url';
 import type { Product } from '@/lib/types';
 
 export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
-  const href = `/product-view/${product.slug}/${product.v2Key ?? product.categoryName}/${product.id}`;
+  // (۲۱-۱۲) URL رسمی عنوان/گروه/نوع/id — منبع واحد
+  const href = productViewUrl(product);
   // «آخرین به‌روزرسانی قیمت»: مهر تغییر قیمت (برای آگهی پاسکالی همان
   // last_price_update پاسکال) اگر باشد، وگرنه آخرین آپدیت آگهی (خواستهٔ
   // مالک ۱۳-۱۱ — مهرهای پاسکال عیناً حفظ می‌شوند)

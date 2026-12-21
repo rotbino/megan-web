@@ -49,6 +49,7 @@ import {
 import { dateFa, priceFa, stalePriceFa, timeAgoFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { DateRangeFilter, type DateRangeField } from './date-range-filter';
+import { productViewUrl } from '@/lib/product-url';
 
 const ANY = '__any__';
 
@@ -413,7 +414,7 @@ function ListingsManagerInner() {
                         {toFa(row.id)} • {row.subCategoryName ?? row.categoryName ?? '—'} • {row.cityName ?? row.provinceName ?? '—'}
                       </p>
                       <a
-                        href={`/product-view/${row.slug}/${row.categoryName ?? '-'}/${row.id}`}
+                        href={productViewUrl({ id: row.id, slug: row.slug, productName: row.productName, categoryName: row.categoryName, subCategoryName: row.subCategoryName })}
                         target="_blank"
                         rel="noreferrer"
                         className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-bold text-primary hover:underline"

@@ -29,6 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { FOLLOW_PRIORITY_MAP, FOLLOW_TARGET_LABEL, followPriorityOf } from '@/lib/follow';
 import { priceFa, stockFa, toFa } from '@/lib/format';
 import type { BuyRequest, FollowItem, FollowPriority, FollowStatus, Product } from '@/lib/types';
+import { productViewUrl } from '@/lib/product-url';
 
 /**
  * مدال جزئیات مورد پیگیری — با کلیک روی ردیف باز می‌شود (خواسته مالک ۶-۱۱):
@@ -286,7 +287,7 @@ function SourceLink({ item }: { item: FollowItem }) {
   const p = item.target as Product;
   return (
     <Button asChild variant="secondary" size="sm" className="w-full rounded-md text-xs">
-      <Link href={`/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`}>
+      <Link href={productViewUrl(p)}>
         <Link2 size={14} /> مشاهده آگهی
       </Link>
     </Button>

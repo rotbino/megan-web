@@ -49,6 +49,7 @@ import { chainOf } from '@/lib/catalog-v2';
 import type { City, Province } from '@/lib/types';
 import type { CatalogV2Attr, CatalogV2AttrOption, CatalogV2Row, CatalogV2Sort, CatalogV2TreeNode } from '@/lib/catalog-v2';
 import { PF_PER_PAGE } from './pf-url';
+import { productViewUrl } from '@/lib/product-url';
 
 // ─── ثابت‌ها و ابزارهای نمایش ────────────────────────────────────────────────
 
@@ -1345,13 +1346,13 @@ export function CatalogCardSkeleton() {
       <div className="aspect-[5/3] w-full shrink-0 animate-pulse bg-muted" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
         <div className="h-3.5 w-4/5 animate-pulse rounded bg-muted" />
+        {/* استان/شهر */}
+        <div className="h-2.5 w-1/2 animate-pulse rounded bg-muted" />
+        {/* موجودی */}
         <div className="h-3 w-3/5 animate-pulse rounded bg-muted" />
-        <div className="mt-auto space-y-1.5 border-t pt-2">
-          <div className="h-7 w-full animate-pulse rounded-md bg-muted" />
-          <div className="h-2.5 w-2/3 animate-pulse rounded bg-muted" />
-        </div>
-        <div className="flex items-center gap-1 border-t pt-1.5">
-          <div className="h-2.5 w-16 animate-pulse rounded bg-muted" />
+        {/* قیمت درشت آخر کارت */}
+        <div className="mt-auto border-t pt-2">
+          <div className="h-9 w-full animate-pulse rounded-md bg-muted" />
         </div>
       </div>
     </div>
@@ -1370,7 +1371,13 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
 
   return (
     <Link
-      href={`/product-view/-/-/${row.id}`}
+      // (۲۱-۱۲) URL رسمی با عنوان/گروه/نوع — منبع واحد؛ slug از بک‌اند
+      href={productViewUrl({
+        id: row.id,
+        slug: row.slug,
+        productName: row.product_name,
+        v2Path: row.v2_path,
+      })}
       className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md"
     >
       {/* ── عکس — تمام‌عرض، نسبت ثابت؛ لِیزی‌لود + دکودینگ غیرمسدودکننده ── */}
@@ -1396,14 +1403,31 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
         )}
       </div>
 
-      {/* ── بدنه ── */}
+      {/* ── بدنه — (۲۱-۱۲ خواستهٔ مالک) کارت ساده و مرتب:
+          استان/شهر بالاتر (زیر عنوان)، موجودی پررنگ، قیمتِ درشت آخرِ کارت،
+          حذف «تومان/واحد» و «حداقل خرید» ── */}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
         <h3 className="line-clamp-2 min-h-[2.6em] text-[12.5px] font-semibold leading-relaxed">
           {row.product_name}
         </h3>
 
-        {/* (۲۸-۱۱ دور ۵؛ ۲۹-۱۱) بج شرایط معامله — نوع فروشنده/گواهی/ارسال بار؛
-            فقط وقتی داده باشد رندر می‌شود تا کارتِ ساده واقعاً ساده بماند */}
+        {/* استان + شهر — قرمز غلیظ، همان الگوی قبلی ولی با استان */}
+        <div className="flex items-center gap-1">
+          <MapPin size={11} className="shrink-0 text-red-700" aria-hidden />
+          <b className="min-w-0 truncate text-[10.5px] font-bold text-red-700">
+            {row.province_name} · {row.city_name}
+          </b>
+          {row.seller.is_verified && (
+            <BadgeCheck
+              size={13}
+              className="ms-auto shrink-0 text-sky-600"
+              aria-label="فروشندهٔ احراز هویت‌شده"
+            />
+          )}
+        </div>
+
+        {/* (۲۸-۱۱ دور ۵؛ ۲۹-۱۱) بج شرایط معامله — فقط وقتی داده باشد رندر
+            می‌شود تا کارتِ ساده واقعاً ساده بماند */}
         {(row.seller_type || row.has_analysis || row.shipping || row.commission_sale) && (
           <p className="flex flex-wrap items-center gap-1">
             {row.seller_type && (
@@ -1429,19 +1453,28 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
           </p>
         )}
 
-        {/* ── قیمت/موجودی — دکمهٔ «مشاهده قیمت» از الگوی product-list:
-              قاب‌دار + گوشه‌های کم‌گرد (خواستهٔ مالک ۱۵-۱۲: «خیلی گِرده بود») ── */}
+        {/* موجودی — پررنگ‌تر (خواستهٔ مالک ۲۱-۱۲: «موجودی درشت‌تر شود») */}
+        <p className="flex min-w-0 items-center gap-1.5 text-[11.5px]">
+          <Package size={13} className="shrink-0 text-primary/70" aria-hidden />
+          <span className="text-muted-foreground">موجودی:</span>
+          <b className="min-w-0 truncate font-num text-[12px] font-extrabold text-foreground">
+            {stockFa(row.stock, row.unit)}
+          </b>
+        </p>
+
+        {/* ── قیمت — درشت، آخرِ کارت؛ «تومان/کیلوگرم» و «حداقل خرید» حذف
+              (خواستهٔ مالک ۲۱-۱۲). دکمهٔ «مشاهده قیمت» مهمان دقیقاً همان
+              جای قیمت می‌نشیند ── */}
         <div className="mt-auto border-t pt-2">
           {user ? (
             row.min_sale_price > 0 ? (
-              <p className="text-[13px] font-extrabold">
-                {priceFa(row.min_sale_price)}{' '}
-                <small className="text-[9.5px] font-normal text-muted-foreground">
-                  تومان / {row.unit}
-                </small>
+              <p className="flex h-9 items-center justify-center font-num text-[15.5px] font-black leading-none text-foreground">
+                {priceFa(row.min_sale_price)}
               </p>
             ) : (
-              <p className="text-[11.5px] font-bold text-muted-foreground">تماس بگیرید</p>
+              <p className="flex h-9 items-center justify-center text-[12px] font-bold text-muted-foreground">
+                تماس بگیرید
+              </p>
             )
           ) : (
             <button
@@ -1450,27 +1483,10 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
                 e.preventDefault();
                 requireAuth('price');
               }}
-              className="flex h-9 w-full items-center justify-center rounded-md border-[1.5px] border-primary bg-card text-[11.5px] font-bold text-primary transition-colors hover:bg-primary-soft hover:text-primary-deep"
+              className="flex h-9 w-full items-center justify-center rounded-md border-[1.5px] border-primary bg-card text-[12.5px] font-extrabold text-primary transition-colors hover:bg-primary-soft hover:text-primary-deep"
             >
               مشاهده قیمت
             </button>
-          )}
-          <p className="mt-1 text-[10px] text-muted-foreground">
-            {stockFa(row.stock, row.unit)}
-            {row.min_sale_amount > 0 && ` · حداقل ${toFa(row.min_sale_amount)} ${row.unit}`}
-          </p>
-        </div>
-
-        {/* متا — شهر قرمز غلیظ (خواستهٔ مالک ۱۵-۱۲) + تیک احراز هویت؛ بدون تاریخ/نام فروشنده */}
-        <div className="flex items-center gap-1 border-t pt-1.5">
-          <MapPin size={11} className="shrink-0 text-red-700" aria-hidden />
-          <b className="min-w-0 truncate text-[10.5px] font-bold text-red-700">{row.city_name}</b>
-          {row.seller.is_verified && (
-            <BadgeCheck
-              size={12}
-              className="ms-auto shrink-0 text-sky-600"
-              aria-label="فروشندهٔ احراز هویت‌شده"
-            />
           )}
         </div>
       </div>

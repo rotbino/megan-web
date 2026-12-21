@@ -3,6 +3,7 @@ import { apiBase, joinUrl } from '@/lib/api/client';
 import { GOOGLE_ENTRY_QS } from '@/lib/popular-searches';
 import { getSearchUniverse } from '@/lib/search-universe';
 import { listMajorCities } from '@/lib/city-markets';
+import { productViewUrl } from '@/lib/product-url';
 import { getCategoryTreeSSR } from '@/lib/mock/api';
 import type { Category } from '@/lib/types';
 import { SITE_URL } from '@/lib/site';
@@ -11,9 +12,12 @@ const BASE = SITE_URL;
 
 interface SitemapProduct {
   slug: string;
+  productName: string;
   categoryName: string;
-  /** (۲۶-۱۱) کلید v2 — سگمنت دستهٔ URL محصولات */
+  /** (۲۶-۱۱) کلید v2 — مسیر تاکسونومی برای URL کنونیکال جدید */
   v2Key?: string | null;
+  v2Path?: string[] | null;
+  v2LeafName?: string | null;
   id: number;
   isLadder: boolean;
   seller?: { userName?: string };
@@ -95,8 +99,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: (c.count ?? 0) > 1000 ? 0.8 : 0.6,
   }));
 
+  // (۲۱-۱۲) URL رسمی کنونیکال — عنوان/گروه/نوع/id (منبع واحد با خود صفحه)
   const productPages: MetadataRoute.Sitemap = productItems.map((p) => ({
-    url: `${BASE}/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`,
+    url: `${BASE}${productViewUrl({
+      id: p.id,
+      slug: p.slug,
+      productName: p.productName,
+      v2Path: p.v2Path,
+      v2LeafName: p.v2LeafName,
+    })}`,
     changeFrequency: 'daily' as const,
     priority: p.isLadder ? 0.7 : 0.5,
   }));

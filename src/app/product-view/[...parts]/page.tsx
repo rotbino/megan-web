@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import {
   BadgeCheck,
   BookOpen,
@@ -47,11 +47,29 @@ import { getCategoryTreeSSR, getRelatedProductsSSR } from '@/lib/mock/api';
 import { findCategoryPath } from '@/lib/categories';
 import { apiBase, joinUrl, serverPost } from '@/lib/api/client';
 import { chainAttrs, chainOf, type CatalogV2Tree } from '@/lib/catalog-v2';
+import { productViewUrl, isCanonicalProductPath, type ProductUrlInfo } from '@/lib/product-url';
 import { SITE_URL } from '@/lib/site';
 import type { Product } from '@/lib/types';
 
 interface Props {
-  params: Promise<{ slug: string; category: string; id: string }>;
+  params: Promise<{ parts: string[] }>;
+}
+
+/**
+ * (۲۱-۱۲ خواستهٔ مالک) روت کچ‌آل: همهٔ شکل‌های قدیمی و جدید پذیرفته
+ * می‌شوند و ۳۰۸ دائمی به کنونیکال می‌روند — ورود فقط با id ممکن است
+ * (/product-view/157120)، لینک‌های ایندکس‌شدهٔ /-/-/id اعتبارشان
+ * بدون‌کاهش منتقل می‌شود و URL رسمی عنوان + گروه + نوع دارد (سئو).
+ *  • /product-view/{id}
+ *  • /product-view/-/-/{id}                (قدیمی — پاسکال-کپی)
+ *  • /product-view/{slug}/{v2Key}/{id}     (فرمت ۲۶-۱۱)
+ *  • /product-view/{عنوان}/{گروه}/{نوع}/{id}  (کنونیکال جدید)
+ */
+function parseIdFromParts(parts: string[]): number | null {
+  if (!parts?.length || parts.length > 6) return null;
+  const last = parts[parts.length - 1];
+  if (!/^\d{1,12}$/.test(last)) return null;
+  return Number(last);
 }
 
 /** SSR — دیتای زنده از بک‌اند مگان (عمومی، بدون توکن).
@@ -97,23 +115,19 @@ function absoluteUrl(url: string): string {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { id } = await params;
-  const product = await getProduct(Number(id));
+  const { parts } = await params;
+  const id = parseIdFromParts(parts);
+  if (!id) return { title: 'محصول یافت نشد' };
+  const product = await getProduct(id);
   if (!product) return { title: 'محصول یافت نشد' };
 
   const city = product.cityName.trim();
   const sellerName = `${product.seller.firstName} ${product.seller.lastName}`.trim();
-  // (۲۶-۱۱) دستهٔ عمومی ایمچ — سگمنت URL و نام‌های عنوان از تاکسونومی v2؛
-  // دستهٔ باسکول فقط فالبکِ آگهی‌های بی‌نگاشت است
-  const catUrlName = product.v2Key ?? product.categoryName;
   const leafName = product.v2LeafName ?? product.subCategoryName;
-  // کنونیکال همیشه به آدرس رسمی (slug واقعی محصول) — ورودی شنی سیگنال‌ها را
-  // روی همان URL جمع می‌کند (قانون سئو RULES.md §۴)
-  const canonical = `/product-view/${product.slug}/${catUrlName}/${product.id}`;
+  // (۲۱-۱۲) کنونیکال = URL رسمی جدید (عنوان/گروه/نوع/id) — هر ورودی شنی
+  // با ۳۰۸ به همین می‌رسد؛ سیگنال‌های سئو روی یک URL جمع می‌شوند
+  const canonical = productViewUrl(product as ProductUrlInfo);
   // عنوان عمده‌محور (RULES.md §۴): فروش عمده {کالا} در {شهر} | قیمت عمده — ایمچ
-  // (آگهی ثبت‌شده «فروش» است — خواسته مالک ۲-۱۱: «در عنوان آگهی‌های فروش
-  // خرید زدی؛ باید بزنی فروش»؛ «خرید عمده» در توضیحات/کلیدواژه‌ها می‌ماند)
-  // (قالب layout خودش « | ایمچ» می‌چسباند — اینجا تکرار نشود)
   const title = `فروش عمده ${product.productName} در ${city} | قیمت عمده ${leafName}`;
   const description =
     `خرید عمده ${product.productName} از ${sellerName} در ${city}، ${product.provinceName}؛ ` +
@@ -159,25 +173,31 @@ async function SimilarSection({ product, basePath }: { product: Product; basePat
 }
 
 export default async function ProductViewPage({ params }: Props) {
-  const { id } = await params;
-  const product = await getProduct(Number(id));
+  const { parts } = await params;
+  const id = parseIdFromParts(parts);
+  if (!id) notFound();
+
+  // (۲۱-۱۲ خواستهٔ مالک: «سرعت از نظر تجربهٔ مشتری مهم‌تر است») — دیتای
+  // محصول و درخت دسته موازی خوانده می‌شوند؛ درخت با کش layout هم‌رسان
+  // است و هزینه‌اش تقریباً صفر است.
+  const [product, catTree] = await Promise.all([getProduct(id), getCategoryTreeSSR(3600)]);
   if (!product) notFound();
+
+  // ورودی غیرکنونیکال → ۳۰۸ دائمی به کنونیکال (عنوان/گروه/نوع/id):
+  // لینک‌های قدیمی گوگل (/-/-/id و …) اعتبارشان منتقل می‌شود
+  if (!isCanonicalProductPath(parts, product as ProductUrlInfo)) {
+    permanentRedirect(productViewUrl(product as ProductUrlInfo));
+  }
 
   const city = product.cityName.trim();
   const sellerName = `${product.seller.firstName} ${product.seller.lastName}`.trim();
-  // (۲۶-۱۱) سگمنت دستهٔ URL = کلید v2 ایمچ (فالبک نام باسکول برای آگهی بی‌نگاشت)
-  const catUrlName = product.v2Key ?? product.categoryName;
-  const productUrl = `/product-view/${product.slug}/${catUrlName}/${product.id}`;
+  // (۲۱-۱۲) URL رسمی از منبع واحد — همهٔ لینک‌ها/سایت‌مپ همین را می‌سازند
+  const productUrl = productViewUrl(product as ProductUrlInfo);
   // توضیحات → متن سادهٔ چندخطی: <hr/> جداکنندهٔ خطوط پاسکال به خط نو می‌افتد
   // و تگ/موجودیت HTML دیگری در UI یا JSON-LD دیده نمی‌شود (خواستهٔ مالک ۱۴-۱۱)
   const plainDesc = descToText(product.description);
 
   // ─── زنجیرهٔ کامل دسته از ریشهٔ درخت (خواستهٔ مالک ۱۷-۱۱) ───
-  // به‌جای «همه دسته ها» نام سطح اول می‌آید: مواد غذایی > لبنیات > ماست > پنیر ریکوتا.
-  // (۲۶-۱۱) درخت عمومی = تاکسونومی v2 ایمچ — مسیر با v2Key آگهی حل می‌شود؛
-  // درخت از همان کش layout خوانده می‌شود (همان getCategoryTreeSSR با revalidate یکسان)
-  // ⇒ هیچ fetch اضافه‌ای به بک‌اند نمی‌رود.
-  const catTree = await getCategoryTreeSSR(3600);
   const catPath = catTree && product.v2Key ? findCategoryPath(catTree, product.v2Key) : null;
 
   // (۱۹-۱۲) breadcrumbها مستقیم به همان دسته در بازار (/product-list) — slug == key v2
@@ -202,7 +222,7 @@ export default async function ProductViewPage({ params }: Props) {
       crumbs.push({ name, href: categoryHref(chain.slice(0, i + 1).join('.')) });
     });
   } else {
-    // آگهی بدون نگاشت v2 — مسیر قدیمی باسکول (فالبک امن)
+    // آگهی بدون نگاشت v2 — مسیر قدیمی پاسکال (فالبک امن)
     crumbs.push({ name: 'همه دسته ها', href: '/product-list' });
     crumbs.push({ name: product.categoryName, href: categoryHref(product.categoryName) });
     crumbs.push({ name: product.subCategoryName, href: categoryHref(product.subCategoryName) });
@@ -293,7 +313,7 @@ export default async function ProductViewPage({ params }: Props) {
           <div className="space-y-6">
             <div className="grid gap-6 sm:grid-cols-[minmax(0,420px)_1fr]">
               {/* گالری سوییپی — بدون تامبنیل؛ فلش + نقطه (بدون نوشته) و
-                  کلیک = تمام‌صفحه (خواسته مالک ۴-۱۱) */}
+                  کلیک = تمام‌صفحه (خواستهٔ مالک ۴-۱۱) */}
               <ProductGallery
                 photos={product.photos}
                 alt={`فروش عمده ${product.productName} در ${city}`}
@@ -326,9 +346,9 @@ export default async function ProductViewPage({ params }: Props) {
                 <ProductPrice product={product} variant="page" />
 
                 {/* بازدید + ذخیره در پیگیری‌ها و اشتراک‌گذاری — دو آیکون بزرگ ۴۴px کنار هم
-                    (خواسته مالک ۲-۱۱: اشتراک از رو‌به‌روی عنوان آمد کنار ذخیره؛
+                    (خواستهٔ مالک ۲-۱۱: اشتراک از رو‌به‌روی عنوان آمد کنار ذخیره؛
                     بزرگ‌تر و واضح‌تر — هدف لمسی RULES.md §۱) — خریدار آگهی را در پروندهٔ
-                    پیگیری خود ذخیره می‌کند (CRM خریدار، خواسته مالک ۶-۱۱) */}
+                    پیگیری خود ذخیره می‌کند (CRM خریدار، خواستهٔ مالک ۶-۱۱) */}
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-1 text-xs text-muted-foreground">
                     <Eye size={13} /> {toFa(product.viewCount)} بازدید
@@ -490,7 +510,7 @@ export default async function ProductViewPage({ params }: Props) {
         </div>
 
         {/* ─── محصولات مشابه — استریم بعد از شل (SSR/سئو حفظ) + اسکرول
-            بی‌پایان و دکمهٔ «نمایش بیشتر» کرال‌پذیر ?sp=N ─── */}
+            بی‌پایان و دکمهٔ «نمایش بیشتر» کرال‌پدیر ?sp=N ─── */}
         <div className="pt-8">
           <Suspense fallback={<SimilarSkeleton />}>
             <SimilarSection product={product} basePath={productUrl} />

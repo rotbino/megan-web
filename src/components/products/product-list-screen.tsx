@@ -4,6 +4,7 @@ import { CategoryFilter } from '@/components/products/category-filter';
 import { JsonLd } from '@/components/shared/json-ld';
 import { getCategoryTreeSSR, getProductsSSR } from '@/lib/mock/api';
 import { SITE_URL } from '@/lib/site';
+import { productViewUrl } from '@/lib/product-url';
 
 /**
  * اسکرین مشترک «لیست محصولات» — /product-list و /product-list/[pageno]
@@ -55,7 +56,7 @@ export async function ProductListScreen({ page }: { page: number }) {
             itemListElement: initial.items.slice(0, 20).map((p, i) => ({
               '@type': 'ListItem',
               position: i + 1,
-              url: `${SITE_URL}/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`,
+              url: `${SITE_URL}${productViewUrl(p)}`,
               name: p.productName,
             })),
           }}

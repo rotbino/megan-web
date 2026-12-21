@@ -93,6 +93,10 @@ function numParam(raw: string | null): number | undefined {
   return raw ? Number(raw) : undefined;
 }
 
+/** سورت پیش‌فرض — «مرتبط‌ترین» = فرمول تطابق سرور؛ نردبان همیشه اول،
+ *  بعد ویژه‌ها (۲۱-۱۲ خواستهٔ مالک — قبلاً «جدیدترین» دیوار-گونه بود) */
+export const PF_DEFAULT_SORT: CatalogV2Sort = 'related';
+
 /** پارس کامل وضعیت از URL — رفتار عین نسخهٔ قبلی داخل کلاینت */
 export function parsePfUrl(sp: URLSearchParams): PfUrlState {
   return {
@@ -111,14 +115,11 @@ export function parsePfUrl(sp: URLSearchParams): PfUrlState {
     shippingOnly: sp.get('ship') === '1',
     shippingPayer:
       sp.get('spay') === 'buyer' ? 'خریدار' : sp.get('spay') === 'seller' ? 'فروشنده' : undefined,
-    sort: (sp.get('sort') as CatalogV2Sort) || 'newest',
+    sort: (sp.get('sort') as CatalogV2Sort) || PF_DEFAULT_SORT,
     q: sp.get('q') ?? '',
     page: Math.max(1, Number(sp.get('page')) || 1),
   };
 }
-
-/** سورت پیش‌فرض — «جدیدترین» (خواستهٔ مالک ۱۵-۱۲ دور ۲، الگوی دیوار) */
-export const PF_DEFAULT_SORT: CatalogV2Sort = 'newest';
 
 /**
  * آبجکت فیلتری که به getList می‌رود — همان شکلی که useMemo کلاینت می‌سازد؛

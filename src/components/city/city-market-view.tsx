@@ -10,6 +10,7 @@ import { compareProvinceCities, listMajorCities, majorSlugOf, type MarketCity } 
 import { toFa } from '@/lib/format';
 import { SITE_URL } from '@/lib/site';
 import type { Category } from '@/lib/types';
+import { productViewUrl } from '@/lib/product-url';
 
 /**
  * پوستهٔ سرور «بازار عمدهٔ شهری» — مشترک بین ریشهٔ بازار (/city/tehran)
@@ -215,7 +216,7 @@ export async function CityMarketView({ city, categoryPath, requestedCityIds, pag
             itemListElement: initial.items.slice(0, 20).map((p, i) => ({
               '@type': 'ListItem',
               position: i + 1,
-              url: `${SITE_URL}/product-view/${p.slug}/${p.v2Key ?? p.categoryName}/${p.id}`,
+              url: `${SITE_URL}${productViewUrl(p)}`,
               name: p.productName,
             })),
           }}
