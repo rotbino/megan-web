@@ -19,7 +19,7 @@
  *     سایدبار همهٔ فیلترها + نوار نتیجه (چیپ‌ها + سورت).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -546,10 +546,16 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     () => (PF_ATTR_FACETS ? chainAttrs(nodeChain) : []),
     [nodeChain],
   );
-  /** (۲۹-۱۱) ویژگی‌های فعال — وابستهٔ سطح‌ویژگی (وضعیت آبستنی فقط جنسیت=
-   *  ماده) تا پیش از برقراری شرط والد، نمایش داده نمی‌شود؛ منطق با لیست کامل */
+  /** (۲۹-۱۱) ویژگی‌های فعال — وابستهٔ سطح‌ویژگی (strict = تا انتخاب والد
+   *  اصلاً دیده نمی‌شود — بخش‌های سر باغ/سلف، ۲۱-۱۲)؛ منطق با لیست کامل */
   const visibleAttrList = useMemo(
-    () => attrList.filter((a) => attrActive(a, f.attrs)),
+    () =>
+      attrList.filter(
+        (a) =>
+          attrActive(a, f.attrs) &&
+          // (۲۱-۱۲) عددی بدون باند — فقط فرم؛ چیزی برای فیلتر ندارد
+          (a.type !== 'number' || (a.bands?.length ?? 0) > 0),
+      ),
     [attrList, f.attrs],
   );
 
@@ -947,17 +953,28 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       </SideFilterBox>
       )}
 
-      {/* ویژگی‌های تخصصی دستهٔ فعال — گزینه‌های وابسته فقط مرئی‌ها */}
-      {visibleAttrList.map((attr) => {
+      {/* ویژگی‌های تخصصی دستهٔ فعال — دسته‌بندی‌شده بر بخش (۲۱-۱۲)؛ گزینه‌های وابسته فقط مرئی‌ها */}
+      {visibleAttrList.map((attr, i) => {
         const vis = visibleAttrOptions(attr, f.attrs);
+        const prevGroup = i > 0 ? visibleAttrList[i - 1].group : undefined;
+        const showGroupHeader = attr.group && attr.group !== prevGroup;
         return (
+          <Fragment key={attr.key}>
+          {showGroupHeader && (
+            <div className="pt-3 pb-0.5 lg:pt-4">
+              <p className="px-1 text-[12px] font-extrabold text-foreground/80">{attr.group}</p>
+              <div className="mx-1 mt-1.5 h-px bg-border" aria-hidden />
+            </div>
+          )}
           <SideFilterBox
-            key={attr.key}
             title={attr.label}
             activeCount={(f.attrs[attr.key] ?? []).length}
           >
             {attr.hint && (
               <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">{attr.hint}</p>
+            )}
+            {attr.type === 'number' && attr.unit && (
+              <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">واحد: {attr.unit}</p>
             )}
             {vis.map((opt) => (
               <AttrCheckboxRow
@@ -969,6 +986,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
               />
             ))}
           </SideFilterBox>
+          </Fragment>
         );
       })}
 
@@ -1020,7 +1038,12 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
   const draftSelectedNode = draftChain.at(-1) ?? null;
   const draftAttrList = useMemo(() => chainAttrs(draftChain), [draftChain]);
   const draftVisibleAttrList = useMemo(
-    () => draftAttrList.filter((a) => attrActive(a, draft.attrs)),
+    () =>
+      draftAttrList.filter(
+        (a) =>
+          attrActive(a, draft.attrs) &&
+          (a.type !== 'number' || (a.bands?.length ?? 0) > 0),
+      ),
     [draftAttrList, draft.attrs],
   );
   const draftIsAgri = draftChain.length > 0 && draftChain[0].key === 'agri';
@@ -1590,12 +1613,24 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
             </SideFilterBox>
           )}
 
-          {/* ویژگی‌های تخصصی دستهٔ درفت — گزینه‌های وابسته فقط مرئی‌ها */}
-          {draftVisibleAttrList.map((attr) => {
+          {/* ویژگی‌های تخصصی دستهٔ درفت — دسته‌بندی‌شده (۲۱-۱۲)؛ گزینه‌های وابسته فقط مرئی‌ها */}
+          {draftVisibleAttrList.map((attr, i) => {
             const vis = visibleAttrOptions(attr, draft.attrs);
+            const prevGroup = i > 0 ? draftVisibleAttrList[i - 1].group : undefined;
+            const showGroupHeader = attr.group && attr.group !== prevGroup;
             return (
+              <Fragment key={attr.key}>
+              {showGroupHeader && (
+                <div className="pt-3">
+                  <p className="px-1 text-[12px] font-extrabold text-foreground/80">{attr.group}</p>
+                  <div className="mx-1 mt-1.5 h-px bg-border" aria-hidden />
+                </div>
+              )}
               <SideFilterBox key={attr.key} title={attr.label} activeCount={(draft.attrs[attr.key] ?? []).length}>
                 {attr.hint && <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">{attr.hint}</p>}
+                {attr.type === 'number' && attr.unit && (
+                  <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">واحد: {attr.unit}</p>
+                )}
                 {vis.map((opt) => (
                   <AttrCheckboxRow
                     key={opt.label}
@@ -1615,6 +1650,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
                   </button>
                 )}
               </SideFilterBox>
+              </Fragment>
             );
           })}
 

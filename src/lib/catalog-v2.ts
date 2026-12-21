@@ -27,10 +27,25 @@ export interface CatalogV2AttrOption {
   when?: { key: string; any: string[] };
 }
 
+/** باند فیلتر ویژگی عددی (۲۱-۱۲) — از درخت فقط label می‌آید */
+export interface CatalogV2AttrBand {
+  label: string;
+}
+
 export interface CatalogV2Attr {
   key: string;
   label: string;
   hint?: string;
+  /** (۲۱-۱۲) سرتیتر بخش در فرم/فیلتر — فرم دسته‌بندی‌شده و مرتب (خواستهٔ مالک) */
+  group?: string;
+  /** (۲۱-۱۲) select (پیش‌فرض) یا number — ورودی عددی با واحد جدا */
+  type?: 'select' | 'number';
+  /** (۲۱-۱۲) واحد اندازه‌گیری — جدا از مقدار ذخیره می‌شود */
+  unit?: string;
+  /** (۲۱-۱۲) باند‌های فیلتر ویژگی عددی */
+  bands?: CatalogV2AttrBand[];
+  /** (۲۱-۱۲) وابستگی سخت — تا انتخاب والد اصلاً دیده نمی‌شود (سر باغ/سلف) */
+  strict?: boolean;
   /** (۲۹-۱۱) وابستگی سطح ویژگی — خودِ ویژگی فقط با انتخابِ ویژگیِ `key`
    *  از مقادیر `any` معنا دارد (وضعیت آبستنی فقط جنسیت=ماده؛ سایز باند فقط
    *  نوع=باند)؛ تا پیش از برقراری شرط نمایش داده نمی‌شود و انتخابش والد را
@@ -38,6 +53,18 @@ export interface CatalogV2Attr {
   when?: { key: string; any: string[] };
   options: CatalogV2AttrOption[];
 }
+
+/** (۲۱-۱۲) ترتیب نمایش بخش‌ها در فرم/فیلتر — تخصصی‌ترین (برگ) اول؛
+ *  گروه‌های ناشناخته بعد از این‌ها به ترتیب ظهور می‌آیند */
+export const ATTR_GROUP_ORDER = [
+  'مشخصات کالا',
+  'مشخصات میوه',
+  'کیفیت و بسته‌بندی',
+  'تولید و مبدأ',
+  'معامله و تحویل',
+  'خرید سر باغ',
+  'پیش‌خرید (سلف)',
+] as const;
 
 export interface CatalogV2TreeNode {
   key: string;
@@ -317,8 +344,9 @@ export function catalogFindNode(
 }
 
 /** (دور ۷) اتریبیوت‌های مؤثرِ یک زنجیره — بی‌تکرار: تعریفِ برگ بر خانواده
- *  مقدم است (مثل درجه کیفیتِ agri.fruit و درجه کیفیتِ agri.fruit.apple)؛
- *  ترتیب نهایی خانواده-اول (عمومی‌ها اول) — الگوی effectiveAttrs بک‌اند */
+ *  مقدم است (مثل درجه کیفیتِ agri.fruit و درجه کیفیتِ agri.fruit.apple).
+ *  (۲۱-۱۲) مرتب‌شده بر «بخش» (group) — تخصصی‌ترین (مشخصات کالا) اول؛
+ *  گروه‌های ناشناخته بعد از این‌ها به ترتیب ظهور */
 export function chainAttrs(
   nodes: CatalogV2TreeNode[],
 ): CatalogV2Attr[] {
@@ -331,7 +359,20 @@ export function chainAttrs(
       out.push(a);
     }
   }
-  return out.reverse();
+  const ordered = out.reverse();
+  const groupIdx = new Map<string, number>();
+  let nextUnknown = (ATTR_GROUP_ORDER as readonly string[]).length;
+  const idxOf = (g?: string) => {
+    if (!g) return nextUnknown + 100; // بدون گروه — آخر
+    const known = (ATTR_GROUP_ORDER as readonly string[]).indexOf(g);
+    if (known >= 0) return known;
+    if (!groupIdx.has(g)) groupIdx.set(g, nextUnknown++);
+    return groupIdx.get(g)!;
+  };
+  return ordered
+    .map((a, i) => ({ a, i, g: idxOf(a.group) }))
+    .sort((x, y) => x.g - y.g || x.i - y.i)
+    .map((x) => x.a);
 }
 
 /** زنجیرهٔ گره از ریشه تا کلید — [] برای «همه» (به‌ارث‌بری اتریبیوت‌ها از خانواده) */
@@ -381,7 +422,9 @@ export function attrActive(
 ): boolean {
   if (!attr.when) return true;
   const parent = selection[attr.when.key] ?? [];
-  if (parent.length === 0) return true;
+  // (۲۱-۱۲) strict — تا انتخاب والد، این ویژگی اصلاً دیده نمی‌شود
+  // (بخش‌های «خرید سر باغ» و «پیش‌خرید (سلف)» — خواستهٔ مالک)
+  if (parent.length === 0) return !attr.strict;
   return attr.when.any.some((v) => parent.includes(v));
 }
 
@@ -403,6 +446,10 @@ export function visibleAttrOptions(
   attr: CatalogV2Attr,
   selection: Record<string, string[]>,
 ): CatalogV2AttrOption[] {
+  // (۲۱-۱۲) ویژگی عددی — باند‌های فیلتر جای گزینه‌ها
+  if (attr.type === 'number') {
+    return (attr.bands ?? []).map((b) => ({ label: b.label }));
+  }
   return attr.options.filter((o) => optionVisible(o, selection));
 }
 
@@ -434,6 +481,11 @@ export function pruneAttrSelection(
       continue;
     }
     if (!attrActive(attr, selection)) continue; // ویژگی وابستهٔ یتیم‌شده
+    // (۲۱-۱۲) عددی — انتخاب = باند؛ گزینه‌ای برای تطبیق ندارد
+    if (attr.type === 'number') {
+      if (labels.length) next[key] = labels;
+      continue;
+    }
     const kept = labels.filter((l) => {
       const opt = attr.options.find((o) => o.label === l);
       return opt ? optionVisible(opt, selection) : false;

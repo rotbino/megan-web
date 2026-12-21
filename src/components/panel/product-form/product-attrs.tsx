@@ -23,7 +23,7 @@
  * شما دیده می‌شوند» (خواستهٔ مالک: کاربر جدی‌تر پر کند).
  */
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ListChecks, PenLine, PlusCircle } from 'lucide-react';
 import {
@@ -196,11 +196,18 @@ export function ProductAttrsCard({
         می‌شوند.
       </p>
 
-      {activeAttrs.map((attr) => {
+      {activeAttrs.map((attr, i) => {
         const current = rawOf(attr);
         const other = otherOf(attr);
         const otherActive = other !== undefined || otherOpen[attr.key] === true;
         const vis = visibleAttrOptions(attr, selection).filter((o) => o.label !== LEGACY_OTHER);
+        /** (۲۱-۱۲) سرتیتر بخش — ویژگی‌ها بر اساس group مرتب/دسته‌بندی‌شده‌اند؛
+         *  با عوض‌شدن گروه، تیتر همان بخش بالا می‌آید */
+        const prevGroup = i > 0 ? activeAttrs[i - 1].group : undefined;
+        const showGroupHeader = attr.group && attr.group !== prevGroup;
+        /** (۲۱-۱۲) ویژگی عددی — ورودی عددی + واحد جدا (خواستهٔ مالک:
+         *  واحد مستقل از مقدار ذخیره شود) */
+        const isNumber = attr.type === 'number';
         /** (۲۹-۱۱ بازخورد مالک) برند — بدون برندهای واقعی: دو دکمهٔ «بدون برند /
          *  دارای برند» + ورودی نام برند؛ با برندهای واقعی: چیپ‌ها + «سایر» آزاد */
         const isBrand = attr.key === 'brand';
@@ -224,7 +231,40 @@ export function ProductAttrsCard({
         const brandNamed = isBrand && current != null && !brandNone;
         const brandInputOpen = brandNamed || otherOpen[attr.key] === true;
         return (
-          <div key={attr.key} className="space-y-1.5">
+          <Fragment key={attr.key}>
+          {showGroupHeader && (
+            <div className="mt-4 flex items-center gap-2 first:mt-0">
+              <span className="grid size-6 place-items-center rounded-md bg-secondary text-[10px] font-black text-foreground/70">
+                {(activeAttrs.slice(0, i + 1).map((a) => a.group).indexOf(attr.group) + 1).toLocaleString('fa-IR')}
+              </span>
+              <span className="text-[13px] font-extrabold text-foreground/85">{attr.group}</span>
+              <span className="h-px flex-1 bg-border" aria-hidden />
+            </div>
+          )}
+          {/* ویژگی عددی — اینپوت + واحد؛ بدون چیپ/سایر */}
+          {isNumber ? (
+            <div className="space-y-1.5">
+              <p className="text-[12.5px] font-bold">
+                {attr.label}
+                {attr.unit && <span className="ms-1 font-normal text-muted-foreground">({attr.unit})</span>}
+              </p>
+              {attr.hint && (
+                <p className="text-[10.5px] leading-5 text-muted-foreground">{attr.hint}</p>
+              )}
+              <input
+                type="number"
+                inputMode="decimal"
+                dir="ltr"
+                min={0}
+                step="any"
+                value={current ?? ''}
+                onChange={(e) => setAttrValue(attr, e.target.value || null)}
+                className="w-full max-w-[200px] rounded-md border bg-background px-3 py-2 text-left text-xs font-medium outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
+                aria-label={`${attr.label} (${attr.unit ?? ''})`}
+              />
+            </div>
+          ) : (
+          <div className="space-y-1.5">
             <p className="text-[12.5px] font-bold">{attr.label}</p>
             {attr.hint && (
               <p className="text-[10.5px] leading-5 text-muted-foreground">{attr.hint}</p>
@@ -338,8 +378,10 @@ export function ProductAttrsCard({
                   />
                 )}
               </>
-            )}
+              )}
           </div>
+          )}
+          </Fragment>
         );
       })}
     </div>

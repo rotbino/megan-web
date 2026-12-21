@@ -241,13 +241,28 @@ export default async function ProductViewPage({ params }: Props) {
       () => undefined,
     );
     const chain = rawTree && product.v2Key ? chainOf(rawTree.roots, product.v2Key) : [];
-    const labelOf = new Map(chainAttrs(chain).map((a) => [a.key, a.label] as const));
+    // (۲۱-۱۲) برچسب + واحد جدا برای ویژگی‌های عددی (خواستهٔ مالک: واحد
+    // مستقل از مقدار) + پاک‌سازی کلیدهای یتیمِ لاتینِ نسل‌های قدیمی
+    // تعریف (مثل proc) که دیگر در تعریف دسته نیستند و نباید خام دیده شوند
+    const chainAttrsList = chainAttrs(chain);
+    const labelOf = new Map(chainAttrsList.map((a) => [a.key, a.label] as const));
+    const unitOf = new Map(
+      chainAttrsList.filter((a) => a.type === 'number').map((a) => [a.key, a.unit ?? ''] as const),
+    );
+    const knownKeys = new Set(chainAttrsList.map((a) => a.key));
+    const knownLabels = new Set(chainAttrsList.map((a) => a.label));
     const seen = new Set<string>();
     for (const f of filledFeatures) {
       if (seen.has(f.key)) continue;
       seen.add(f.key);
-      const label = (labelOf.get(f.key) ?? f.key).trim();
-      if (label) attrRows.push({ label, value: f.value.trim() });
+      // کلید یتیمِ لاتین (تعریف حذف‌شده) — نمایش نده؛ کلید فارسی قدیمی (مثل
+      // «برند») که کاربر خودش نوشته محترم است
+      const isLatinKey = /^[\w .:-]+$/.test(f.key) && !/[\u0600-\u06FF]/.test(f.key);
+      if (isLatinKey && !knownKeys.has(f.key)) continue;
+      const label = (knownLabels.has(f.key) ? f.key : labelOf.get(f.key) ?? f.key).trim();
+      if (!label) continue;
+      const unit = unitOf.get(f.key);
+      attrRows.push({ label, value: unit ? `${f.value.trim()} ${unit}` : f.value.trim() });
     }
   }
 
