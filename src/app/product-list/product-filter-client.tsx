@@ -554,10 +554,30 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
         (a) =>
           attrActive(a, f.attrs) &&
           // (۲۱-۱۲) عددی بدون باند — فقط فرم؛ چیزی برای فیلتر ندارد
-          (a.type !== 'number' || (a.bands?.length ?? 0) > 0),
+          (a.type !== 'number' || (a.bands?.length ?? 0) > 0) &&
+          // (۲۳-۱۲) چیپی بدون گزینه (مثل رقم عمومیِ خالی) — چیزی برای فیلتر ندارد؛
+          // با گزینه‌های پویا که آمد، خودبه‌خود ظاهر می‌شود
+          (a.type === 'number' || (a.options?.length ?? 0) > 0),
       ),
     [attrList, f.attrs],
   );
+
+  /** (۲۳-۱۲ ساده‌سازی — جدول اولویت مالک) فیلترهای اصلی خریدار = پرچم filter
+   *  روی تعریف تاکسونومی (رقم/اندازه/رنگ/درجه/وضعیت بار + اختصاصی‌های هر
+   *  میوه)؛ بقیه (برند/بافت/واکس/… ) زیر «فیلترهای بیشتر» جمع می‌شوند تا
+   *  فیلترهای کاربردی در سردرگمیِ فهرست بلند گم نشوند */
+  const mainAttrList = useMemo(() => visibleAttrList.filter((a) => a.filter), [visibleAttrList]);
+  const extraAttrList = useMemo(() => visibleAttrList.filter((a) => !a.filter), [visibleAttrList]);
+  /** شمار فیلترهای بیشترِ دارای انتخاب فعال — روی دکمه بج می‌نشیند و
+   *  بخش را خودکار باز نگه می‌دارد (فیلتر URL-seeded گم/یتیم نشود) */
+  const extraActiveCount = useMemo(
+    () => extraAttrList.filter((a) => (f.attrs[a.key] ?? []).length > 0).length,
+    [extraAttrList, f.attrs],
+  );
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    if (extraActiveCount > 0) setMoreOpen(true);
+  }, [extraActiveCount]);
 
   const uShort = unitShort(unit);
 
@@ -953,10 +973,12 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       </SideFilterBox>
       )}
 
-      {/* ویژگی‌های تخصصی دستهٔ فعال — دسته‌بندی‌شده بر بخش (۲۱-۱۲)؛ گزینه‌های وابسته فقط مرئی‌ها */}
-      {visibleAttrList.map((attr, i) => {
+      {/* ویژگی‌های تخصصی دستهٔ فعال — (۲۳-۱۲) فیلترهای اصلی (پرچم filter)
+          باز و همیشه دیدنی؛ کم‌کاربردی‌ها زیر «فیلترهای بیشتر» جمع می‌شوند؛
+          دسته‌بندی‌شده بر بخش (۲۱-۱۲)؛ گزینه‌های وابسته فقط مرئی‌ها */}
+      {mainAttrList.map((attr, i) => {
         const vis = visibleAttrOptions(attr, f.attrs);
-        const prevGroup = i > 0 ? visibleAttrList[i - 1].group : undefined;
+        const prevGroup = i > 0 ? mainAttrList[i - 1].group : undefined;
         const showGroupHeader = attr.group && attr.group !== prevGroup;
         return (
           <Fragment key={attr.key}>
@@ -989,6 +1011,67 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
           </Fragment>
         );
       })}
+
+      {/* (۲۳-۱۲) فیلترهای بیشتر — جمع‌شونده؛ انتخاب فعال = بج + بازِ خودکار */}
+      {extraAttrList.length > 0 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setMoreOpen((o) => !o)}
+            aria-expanded={moreOpen}
+            className="mt-1 flex w-full items-center gap-2 rounded-xl border border-dashed bg-card px-3 py-2.5 text-[12.5px] font-bold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <SlidersHorizontal size={14} className="shrink-0" aria-hidden />
+            فیلترهای بیشتر ({toFa(extraAttrList.length)})
+            {extraActiveCount > 0 && (
+              <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+                {toFa(extraActiveCount)}
+              </span>
+            )}
+            <ChevronDown
+              size={14}
+              className={cn('ms-auto shrink-0 transition-transform', moreOpen && 'rotate-180')}
+              aria-hidden
+            />
+          </button>
+          {moreOpen &&
+            extraAttrList.map((attr, i) => {
+              const vis = visibleAttrOptions(attr, f.attrs);
+              const prevGroup = i > 0 ? extraAttrList[i - 1].group : undefined;
+              const showGroupHeader = attr.group && attr.group !== prevGroup;
+              return (
+                <Fragment key={attr.key}>
+                {showGroupHeader && (
+                  <div className="pt-3 pb-0.5">
+                    <p className="px-1 text-[12px] font-extrabold text-foreground/80">{attr.group}</p>
+                    <div className="mx-1 mt-1.5 h-px bg-border" aria-hidden />
+                  </div>
+                )}
+                <SideFilterBox
+                  title={attr.label}
+                  activeCount={(f.attrs[attr.key] ?? []).length}
+                >
+                  {attr.hint && (
+                    <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">{attr.hint}</p>
+                  )}
+                  {attr.type === 'number' && attr.unit && (
+                    <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">واحد: {attr.unit}</p>
+                  )}
+                  {vis.map((opt) => (
+                    <AttrCheckboxRow
+                      key={opt.label}
+                      label={opt.label}
+                      count={attrCount(attr.key, opt.label)}
+                      on={(f.attrs[attr.key] ?? []).includes(opt.label)}
+                      onClick={() => toggleAttr(attr.key, opt.label)}
+                    />
+                  ))}
+                </SideFilterBox>
+                </Fragment>
+              );
+            })}
+        </>
+      )}
 
     </div>
   );
@@ -1042,10 +1125,28 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       draftAttrList.filter(
         (a) =>
           attrActive(a, draft.attrs) &&
-          (a.type !== 'number' || (a.bands?.length ?? 0) > 0),
+          (a.type !== 'number' || (a.bands?.length ?? 0) > 0) &&
+          // (۲۳-۱۲) چیپی بدون گزینه — چیزی برای فیلتر ندارد
+          (a.type === 'number' || (a.options?.length ?? 0) > 0),
       ),
     [draftAttrList, draft.attrs],
   );
+  /** (۲۳-۱۲) اصلی/بیشتر در فرم مجتمع موبایل — همان تفکیک سایدبار */
+  const draftMainAttrList = useMemo(
+    () => draftVisibleAttrList.filter((a) => a.filter),
+    [draftVisibleAttrList],
+  );
+  const draftExtraAttrList = useMemo(
+    () => draftVisibleAttrList.filter((a) => !a.filter),
+    [draftVisibleAttrList],
+  );
+  const [draftMoreOpen, setDraftMoreOpen] = useState(false);
+  useEffect(() => {
+    // هر بار باز شدن فرم: بخش «بیشتر» فقط وقتی باز شروع شود که فیلتر فعال دارد
+    if (formOpen)
+      setDraftMoreOpen(draftExtraAttrList.some((a) => (draft.attrs[a.key] ?? []).length > 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formOpen]);
   const draftIsAgri = draftChain.length > 0 && draftChain[0].key === 'agri';
   const draftSellerOptions = useMemo(
     () => sellerTypeOptionsOf(draft.nodeKey === 'all' ? undefined : draft.nodeKey),
@@ -1333,8 +1434,14 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     });
   }
 
-  // ویژگی‌های تخصصی دستهٔ فعال — چیپ خودشان؛ شیت چندانتخابی با شمارش زنده
-  for (const attr of visibleAttrList) {
+  // ویژگی‌های تخصصی دستهٔ فعال — چیپ خودشان؛ شیت چندانتخابی با شمارش زنده.
+  // (۲۳-۱۲ ساده‌سازی) نوار فقط فیلترهای اصلی + فیلترهای بیشترِ دارای انتخاب
+  // فعال — بقیه از فرم «فیلترها» در دسترس‌اند تا نوار کوتاه بماند
+  const barAttrList = [
+    ...mainAttrList,
+    ...extraAttrList.filter((a) => (f.attrs[a.key] ?? []).length > 0),
+  ];
+  for (const attr of barAttrList) {
     const selected = f.attrs[attr.key] ?? [];
     barChips.push({
       key: attr.key,
@@ -1613,10 +1720,11 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
             </SideFilterBox>
           )}
 
-          {/* ویژگی‌های تخصصی دستهٔ درفت — دسته‌بندی‌شده (۲۱-۱۲)؛ گزینه‌های وابسته فقط مرئی‌ها */}
-          {draftVisibleAttrList.map((attr, i) => {
+          {/* ویژگی‌های تخصصی دستهٔ درفت — (۲۳-۱۲) اصلی‌ها باز، کم‌کاربردی‌ها
+              زیر «فیلترهای بیشتر»؛ دسته‌بندی‌شده (۲۱-۱۲)؛ گزینه‌های وابسته فقط مرئی‌ها */}
+          {draftMainAttrList.map((attr, i) => {
             const vis = visibleAttrOptions(attr, draft.attrs);
-            const prevGroup = i > 0 ? draftVisibleAttrList[i - 1].group : undefined;
+            const prevGroup = i > 0 ? draftMainAttrList[i - 1].group : undefined;
             const showGroupHeader = attr.group && attr.group !== prevGroup;
             return (
               <Fragment key={attr.key}>
@@ -1653,6 +1761,71 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
               </Fragment>
             );
           })}
+
+          {/* (۲۳-۱۲) فیلترهای بیشترِ فرم — جمع‌شونده؛ انتخاب فعال = بازِ خودکار */}
+          {draftExtraAttrList.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setDraftMoreOpen((o) => !o)}
+                aria-expanded={draftMoreOpen}
+                className="flex w-full items-center gap-2 rounded-xl border border-dashed bg-card px-3 py-2.5 text-[12.5px] font-bold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+              >
+                <SlidersHorizontal size={14} className="shrink-0" aria-hidden />
+                فیلترهای بیشتر ({toFa(draftExtraAttrList.length)})
+                {draftExtraAttrList.filter((a) => (draft.attrs[a.key] ?? []).length > 0).length > 0 && (
+                  <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+                    {toFa(draftExtraAttrList.filter((a) => (draft.attrs[a.key] ?? []).length > 0).length)}
+                  </span>
+                )}
+                <ChevronDown
+                  size={14}
+                  className={cn('ms-auto shrink-0 transition-transform', draftMoreOpen && 'rotate-180')}
+                  aria-hidden
+                />
+              </button>
+              {draftMoreOpen &&
+                draftExtraAttrList.map((attr, i) => {
+                  const vis = visibleAttrOptions(attr, draft.attrs);
+                  const prevGroup = i > 0 ? draftExtraAttrList[i - 1].group : undefined;
+                  const showGroupHeader = attr.group && attr.group !== prevGroup;
+                  return (
+                    <Fragment key={attr.key}>
+                    {showGroupHeader && (
+                      <div className="pt-3">
+                        <p className="px-1 text-[12px] font-extrabold text-foreground/80">{attr.group}</p>
+                        <div className="mx-1 mt-1.5 h-px bg-border" aria-hidden />
+                      </div>
+                    )}
+                    <SideFilterBox key={attr.key} title={attr.label} activeCount={(draft.attrs[attr.key] ?? []).length}>
+                      {attr.hint && <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">{attr.hint}</p>}
+                      {attr.type === 'number' && attr.unit && (
+                        <p className="px-1 pb-1 text-[10px] leading-5 text-muted-foreground">واحد: {attr.unit}</p>
+                      )}
+                      {vis.map((opt) => (
+                        <AttrCheckboxRow
+                          key={opt.label}
+                          label={opt.label}
+                          count={attrCount(attr.key, opt.label)}
+                          on={(draft.attrs[attr.key] ?? []).includes(opt.label)}
+                          onClick={() => toggleDraftAttr(attr.key, opt.label)}
+                        />
+                      ))}
+                      {(draft.attrs[attr.key] ?? []).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => clearDraftAttr(attr.key)}
+                          className="mt-1 w-full rounded-lg border border-dashed px-2 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/5"
+                        >
+                          حذف انتخاب این ویژگی
+                        </button>
+                      )}
+                    </SideFilterBox>
+                    </Fragment>
+                  );
+                })}
+            </>
+          )}
 
           {/* مرتب‌سازی — همان گزینه‌ها؛ پیش‌فرض «جدیدترین» (الگوی دیوار) */}
           <SideFilterBox title="مرتب‌سازی" icon={ArrowUpDown} activeCount={draft.sort !== PF_DEFAULT_SORT ? 1 : 0}>
