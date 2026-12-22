@@ -207,11 +207,6 @@ export function ProductAttrsCard({
         </span>
         ویژگی‌های کالا
       </h2>
-      <p className="text-[11px] leading-5 text-muted-foreground">
-        اگر می‌خواهید کاربران در فیلترهای پیشرفته شما را پیدا کنند، حتماً
-        ویژگی‌های محصول خود را کامل کنید وگرنه رقیبان شما به جای شما دیده
-        می‌شوند.
-      </p>
 
       {activeAttrs.map((attr, i) => {
         const current = rawOf(attr);
