@@ -88,7 +88,7 @@ function SavedBookCard({ row }: { row: SavedBuyerBookRow }) {
           </Link>
         </Button>
 
-        {/* گفتگو با خریدار — همان چت ایمچ */}
+        {/* گفتگو با خریدار — همان چت آیمچ */}
         <ChatDialog
           sellerUserName={row.buyerUserName}
           sellerId={row.buyerId}

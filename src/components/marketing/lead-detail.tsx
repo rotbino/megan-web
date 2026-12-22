@@ -241,7 +241,7 @@ export function LeadDetail() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-bold">وضعیت کاربر در ایمچ</CardTitle>
+              <CardTitle className="text-sm font-bold">وضعیت کاربر در آیمچ</CardTitle>
             </CardHeader>
             <CardContent className="space-y-1.5 text-xs">
               <Row label="آخرین ورود" value={l.lastLoginAt ? new Date(l.lastLoginAt).toLocaleString('fa-IR') : 'هرگز'} />

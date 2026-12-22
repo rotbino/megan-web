@@ -39,8 +39,8 @@ export default function HomePage() {
         data={{
           '@context': 'https://schema.org',
           '@type': 'WebSite',
-          name: 'ایمچ',
-          alternateName: ['آیمچ', 'ایمچ', 'imach', 'imach.ir'],
+          name: 'آیمچ',
+          alternateName: ['آیمچ', 'آیمچ', 'imach', 'imach.ir'],
           description: 'بازار خرید و فروش عمده محصولات بدون واسطه',
           potentialAction: {
             '@type': 'SearchAction',
@@ -50,19 +50,19 @@ export default function HomePage() {
           },
         }}
       />
-      {/* (۱۵-۱۲) نهاد برند — برای رتبه‌گیری جستجوی برند («آیمچ»/«ایمچ»): گوگل با
+      {/* (۱۵-۱۲) نهاد برند — برای رتبه‌گیری جستجوی برند («آیمچ»/«آیمچ»): گوگل با
           alternateName هردو املای رایج فارسی و لاتین را به یک نهاد وصل می‌کند؛
           sameAs بعداً با لینک شبکه‌های اجتماعی واقعی تکمیل می‌شود */}
       <JsonLd
         data={{
           '@context': 'https://schema.org',
           '@type': 'Organization',
-          name: 'ایمچ',
-          alternateName: ['آیمچ', 'ایمچ', 'imach', 'iMach', 'imach.ir'],
+          name: 'آیمچ',
+          alternateName: ['آیمچ', 'آیمچ', 'imach', 'iMach', 'imach.ir'],
           url: SITE_URL,
           logo: `${SITE_URL}/logo2.svg`,
           description:
-            'ایمچ (آیمچ) — بازار آنلاین خرید و فروش عمده کالا در ایران؛ ارتباط مستقیم خریداران و فروشندگان عمده بدون واسطه.',
+            'آیمچ (آیمچ) — بازار آنلاین خرید و فروش عمده کالا در ایران؛ ارتباط مستقیم خریداران و فروشندگان عمده بدون واسطه.',
           contactPoint: {
             '@type': 'ContactPoint',
             contactType: 'customer support',

@@ -63,11 +63,11 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return {
     title: `${PAGE_TITLE} — جستجوهای پرتکرار بازار عمده`,
     description:
-      'جستجوهای پرتکرار کاربران گوگل در بازار عمده ایمچ؛ خرید عمده و فروش عمده هر کالا در شهرهای ایران با قیمت روز از تولیدکنندگان و فروشندگان.',
+      'جستجوهای پرتکرار کاربران گوگل در بازار عمده آیمچ؛ خرید عمده و فروش عمده هر کالا در شهرهای ایران با قیمت روز از تولیدکنندگان و فروشندگان.',
     alternates: { canonical },
     openGraph: {
       title: PAGE_TITLE,
-      description: 'جستجوهای پرتکرار کاربران گوگل در بازار عمده ایمچ',
+      description: 'جستجوهای پرتکرار کاربران گوگل در بازار عمده آیمچ',
       type: 'website',
     },
   };

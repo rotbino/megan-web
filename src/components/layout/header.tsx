@@ -25,7 +25,7 @@ import { cn } from '@/lib/utils';
 import type { Category } from '@/lib/types';
 
 /**
- * هدر ایمچ (v9):
+ * هدر آیمچ (v9):
  * ردیف ۱ (هدر اصلی): [گروه راست: لوگو |۱۶px| جستجو (flex)] ⟵ فاصله آزاد ⟵ [نوار کاربر]
  *         جستجو داخل یک گروه flex-1 نشسته و با gap ثابت ۱۶px (nav-desktop:gap-4)
  *         به لوگو چسبیده است — هرچه صفحه پهن‌تر شود جستجو فقط پهن‌تر می‌شود و
@@ -45,7 +45,7 @@ import type { Category } from '@/lib/types';
  * بدون آیکون پیام‌ها وقتی لاگین نیست.
  * موبایل: [لوگو | جستجو] — آواتار کاربر از هدر موبایل حذف شد تا جعبه جستجو
  *         جا داشته باشد (خواسته مالک ۸-۱۱)؛ حساب کاربری و منوی نقش‌محور از
- *         نوار پایین («ایمچ من») در دسترس است. ناوبری اصلی از نوار پایین.
+ *         نوار پایین («آیمچ من») در دسترس است. ناوبری اصلی از نوار پایین.
  *         فیلتر استان/شهر در موبایل «سرتاسری کنار جستجو» نیست (خواستهٔ مالک
  *         ۸-۱۱ دور ۲۳) — عین دسکتاپ، بعد از جستجو در نوار فیلتر صفحهٔ
  *         لیست/جستجو انتخاب می‌شود (product-listing)؛ جعبهٔ جستجو فقط جستجوست.
@@ -313,7 +313,7 @@ export function Header({
               <ArrowRight size={22} />
             </button>
           ) : (
-            <Link href="/" aria-label="ایمچ — صفحه اصلی" className="shrink-0">
+            <Link href="/" aria-label="آیمچ — صفحه اصلی" className="shrink-0">
               <BrandLogo size="sm" className="h-7" />
             </Link>
           )}
@@ -403,7 +403,7 @@ export function Header({
             <>
               {/* فروشنده → خریداران پنل (سورت امتیاز تطابق — خواسته مالک ۴-۱۱) /
                   خریدار → صفحهٔ «فروشندگان» (خواستهٔ مالک ۱۸-۱۱): فید آگهی‌های
-                  فروشِ مطابق درخواست‌های خرید خودش — درخواست‌ها از «ایمچ من»
+                  فروشِ مطابق درخواست‌های خرید خودش — درخواست‌ها از «آیمچ من»
                   و کاشی‌های پنل در دسترس است */}
               <Link
                 href={isSeller ? '/panel/buyers' : '/sellers'}
@@ -456,7 +456,7 @@ export function Header({
                 href="/register"
                 className="flex min-w-20 flex-col items-center rounded-md px-2.5 py-1 text-sm text-secondary-foreground hover:bg-accent hover:text-foreground"
               >
-                {/* نقطه ورود = رنگ برند (آبی ایمچ ۱۷-۱۲ — با لوگوی آبی هم‌خانواده)
+                {/* نقطه ورود = رنگ برند (آبی آیمچ ۱۷-۱۲ — با لوگوی آبی هم‌خانواده)
                     — آدمک داخل دایره هم‌خانوادهٔ باقی آیکون‌های نوار است */}
                 <MyAccountIcon size={24} className="text-primary" />
                 <span className="mt-1">ورود / ثبت نام</span>
@@ -586,7 +586,7 @@ function MegaMenu({
                 current?.id === c.id && 'bg-accent font-semibold text-accent-foreground',
               )}
             >
-              {/* (۲۶-۱۱) درخت عمومی = تاکسونومی ایمچ — آیکون اختصاصی ریشه‌ها */}
+              {/* (۲۶-۱۱) درخت عمومی = تاکسونومی آیمچ — آیکون اختصاصی ریشه‌ها */}
               <TaxonomyIcon icon={c.icon} size={15} className="shrink-0 text-primary" />
               <span className="line-clamp-1">{c.categoryName}</span>
             </button>

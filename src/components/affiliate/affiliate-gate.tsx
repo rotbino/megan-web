@@ -47,9 +47,9 @@ export function AffiliateGate({ settings }: { settings: AffiliateSettings }) {
             <Megaphone size={22} />
           </span>
           <div>
-            <h1 className="text-base font-extrabold sm:text-lg">بازاریابی ایمچ (همکاری در فروش)</h1>
+            <h1 className="text-base font-extrabold sm:text-lg">بازاریابی آیمچ (همکاری در فروش)</h1>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              با معرفی ایمچ به مشتریان، از هر پرداخت تاییدشده‌ی آنها سهم بگیرید — بدون سرمایه‌گذاری.
+              با معرفی آیمچ به مشتریان، از هر پرداخت تاییدشده‌ی آنها سهم بگیرید — بدون سرمایه‌گذاری.
             </p>
           </div>
         </div>
@@ -93,7 +93,7 @@ export function AffiliateGate({ settings }: { settings: AffiliateSettings }) {
               {checked && <Check size={13} strokeWidth={3} />}
             </span>
             <span>
-              <b>قرارداد بازاریابی ایمچ را خواندم و کلیه شرایط آن را می‌پذیرم.</b>
+              <b>قرارداد بازاریابی آیمچ را خواندم و کلیه شرایط آن را می‌پذیرم.</b>
               <span className="mt-0.5 block text-muted-foreground">
                 سهم شما ({toFa(settings.level1Percent)}٪ مستقیم{settings.level2Percent > 0 ? ` و تا ${toFa(settings.level1Percent + settings.level2Percent)}٪ با زیرمجموعه` : ''}) و
                 مدت {toFa(settings.commissionYears)} سال سهم‌بری، در همین لحظه برای شما ثبت می‌شود.

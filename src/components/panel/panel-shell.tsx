@@ -3,7 +3,7 @@
 /**
  * پوسته پنل (کلاینت) — دسکتاپ: سایدبار ثابت سمت راست (max 250px، قابل
  * جمع‌شدن) + ناحیه محتوا. موبایل: هدر چسبان سبک (خواسته مالک ۲-۱۱ دور ۱۶):
- * بدون برگر و بدون دراور — فقط نشان ایمچ + «عنوان صفحه» (آیمچ من / ویرایش
+ * بدون برگر و بدون دراور — فقط نشان آیمچ + «عنوان صفحه» (آیمچ من / ویرایش
  * پروفایل / محصولات من و…)؛ ناوبری موبایل از منوی درون‌صفحهٔ آیمچ من و
  * نوار پایین اپ انجام می‌شود.
  */
@@ -27,7 +27,7 @@ function LoginGate({ onOpen, buyersLock }: { onOpen: () => void; buyersLock?: bo
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
           <LogIn size={26} />
         </span>
-        <h1 className="mt-4 text-lg font-extrabold">ورود به پنل ایمچ</h1>
+        <h1 className="mt-4 text-lg font-extrabold">ورود به پنل آیمچ</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           {buyersLock
             ? 'برای دیدن خریداران و درخواست‌های خرید فوری و دوره‌ای، با شماره موبایل خود وارد شوید یا ثبت‌نام کنید.'
@@ -82,7 +82,7 @@ const GLUED_TOOLBAR_PAGES = ['/panel/buyers'];
 export function PanelShell({ children }: { children: React.ReactNode }) {
   // ریل‌تایم سراسری پنل (خواسته مالک ۸-۱۱): رویدادهای WS چت/پشتیبانی
   // شمارنده‌ها و گفتگوها را همان لحظه تازه می‌کنند — بج «پشتیبانی» در
-  // «ایمچ من» و بج «پیام ها» سایدبار بدون انتظار برای polling ۳۰s.
+  // «آیمچ من» و بج «پیام ها» سایدبار بدون انتظار برای polling ۳۰s.
   useChatSocketEvents();
   const { user, requireAuth } = useAuth();
   const { data: profile } = usePanelProfile();
@@ -131,15 +131,15 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
         />
       </aside>
 
-      {/* هدر موبایل پنل (دور ۱۶): نشان ایمچ + عنوان صفحهٔ جاری — بدون برگر.
+      {/* هدر موبایل پنل (دور ۱۶): نشان آیمچ + عنوان صفحهٔ جاری — بدون برگر.
           دور هفدهم (۷-۱۱): ارتفاع ۵۶px (h-14) تا عنوان و لوگو نفس بکشند و
           دقیقاً هم‌تراز عمودی دیده شوند + سایهٔ ظریف تا هدر از بدنه جدا به
           نظر برسد (عین هدر دسکتاپ) */}
       <header className="sticky top-0 z-20 flex h-14 items-center gap-2.5 border-b border-border bg-background px-3 shadow-[0_1px_5px_rgba(0,0,0,0.06)] lg:hidden">
         <Link href="/panel" aria-label="آیمچ من" className="flex shrink-0 items-center">
-          {/* نشان ایمچ (لوگوی کوتاه M با نقطه — ۷-۱۱ دور هفدهم: نسخهٔ ıM
+          {/* نشان آیمچ (لوگوی کوتاه M با نقطه — ۷-۱۱ دور هفدهم: نسخهٔ ıM
               بازنشسته شد؛ محتوای logo-short.svg همان نشان M با نقطه است) */}
-          <img src="/logo-short.svg" alt="ایمچ" width={28} height={29} className="h-[28px] w-auto" />
+          <img src="/logo-short.svg" alt="آیمچ" width={28} height={29} className="h-[28px] w-auto" />
         </Link>
         <h1 className="truncate text-[15px] font-extrabold leading-none">{panelPageTitle(pathname)}</h1>
         {/* زنگولهٔ کارهای مهم (خواستهٔ مالک ۱۱-۱۱ دور ۴) — سرنخ سررسیده، احراز،
@@ -173,7 +173,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
             راست = عنوان صفحهٔ جاری + دکمهٔ طلایی «ارتقا به فروشنده ویژه»؛
             چپ = پروفایل کاربر و خانهٔ سایت (آیکون هوم چپ‌تر از تصویر پروفایل —
             خواسته مالک ۷-۱۱ دور هفدهم). دکمهٔ ارتقا وقتی بستهٔ فعال است حذف
-            می‌شود (تکرار ممنوع — وضعیت در باکس اشتراک ایمچ من دیده می‌شود). */}
+            می‌شود (تکرار ممنوع — وضعیت در باکس اشتراک آیمچ من دیده می‌شود). */}
         {user && (
           <div className="hidden h-[59px] shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-6 shadow-[0_1px_5px_rgba(0,0,0,0.06)] lg:flex">
             <div className="flex min-w-0 items-center gap-3">
@@ -197,7 +197,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
                 className="flex min-w-0 items-center gap-2.5 rounded-full p-1 ps-3 text-sm font-bold transition-colors hover:bg-secondary"
                 title="پروفایل"
               >
-                <span className="max-w-[180px] truncate">{profile ? `${profile.userInfo.firstName} ${profile.userInfo.lastName}` : 'کاربر ایمچ'}</span>
+                <span className="max-w-[180px] truncate">{profile ? `${profile.userInfo.firstName} ${profile.userInfo.lastName}` : 'کاربر آیمچ'}</span>
                 {profile?.userInfo.avatarUrl ? (
                   <img src={profile.userInfo.avatarUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
                 ) : (
@@ -208,8 +208,8 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
               </Link>
               <Link
                 href="/"
-                aria-label="رفتن به سایت ایمچ"
-                title="رفتن به سایت ایمچ"
+                aria-label="رفتن به سایت آیمچ"
+                title="رفتن به سایت آیمچ"
                 className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               >
                 <Home size={18} />

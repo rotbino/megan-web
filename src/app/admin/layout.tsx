@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
  * (پوسته داشبورد و صفحه ورود در (dash)/ و login/ اینجا زندگی می‌کنند)
  */
 export const metadata: Metadata = {
-  title: 'پنل مدیریت ایمچ',
+  title: 'پنل مدیریت آیمچ',
   robots: { index: false, follow: false, nocache: true },
 };
 

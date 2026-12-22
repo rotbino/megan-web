@@ -21,10 +21,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description:
-      'فهرست درخواست‌های خرید عمده ثبت‌شده خریداران در ایمچ؛ با ثبت محصول، به هزاران درخواست فعال دسترسی پیدا کنید.',
+      'فهرست درخواست‌های خرید عمده ثبت‌شده خریداران در آیمچ؛ با ثبت محصول، به هزاران درخواست فعال دسترسی پیدا کنید.',
     alternates: { canonical: n > 1 ? `/buyAd-requests/${n}` : '/buyAd-requests' },
     openGraph: {
-      title: `${title} | ایمچ`,
+      title: `${title} | آیمچ`,
       description: 'فهرست درخواست‌های خرید عمده ثبت‌شده خریداران؛ تماس مستقیم با خریداران احرازشده.',
       type: 'website',
     },

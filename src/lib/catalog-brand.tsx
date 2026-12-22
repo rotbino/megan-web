@@ -68,9 +68,9 @@ export function catalogIcon(key: string | null | undefined): CatalogIconDef {
   return CATALOG_ICONS.find((i) => i.key === key) ?? CATALOG_ICONS[0];
 }
 
-/** رنگ‌های پیشنهادی برند — پالت سنجیده: خنثی ایمچ + مکمل‌های شناخته‌شده */
+/** رنگ‌های پیشنهادی برند — پالت سنجیده: خنثی آیمچ + مکمل‌های شناخته‌شده */
 export const CATALOG_COLORS: { hex: string; label: string }[] = [
-  { hex: '', label: 'پیش‌فرض ایمچ' },
+  { hex: '', label: 'پیش‌فرض آیمچ' },
   { hex: '#0e9f6e', label: 'سبز' },
   { hex: '#0284c7', label: 'آبی' },
   { hex: '#7c3aed', label: 'بنفش' },
@@ -99,7 +99,7 @@ export function catalogIdError(id: string): string | null {
 }
 
 /** سبک درون‌خطیِ لهجهٔ رنگ برند — روی عنصرِ ریشهٔ صفحه (CSS var).
- *  رنگ خالی = هیچ (تم پیش‌فرض ایمچ برقرار می‌ماند). */
+ *  رنگ خالی = هیچ (تم پیش‌فرض آیمچ برقرار می‌ماند). */
 export function brandAccentStyle(brandColor: string | null | undefined): React.CSSProperties {
   return brandColor ? ({ ['--catalog-accent' as string]: brandColor } as React.CSSProperties) : {};
 }

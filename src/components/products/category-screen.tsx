@@ -13,7 +13,7 @@ import { productViewUrl } from '@/lib/product-url';
  * /product-list/category/[slug]/[pageno] (خواستهٔ مالک ۱۴-۱۱: هر پیج URL
  * جداگانه مثل /product-list/category/میوه/2 برای ایندکس جداگانهٔ گوگل).
  *
- * (۲۶-۱۱ — سوییچ عمومی): [slug] = کلید تاکسونومی v2 ایمچ (مثل
+ * (۲۶-۱۱ — سوییچ عمومی): [slug] = کلید تاکسونومی v2 آیمچ (مثل
  * agri.fruit.apple — نقطه‌گذر ASCII). URLهای قدیمی با slug/نام فارسی باسکول
  * با ریدایرکت دائمی (308) به کلید جدید می‌روند — اعتبار سئو منتقل می‌شود
  * و ساختار ظاهری سایت از باسکول جدا می‌شود (خواستهٔ مالک).
@@ -61,7 +61,7 @@ export async function CategoryScreen({ slug, page }: { slug: string; page: numbe
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'ایمچ', item: SITE_URL },
+      { '@type': 'ListItem', position: 1, name: 'آیمچ', item: SITE_URL },
       ...path.map((c, i) => ({
         '@type': 'ListItem',
         position: i + 2,

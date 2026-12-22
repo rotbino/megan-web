@@ -71,7 +71,7 @@ export default function AdminLoginPage() {
           <span className="grid size-14 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
             <ShieldCheck size={28} />
           </span>
-          <h1 className="text-lg font-extrabold">پنل مدیریت ایمچ</h1>
+          <h1 className="text-lg font-extrabold">پنل مدیریت آیمچ</h1>
           <p className="text-xs leading-5 text-muted-foreground">
             ورود مخصوص مدیران سیستم — با نام کاربری و رمز عبور مدیریت.
           </p>

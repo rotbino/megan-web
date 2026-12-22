@@ -8,7 +8,7 @@ import { MarketingShell } from '@/components/marketing/shell';
  * noindex مثل بقیهٔ پنل‌های داخلی.
  */
 export const metadata: Metadata = {
-  title: 'پنل بازاریابی — ایمچ',
+  title: 'پنل بازاریابی — آیمچ',
   robots: { index: false, follow: false, nocache: true },
 };
 

@@ -329,7 +329,7 @@ export default function RegisterProductPage() {
           </span>
           <h1 className="mt-4 text-base font-extrabold">امکان ثبت محصول جدید را ندارید!</h1>
           <p className="mt-2 text-sm leading-7 text-muted-foreground">
-            ظرفیت بسته رایگان شما (۲۰ آگهی) تکمیل شده است. با خرید یکی از بسته‌های اشتراک ایمچ،
+            ظرفیت بسته رایگان شما (۲۰ آگهی) تکمیل شده است. با خرید یکی از بسته‌های اشتراک آیمچ،
             ثبت محصول برای شما نامحدود می‌شود.
           </p>
           <Button asChild className="mt-5 rounded-md">
@@ -350,7 +350,7 @@ export default function RegisterProductPage() {
           </span>
           <h1 className="mt-4 text-base font-extrabold">محصول شما با موفقیت ثبت شد</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            آگهی «{[draft.leaf?.categoryName, draft.productType, draft.brand.trim()].filter(Boolean).join(' ')}» ثبت شد و پس از بررسی کارشناسان ایمچ، در «محصولات من»
+            آگهی «{[draft.leaf?.categoryName, draft.productType, draft.brand.trim()].filter(Boolean).join(' ')}» ثبت شد و پس از بررسی کارشناسان آیمچ، در «محصولات من»
             و نتایج بازار منتشر می‌شود.
           </p>
 

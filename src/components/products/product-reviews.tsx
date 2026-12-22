@@ -12,7 +12,7 @@ import type { SellerReviewRow } from '@/lib/mock/api';
  * هنوز نظری نباشد کل بخش حذف می‌شود (قانون حالت خالی).
  */
 async function ReviewCard({ review }: { review: SellerReviewRow }) {
-  const name = `${review.author.firstName} ${review.author.lastName}`.trim() || 'کاربر ایمچ';
+  const name = `${review.author.firstName} ${review.author.lastName}`.trim() || 'کاربر آیمچ';
   return (
     <article className="rounded-md border bg-card p-4">
       <div className="flex items-center justify-between gap-2">

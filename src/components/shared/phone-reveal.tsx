@@ -214,7 +214,7 @@ export function PhoneReveal({
           </div>
           <div className="flex items-start gap-2 rounded-md bg-primary/5 p-3 text-[11px] leading-5 text-muted-foreground">
             <ShieldCheck size={14} className="mt-0.5 shrink-0 text-primary" />
-            <p>توصیه ایمچ: همواره به انجام معاملات حضوری است.</p>
+            <p>توصیه آیمچ: همواره به انجام معاملات حضوری است.</p>
           </div>
         </DialogContent>
       </Dialog>

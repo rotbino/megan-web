@@ -21,11 +21,11 @@ const footerCols = [
   {
     title: 'درباره ما',
     links: [
-      { label: 'درباره ایمچ', href: '/help/about' },
-      { label: 'ایمچ چگونه کار می کند؟', href: '/help' },
+      { label: 'درباره آیمچ', href: '/help/about' },
+      { label: 'آیمچ چگونه کار می کند؟', href: '/help' },
       { label: 'تماس با ما و پشتیبانی', href: '/panel/support' },
       { label: 'قوانین و مقررات', href: '/help/rules' },
-      { label: 'پرداخت امن ایمچ', href: '/help/secure-payment' },
+      { label: 'پرداخت امن آیمچ', href: '/help/secure-payment' },
     ],
   },
   {
@@ -77,7 +77,7 @@ export function Footer() {
         <div className="space-y-4">
           <BrandLogo size="md" />
           <p className="max-w-xs text-xs leading-6 text-muted-foreground">
-            ایمچ، بازار عمده خرید و فروش عمده کالا در ایران؛ فضایی برای دسترسی مستقیم به تولیدکنندگان و عرضه‌کنندگان انواع کالای ایرانی.
+            آیمچ، بازار عمده خرید و فروش عمده کالا در ایران؛ فضایی برای دسترسی مستقیم به تولیدکنندگان و عرضه‌کنندگان انواع کالای ایرانی.
           </p>
           <div className="space-y-1.5 text-xs text-muted-foreground">
             <p className="flex items-center gap-2"><Phone size={13} className="text-primary" /> ۰۲۱-۹۱۰۹۱۴۱۹</p>
@@ -98,13 +98,13 @@ export function Footer() {
         ))}
       </div>
 
-      {/* ورودی‌های گوگل — عبارت‌هایی که کاربران در گوگل سرچ کردند و به ایمچ رسیدند؛
+      {/* ورودی‌های گوگل — عبارت‌هایی که کاربران در گوگل سرچ کردند و به آیمچ رسیدند؛
           هر عنوان به صفحه اختصاصی همان کالا می‌رود (کلمات عمده/خرید/شهر از مسیر حذف
           شده‌اند تا نتیجه جستجو پُر باشد) و ورودی‌هایش در /searches شمرده می‌شود */}
       <div className="border-t">
         <div className="mx-auto max-w-7xl px-4 py-5 lg:px-6">
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-            <Link2 size={12} /> کاربران گوگل چه سرچ کردند و به ایمچ رسیدند؟
+            <Link2 size={12} /> کاربران گوگل چه سرچ کردند و به آیمچ رسیدند؟
           </p>
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
             {GOOGLE_ENTRIES.map((e) => (
@@ -128,13 +128,13 @@ export function Footer() {
 
       <div className="border-t bg-secondary/40">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-4 text-xs text-muted-foreground sm:flex-row lg:px-6">
-          <p>تمام حقوق مادی و معنوی سایت متعلق به ایمچ است.</p>
+          <p>تمام حقوق مادی و معنوی سایت متعلق به آیمچ است.</p>
           {/* نماد اعتماد اینماد — نمایش واضح در فوتر همهٔ صفحات؛ کد رسمی بدون تغییر */}
           <div
             className="shrink-0 rounded-md bg-white px-2 py-1.5 [&_a]:inline-block [&_img]:h-20 [&_img]:w-auto"
             dangerouslySetInnerHTML={{ __html: ENAMAD_SEAL_HTML }}
           />
-          <p>ایمچ — بازار خرید و فروش عمده</p>
+          <p>آیمچ — بازار خرید و فروش عمده</p>
         </div>
       </div>
     </footer>

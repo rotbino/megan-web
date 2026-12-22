@@ -84,7 +84,7 @@ function SavedCatalogCard({ row }: { row: SavedCatalogRow }) {
           </Link>
         </Button>
 
-        {/* تماس — همان سرویس شمارهٔ ایمچ */}
+        {/* تماس — همان سرویس شمارهٔ آیمچ */}
         <PhoneReveal sellerName={row.sellerName} userName={row.sellerUserName}>
           <Button
             variant="outline"

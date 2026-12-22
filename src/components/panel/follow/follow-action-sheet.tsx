@@ -332,7 +332,7 @@ export function FollowActionSheet({
 
   return (
     <>
-      {/* موبایل — بات‌شیت (قانون مودال‌های ایمچ) */}
+      {/* موبایل — بات‌شیت (قانون مودال‌های آیمچ) */}
       <BottomSheet
         open
         onClose={onClose}

@@ -178,7 +178,7 @@ function MyProductsPageInner() {
     filterParam === 'expired' || filterParam === 'attrs' ? filterParam : null;
   const [tab, setTab] = useState<TabKey>(isTabKey(tabParam) ? tabParam : 'confirmed');
   // لینک عمقی ?tab=pending (دکمه موفقیت ثبت) — الگوی «تنظیم state هنگام رندر»
-  // برای همگام‌سازی با URL بدون effect (مثل فرم‌های دیگر ایمچ)
+  // برای همگام‌سازی با URL بدون effect (مثل فرم‌های دیگر آیمچ)
   const [lastParam, setLastParam] = useState<string | null>(tabParam);
   if (tabParam !== lastParam) {
     setLastParam(tabParam);
@@ -368,7 +368,7 @@ function MyProductsPageInner() {
         <PanelEmptyState
           icon={ImageIcon}
           title={activeTab === 'confirmed' ? 'محصول تایید شده ای ندارید.' : `موردی در «${activeTab === 'paused' ? PAUSED_LABEL : STATUS_LABEL[activeTab]}» ندارید.`}
-          hint="برای ثبت محصول جدید در ایمچ، از طریق دکمه ثبت محصول اقدام کنید."
+          hint="برای ثبت محصول جدید در آیمچ، از طریق دکمه ثبت محصول اقدام کنید."
           actionLabel="ثبت محصول"
           actionHref="/panel/products/new"
         />
@@ -387,7 +387,7 @@ function MyProductsPageInner() {
                 {publicHref ? (
                   <Link
                     href={publicHref}
-                    title={`مشاهدهٔ «${p.productName}» در ایمچ`}
+                    title={`مشاهدهٔ «${p.productName}» در آیمچ`}
                     className="relative size-20 shrink-0 overflow-hidden rounded-md border bg-secondary transition-opacity hover:opacity-85 sm:size-24"
                   >
                     {/* بدون عکس → هیچ تصویری؛ فقط بک‌گراند سادهٔ کادر (۲۱-۱۲) */}
@@ -422,7 +422,7 @@ function MyProductsPageInner() {
                       خودش وضعیت را می‌گوید (خواسته مالک ۷-۱۱ دور هفدهم) */}
                   <div className="flex flex-wrap items-center gap-2">
                     {publicHref ? (
-                      <Link href={publicHref} title={`مشاهدهٔ «${p.productName}» در ایمچ`} className="truncate text-sm font-extrabold transition-colors hover:text-primary">
+                      <Link href={publicHref} title={`مشاهدهٔ «${p.productName}» در آیمچ`} className="truncate text-sm font-extrabold transition-colors hover:text-primary">
                         {p.productName}
                       </Link>
                     ) : (
@@ -525,7 +525,7 @@ function MyProductsPageInner() {
                   <button
                     type="button"
                     onClick={() => toggleVisibility(p)}
-                    title={`«${p.productName}» دوباره در ایمچ نمایش داده می‌شود`}
+                    title={`«${p.productName}» دوباره در آیمچ نمایش داده می‌شود`}
                     className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
                   >
                     <Eye size={13} /> نمایش دوباره

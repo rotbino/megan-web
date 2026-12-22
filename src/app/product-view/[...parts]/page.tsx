@@ -127,12 +127,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // (۲۱-۱۲) کنونیکال = URL رسمی جدید (عنوان/گروه/نوع/id) — هر ورودی شنی
   // با ۳۰۸ به همین می‌رسد؛ سیگنال‌های سئو روی یک URL جمع می‌شوند
   const canonical = productViewUrl(product as ProductUrlInfo);
-  // عنوان عمده‌محور (RULES.md §۴): فروش عمده {کالا} در {شهر} | قیمت عمده — ایمچ
+  // عنوان عمده‌محور (RULES.md §۴): فروش عمده {کالا} در {شهر} | قیمت عمده — آیمچ
   const title = `فروش عمده ${product.productName} در ${city} | قیمت عمده ${leafName}`;
   const description =
     `خرید عمده ${product.productName} از ${sellerName} در ${city}، ${product.provinceName}؛ ` +
     `موجودی ${stockFa(product.stock, product.unit)}، حداقل سفارش ${stockFa(product.minSaleAmount, product.unit)}. ` +
-    `قیمت روز ${leafName} و تماس مستقیم با فروشنده در بازار عمده ایمچ.`;
+    `قیمت روز ${leafName} و تماس مستقیم با فروشنده در بازار عمده آیمچ.`;
 
   return {
     title,
@@ -147,7 +147,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       `${sellerName}`,
       `${sellerName} ${city}`,
       'بازار عمده',
-      'ایمچ',
+      'آیمچ',
     ],
     alternates: { canonical },
     openGraph: {
@@ -155,7 +155,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       type: 'website',
       url: `${SITE_URL}${canonical}`,
-      siteName: 'ایمچ',
+      siteName: 'آیمچ',
       images: product.photos.slice(0, 3).map((ph) => ({ url: absoluteUrl(ph) })),
     },
     twitter: { card: 'summary_large_image', title, description },
@@ -291,7 +291,7 @@ export default async function ProductViewPage({ params }: Props) {
     },
     {
       q: `چطور خودم آگهی فروش عمده ثبت کنم؟`,
-      a: `ثبت آگهی فروش عمده در ایمچ رایگان است؛ با شماره موبایل وارد شوید، دسته و نوع کالا را انتخاب کنید و آگهی شما همان روز در معرض دید خریداران عمده قرار می‌گیرد.`,
+      a: `ثبت آگهی فروش عمده در آیمچ رایگان است؛ با شماره موبایل وارد شوید، دسته و نوع کالا را انتخاب کنید و آگهی شما همان روز در معرض دید خریداران عمده قرار می‌گیرد.`,
     },
   ];
 
@@ -563,9 +563,9 @@ export default async function ProductViewPage({ params }: Props) {
         data={{
           '@context': 'https://schema.org',
           '@type': 'BreadcrumbList',
-          // هم‌گام با بردکرامبِ دیدنی صفحه (قانون سئو): ایمچ > مواد غذایی > لبنیات > ماست > کالا
+          // هم‌گام با بردکرامبِ دیدنی صفحه (قانون سئو): آیمچ > مواد غذایی > لبنیات > ماست > کالا
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'ایمچ', item: SITE_URL },
+            { '@type': 'ListItem', position: 1, name: 'آیمچ', item: SITE_URL },
             ...crumbs.map((c, i) => ({
               '@type': 'ListItem',
               position: i + 2,

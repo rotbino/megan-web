@@ -14,7 +14,7 @@ import { productViewUrl } from '@/lib/product-url';
 
 export const PRODUCT_LIST_TITLE = 'لیست محصولات و قیمت عمده محصولات';
 export const PRODUCT_LIST_DESC =
-  'مشاهده لیست کامل آگهی‌های فروش عمده در ایمچ؛ فیلتر بر اساس دسته‌بندی، استان و شهر و مقایسه قیمت روز بازار.';
+  'مشاهده لیست کامل آگهی‌های فروش عمده در آیمچ؛ فیلتر بر اساس دسته‌بندی، استان و شهر و مقایسه قیمت روز بازار.';
 
 /** کوئری پیش‌فرض اولیه — عین ساختار کلاینت تا queryKey یکی باشد و initialData بخورد */
 const INITIAL_QUERY = {
@@ -51,7 +51,7 @@ export async function ProductListScreen({ page }: { page: number }) {
           data={{
             '@context': 'https://schema.org',
             '@type': 'ItemList',
-            name: 'آگهی‌های فروش عمده ایمچ',
+            name: 'آگهی‌های فروش عمده آیمچ',
             numberOfItems: initial.total,
             itemListElement: initial.items.slice(0, 20).map((p, i) => ({
               '@type': 'ListItem',

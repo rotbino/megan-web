@@ -1,5 +1,5 @@
 /**
- * لایه API ایمچ — اتصال واقعی به بک‌اند مگان (NestJS :4000/api/v1).
+ * لایه API آیمچ — اتصال واقعی به بک‌اند مگان (NestJS :4000/api/v1).
  *
  * همه توابع خروجی هم‌شکل ماک قبلی دارند تا هوک‌ها و کامپوننت‌ها دست‌نخورده
  * بمانند. ماک آگهی/کاربر/درخواست/کیف پول حذف شده است — تنها ثابت‌های UI
@@ -19,7 +19,7 @@ export interface Paged<T> {
 // ─── شکل پاسخ خام بک‌اند ───────────────────────────────────────────────────
 
 /** (۲۶-۱۱) گره درخت تاکسونومی v2 — خروجی عمومی /catalog/v2/getTree؛
- *  منبع جدید درخت دسته‌های نمای سایت (دستهٔ اختصاصی ایمچ) — فارسی‌های
+ *  منبع جدید درخت دسته‌های نمای سایت (دستهٔ اختصاصی آیمچ) — فارسی‌های
  *  باسکول برای ایمپورت/تطابق پشت صحنه می‌مانند */
 interface RawTaxonomyNode {
   key: string;
@@ -83,7 +83,7 @@ interface RawProduct {
   categoryName: string;
   subCategoryId: number;
   subCategoryName: string;
-  /** (۲۶-۱۱) دستهٔ عمومی ایمچ — تاکسونومی v2 */
+  /** (۲۶-۱۱) دستهٔ عمومی آیمچ — تاکسونومی v2 */
   v2Key?: string | null;
   v2Path?: string[];
   v2LeafName?: string | null;
@@ -276,7 +276,7 @@ export async function getSellerProducts(
 // ─── دسته‌بندی‌ها و مکان‌ها ────────────────────────────────────────────────
 
 export async function getCategoryTree(): Promise<Category[]> {
-  // (۲۶-۱۱) درخت دسته‌های عمومی سایت = تاکسونومی v2 ایمچ — بک‌اند مسیر
+  // (۲۶-۱۱) درخت دسته‌های عمومی سایت = تاکسونومی v2 آیمچ — بک‌اند مسیر
   // عمومی /catalog/v2/getTree را می‌دهد (شمار آگهی هر گره؛ بدون احراز هویت)
   const raw = await apiFetch<CatalogV2TreeShape>('/catalog/v2/getTree', {}, { auth: false });
   return raw.roots.map(toCategoryV2);
@@ -425,7 +425,7 @@ export async function getBuyRequestsSSR(
 }
 
 /** درخت دسته‌ها سمت سرور — برای نام دسته و مسیر BreadcrumbList
- *  (۲۶-۱۱): تاکسونومی v2 ایمچ از همان اندپوینت عمومی */
+ *  (۲۶-۱۱): تاکسونومی v2 آیمچ از همان اندپوینت عمومی */
 export async function getCategoryTreeSSR(revalidate = 600): Promise<Category[] | null> {
   try {
     const raw = await serverPost<CatalogV2TreeShape>('/catalog/v2/getTree', {}, revalidate);
@@ -436,7 +436,7 @@ export async function getCategoryTreeSSR(revalidate = 600): Promise<Category[] |
 }
 
 /** (۲۶-۱۱) slug/نام باسکول کهنه → کلید v2 — برای ریدایرکت دائمی URLهای
- *  ایندکس‌شدهٔ قدیمی به دستهٔ جدید ایمچ؛ null = دستهٔ ناشناخته (404) */
+ *  ایندکس‌شدهٔ قدیمی به دستهٔ جدید آیمچ؛ null = دستهٔ ناشناخته (404) */
 export async function resolveSlugSSR(slug: string): Promise<string | null> {
   try {
     const raw = await serverPost<{ key: string | null; path: string[] }>(
@@ -490,7 +490,7 @@ interface RawBuyRequest {
   name: string | null;
   categoryId: number;
   subcategoryName: string;
-  /** (۲۶-۱۱) دستهٔ عمومی ایمچ — تاکسونومی v2 */
+  /** (۲۶-۱۱) دستهٔ عمومی آیمچ — تاکسونومی v2 */
   v2Key?: string | null;
   v2Path?: string[];
   requirementAmount: number;
@@ -615,7 +615,7 @@ export async function getSeller(userName: string) {
 // ─── فرم‌ها ────────────────────────────────────────────────────────────────
 
 export async function submitBuyRequest(input: {
-  /** (۲۶-۱۱) کلید v2 تاکسونومی ایمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
+  /** (۲۶-۱۱) کلید v2 تاکسونومی آیمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
   v2Key?: string;
   subCategoryId?: number;
   productType?: string;
@@ -1009,7 +1009,7 @@ export async function getMyProducts(): Promise<{
  */
 export async function submitProduct(input: {
   productName: string;
-  /** (۲۶-۱۱) کلید v2 تاکسونومی ایمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
+  /** (۲۶-۱۱) کلید v2 تاکسونومی آیمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
   v2Key?: string;
   subCategoryId?: number;
   provinceId: number;
@@ -1116,7 +1116,7 @@ export async function getMyProductDetail(id: number): Promise<{
 export async function updateMyProduct(input: {
   id: number;
   productName: string;
-  /** (۲۶-۱۱) کلید v2 ایمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
+  /** (۲۶-۱۱) کلید v2 آیمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
   v2Key?: string;
   subCategoryId?: number;
   provinceId: number;
@@ -1213,7 +1213,7 @@ export async function ladderProduct(input: {
   );
 }
 
-// ─── پیگیری‌ها — CRM کوچک ایمچ (خواسته مالک ۶-۱۱) ───────────────────────────
+// ─── پیگیری‌ها — CRM کوچک آیمچ (خواسته مالک ۶-۱۱) ───────────────────────────
 // فروشنده درخواست‌های خرید و خریدار آگهی‌های فروش را در «پرونده»های نام‌دار
 // ذخیره می‌کند؛ هر مورد وضعیت قیف تماس + یادداشت‌های زمان‌دار دارد.
 // جریان ذخیره دومرحله‌ای: ۱) انتخاب/ساخت پرونده ۲) وضعیت + یادداشت اختیاری.
@@ -1505,7 +1505,7 @@ export interface AdminInbox {
   unread: number;
 }
 
-/** پیام‌های «پشتیبانی ایمچ» من — ارسال مستقیم ادمین (یک‌طرفه) */
+/** پیام‌های «پشتیبانی آیمچ» من — ارسال مستقیم ادمین (یک‌طرفه) */
 export async function getMyAdminMessages(): Promise<AdminInbox> {
   return apiFetch<AdminInbox>('/chat/getMyAdminMessages', {});
 }
@@ -1579,12 +1579,12 @@ export async function sendSupportMessage(
 
 // ─── مخاطبین گوشی («ارسال به مخاطبین» — خواسته مالک ۴-۱۱) ───────────────────
 
-/** یک مخاطب گوشی — عضویت لحظه‌ای در ایمچ محاسبهٔ سرور است */
+/** یک مخاطب گوشی — عضویت لحظه‌ای در آیمچ محاسبهٔ سرور است */
 export interface PhoneContact {
   id: string;
   name: string | null;
   phone: string;
-  /** عضو ایمچ است؟ — نمایش متمایز + بدون دکمهٔ دعوت */
+  /** عضو آیمچ است؟ — نمایش متمایز + بدون دکمهٔ دعوت */
   isMember: boolean;
   memberUserName: string | null;
   memberAvatarUrl: string | null;
@@ -1595,14 +1595,14 @@ export interface MyPhoneContacts {
   total: number;
 }
 
-/** لود یک‌بارهٔ مخاطبین گوشی (Contact Picker مرورگر) در ایمچ — idempotent */
+/** لود یک‌بارهٔ مخاطبین گوشی (Contact Picker مرورگر) در آیمچ — idempotent */
 export async function importPhoneContacts(
   items: { name?: string; phone: string }[],
 ): Promise<{ imported: number }> {
   return apiFetch<{ imported: number }>('/contacts/import', { items });
 }
 
-/** لیست مخاطبین من + عضویت در ایمچ */
+/** لیست مخاطبین من + عضویت در آیمچ */
 export async function getMyPhoneContacts(): Promise<MyPhoneContacts> {
   return apiFetch<MyPhoneContacts>('/contacts/getMyContacts', {});
 }
@@ -1708,7 +1708,7 @@ export async function getMyBuyRequests(): Promise<{
 }
 
 export async function submitPanelBuyRequest(input: {
-  /** (۲۶-۱۱) کلید v2 تاکسونومی ایمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
+  /** (۲۶-۱۱) کلید v2 تاکسونومی آیمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
   v2Key?: string;
   subCategoryId?: number;
   productType: string;
@@ -1937,7 +1937,7 @@ export interface SellerReviewRow {
   /** قانون انتشار (مالک ۲-۱۱): pending = در انتظار تأیید ادمین (فقط نویسنده می‌بیند) */
   status: 'pending' | 'approved' | 'rejected';
   /** نویسنده — userName فقط برای کاربران واقعی؛ نویسندهٔ کامنت پاسکالی
-   *  (جدول user_for_b_comment — خاستهٔ مالک ۱۳-۱۱) کاربر ایمچ نیست و
+   *  (جدول user_for_b_comment — خاستهٔ مالک ۱۳-۱۱) کاربر آیمچ نیست و
    *  به‌جای شناسه، شهرش زیر کامنت نمایش داده می‌شود. */
   author: {
     userName?: string | null;
@@ -2131,7 +2131,7 @@ export async function getMyBuyerBook(): Promise<MyBuyerBook> {
  *  سمت سررور ستون حجم «volumeMin» است؛ نگاشت نام اینجا انجام می‌شود. */
 export async function saveMyBuyerBook(
   items: Array<{
-    /** (۲۶-۱۱) کلید v2 ایمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
+    /** (۲۶-۱۱) کلید v2 آیمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
     v2Key?: string | null;
     categoryId?: number;
     minAmount: number;

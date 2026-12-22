@@ -158,7 +158,7 @@ export function BuyerCard({
       </div>
 
       <p className="mt-3 border-t border-dashed pt-2.5 text-[10px] text-muted-foreground">
-        توصیه ایمچ همواره به انجام معاملات حضوری است.
+        توصیه آیمچ همواره به انجام معاملات حضوری است.
       </p>
     </article>
   );

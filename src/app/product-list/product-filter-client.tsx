@@ -1803,7 +1803,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
               <Info size={15} className="shrink-0 text-primary" aria-hidden />
               <p className="min-w-0 flex-1 text-[11.5px] leading-5 text-foreground/80">
                 {fbLevel2
-                  ? 'در این دسته فعلاً آگهی‌ای موجود نیست — آگهی‌های سایر دسته‌های ایمچ را می‌بینی.'
+                  ? 'در این دسته فعلاً آگهی‌ای موجود نیست — آگهی‌های سایر دسته‌های آیمچ را می‌بینی.'
                   : 'با فیلترهای انتخابی‌ات آگهی‌ای پیدا نشد — بقیهٔ آگهی‌های این بخش را می‌بینی.'}
               </p>
               <button
@@ -1848,7 +1848,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
               <p className="mt-3 text-[13px] font-bold">با این فیلترها آگهی‌ای پیدا نشد</p>
               <p className="mx-auto mt-1 max-w-sm text-[11px] leading-6 text-muted-foreground">
                 بازهٔ قیمت یا حجم را کمی بازتر کن، یا یکی از گزینه‌ها را حذف کن —
-                بازار ایمچ سریع‌تر از فکرت جواب می‌دهد.
+                بازار آیمچ سریع‌تر از فکرت جواب می‌دهد.
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <Button

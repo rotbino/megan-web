@@ -7,12 +7,12 @@
  * دسکتاپ: دکمه کامل (آواتار+نام+فلش) + دراپ‌داون.
  *
  * موبایل: آواتار از هدر حذف شد تا جعبه جستجو جا داشته باشد (خواسته مالک ۸-۱۱)؛
- *         دسترسی به حساب از نوار پایین («ایمچ من») و داخل پنل برقرار است.
+ *         دسترسی به حساب از نوار پایین («آیمچ من») و داخل پنل برقرار است.
  *
  * محتوای منو با نقش فعال (فروشنده/خریدار) عوض می‌شود — سیستم با نقش
  * کاربر تطبیق پیدا می‌کند (خواسته مالک):
- *   فروشنده: ایمچ من | محصولات من، ثبت محصول، ویرایش پروفایل | راهنما
- *   خریدار:  ایمچ من | درخواست‌های خرید من، ثبت درخواست خرید، ویرایش پروفایل | راهنما
+ *   فروشنده: آیمچ من | محصولات من، ثبت محصول، ویرایش پروفایل | راهنما
+ *   خریدار:  آیمچ من | درخواست‌های خرید من، ثبت درخواست خرید، ویرایش پروفایل | راهنما
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -44,7 +44,7 @@ interface MenuSection {
 
 /** منوی فروشنده — عین لیست مالک */
 const SELLER_SECTIONS: MenuSection[] = [
-  { items: [{ href: '/panel', label: 'ایمچ من', icon: UserRound }], separatorAfter: true },
+  { items: [{ href: '/panel', label: 'آیمچ من', icon: UserRound }], separatorAfter: true },
   {
     items: [
       { href: '/panel/products', label: 'محصولات من', icon: Package },
@@ -58,7 +58,7 @@ const SELLER_SECTIONS: MenuSection[] = [
 
 /** منوی خریدار — جایگزین‌های نقش‌محور */
 const BUYER_SECTIONS: MenuSection[] = [
-  { items: [{ href: '/panel', label: 'ایمچ من', icon: UserRound }], separatorAfter: true },
+  { items: [{ href: '/panel', label: 'آیمچ من', icon: UserRound }], separatorAfter: true },
   {
     items: [
       { href: '/panel/my-requests', label: 'درخواست های خرید من', icon: FileText },
@@ -96,7 +96,7 @@ export function HeaderUserMenu() {
   const isSeller = user.role === 'seller';
   const sections = isSeller ? SELLER_SECTIONS : BUYER_SECTIONS;
   const displayName =
-    `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || 'کاربر ایمچ';
+    `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || 'کاربر آیمچ';
   const initial = (user.firstName || user.lastName || 'ک').charAt(0);
 
   const avatar = user.avatarUrl ? (

@@ -284,7 +284,7 @@ export function useMyProducts(enabled = true) {
   });
 }
 
-// ─── پیگیری‌ها — CRM کوچک ایمچ ────────────────────────────────────────
+// ─── پیگیری‌ها — CRM کوچک آیمچ ────────────────────────────────────────
 
 /** پرونده‌های پیگیری من — تعداد و خلاصه قیف هر پرونده؛ kind: فقط همان
  *  نوع سرنخ (خرید/فروش — مستقل‌سازی دور ۲۸؛ کلید کوئری شامل kind است) */
@@ -653,7 +653,7 @@ export function useMyTasks(enabled: boolean) {
   });
 }
 
-/** صندوق «پشتیبانی ایمچ» — WS + شبکه ایمنی REST هر ۳۰ ثانیه */
+/** صندوق «پشتیبانی آیمچ» — WS + شبکه ایمنی REST هر ۳۰ ثانیه */
 export function useAdminMessages() {
   return useQuery({
     queryKey: ['admin-messages'],
@@ -676,7 +676,7 @@ export function useMarkAdminMessagesRead() {
 }
 
 /** خواندن پاسخ‌های گفتگوی پشتیبانی (تیکت) — باز کردن مکالمهٔ «پشتیبانی
- *  ایمچ» هم بج تیکت را صفر می‌کند (خواستهٔ مالک ۸-۱۱ دور ۲۵: «دقیقا مثل
+ *  آیمچ» هم بج تیکت را صفر می‌کند (خواستهٔ مالک ۸-۱۱ دور ۲۵: «دقیقا مثل
  *  پیام‌های خوانده‌نشده» — تا کاربر خودِ چت را باز نکند بج نمی‌پرد) */
 export function useMarkSupportConversationRead() {
   const queryClient = useQueryClient();
@@ -1125,7 +1125,7 @@ export function useUpdateProductPrice() {
 
 // ─── مخاطبین گوشی («ارسال به مخاطبین» — خواسته مالک ۴-۱۱) ───────────────────
 
-/** لیست مخاطبین من + عضویت در ایمچ */
+/** لیست مخاطبین من + عضویت در آیمچ */
 export function useMyPhoneContacts() {
   return useQuery({
     queryKey: ['my-phone-contacts'],

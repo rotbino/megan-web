@@ -65,7 +65,7 @@ export function CatalogSaveButton({
         onClick={onClick}
         aria-pressed={isSaved}
         aria-label={isSaved ? 'حذف ذخیرهٔ کاتالوگ' : 'ذخیرهٔ کاتالوگ'}
-        title={isSaved ? 'ذخیره شده — حذف از لیست' : 'ذخیرهٔ کاتالوگ در ایمچ'}
+        title={isSaved ? 'ذخیره شده — حذف از لیست' : 'ذخیرهٔ کاتالوگ در آیمچ'}
         className={cn(
           'flex h-10 items-center gap-2 rounded-full bg-card px-4 text-sm font-medium text-card-foreground shadow-[0_2px_8px_rgba(0,0,0,0.14)] transition hover:brightness-95',
           className,

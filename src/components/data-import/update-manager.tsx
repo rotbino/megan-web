@@ -7,12 +7,12 @@
  * یک دکمه = یک پاس کامل روی N هزار آگهی آخرِ پاسکال (بدون کوکی، sort_by=RD):
  *   • هر بچ ۵۰۰۰تایی با یک فراخوانی به بک‌اند می‌رود (سرورلس‌پسند — هر تکه
  *     ≪ تایم‌اوت ۶۰ث) و همان‌جا: قیمت/موجودی/حداقل‌سفارش آگهی‌های موجود در
- *     ایمچ مقایسه و فقط متفاوت‌ها آپدیت می‌شوند + کاربران تازه‌ثبت‌نامِ غایب
+ *     آیمچ مقایسه و فقط متفاوت‌ها آپدیت می‌شوند + کاربران تازه‌ثبت‌نامِ غایب
  *     «همان‌جا در دیتابیس ثبت می‌شوند» (خواستهٔ مالک ۲۲-۱۱: یک بار که پیدا
  *     شدیم دیگر توی دیتابیس داریمش — بدون موبایل).
  *   • بین بچ‌ها ۵ ثانیه وقفه (خواستهٔ مالک: «پاسکال تشخیص ندهد ماشین هست») —
  *     شمارش معکوس روی دکمه + گارد سرور؛ حتی دابل‌کلیک/دو تب فاصله را نمی‌شکند.
- *   • گزارش زندهٔ هر بچ: گرفته‌شده / در ایمچ / آپدیت‌شده / بدون تغییر / آگهی
+ *   • گزارش زندهٔ هر بچ: گرفته‌شده / در آیمچ / آپدیت‌شده / بدون تغییر / آگهی
  *     جدید + جمع کل.
  *
  * «کاربران در انتظار ایمپورت» (۲۲-۱۱):
@@ -985,7 +985,7 @@ export function UpdateManager() {
             آپدیت قیمت‌ها
           </h1>
           <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
-            آپدیت قیمت/موجودی/حداقل‌سفارش آخرین آگهی‌های پاسکال در ایمچ + شناسایی و ثبت کاربران جدید — از
+            آپدیت قیمت/موجودی/حداقل‌سفارش آخرین آگهی‌های پاسکال در آیمچ + شناسایی و ثبت کاربران جدید — از
             همان یک لیست، بدون کوکی و با وقفهٔ ۵ ثانیه‌ای بین هر ۵٬۰۰۰تا
           </p>
         </div>
@@ -1067,7 +1067,7 @@ export function UpdateManager() {
                 گرفته‌شده: <b className="tabular-nums text-foreground">{toFa(totals.fetched)}</b>
               </span>
               <span className="text-muted-foreground">
-                در ایمچ: <b className="tabular-nums text-foreground">{toFa(totals.inImach)}</b>
+                در آیمچ: <b className="tabular-nums text-foreground">{toFa(totals.inImach)}</b>
               </span>
               <span className="text-muted-foreground">
                 آپدیت‌شده: <b className="tabular-nums text-emerald-700">{toFa(totals.updated)}</b>
@@ -1086,7 +1086,7 @@ export function UpdateManager() {
                   key={b.index}
                   title={
                     b.res
-                      ? `آگهی ${toFa(b.res.fetched)} • در ایمچ ${toFa(b.res.inImach)} • آپدیت ${toFa(b.res.updated)} • کاربر جدید ${toFa(b.res.newUsers.length)}`
+                      ? `آگهی ${toFa(b.res.fetched)} • در آیمچ ${toFa(b.res.inImach)} • آپدیت ${toFa(b.res.updated)} • کاربر جدید ${toFa(b.res.newUsers.length)}`
                       : b.error ?? ''
                   }
                   className={cn(
@@ -1320,7 +1320,7 @@ export function UpdateManager() {
           <p className="rounded-md border border-dashed p-6 text-center text-xs leading-6 text-muted-foreground">
             {pendingDay != null
               ? `در «${dayLabelFa(pendingDay)}» کاربری در انتظار ایمپورت نیست — فیلتر روز را عوض کنید یا «همه» را ببینید.`
-              : 'هنوز کاربری در انتظار ایمپورت نیست — «شروع آپدیت» را بزنید؛ کاربران تازه‌ثبت‌نامِ پاسکال که آگهی دارند و در ایمچ نیستند، همان‌جا در دیتابیس ثبت و همین‌جا فهرست می‌شوند.'}
+              : 'هنوز کاربری در انتظار ایمپورت نیست — «شروع آپدیت» را بزنید؛ کاربران تازه‌ثبت‌نامِ پاسکال که آگهی دارند و در آیمچ نیستند، همان‌جا در دیتابیس ثبت و همین‌جا فهرست می‌شوند.'}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -1802,7 +1802,7 @@ function SingleUserExtract({
       const res = await updateApi.extractUser({ adminPhone: ADMIN_PHONE, userName: name });
       if (res.exists) {
         toast({
-          title: 'از قبل در ایمچ است',
+          title: 'از قبل در آیمچ است',
           description: res.imach ? `یوزرنیم آیمچ: @${res.imach.userName} — شماره‌اش هم گرفته نشد` : undefined,
         });
         return;

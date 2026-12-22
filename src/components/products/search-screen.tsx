@@ -57,7 +57,7 @@ export async function SearchScreen({ rawQ, page }: { rawQ: string; page: number 
           {/عمده\s*$/.test(clean) ? clean : `${clean} عمده`}
         </h1>
         <p className="mt-1.5 max-w-3xl text-xs leading-6 text-muted-foreground lg:text-sm">
-          خرید و فروش عمده «{clean}» مستقیم از تولیدکننده و عرضه‌کننده ایرانی در بازار عمده ایمچ؛
+          خرید و فروش عمده «{clean}» مستقیم از تولیدکننده و عرضه‌کننده ایرانی در بازار عمده آیمچ؛
           قیمت‌ها را مقایسه کنید و بدون واسطه با فروشنده در تماس باشید.
         </p>
       </div>

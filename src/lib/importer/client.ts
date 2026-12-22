@@ -1,5 +1,5 @@
 /**
- * کلاینت API ایمپورتر پاسکال — ارتباط مستقیم با بک‌اند ایمچ (megan-back).
+ * کلاینت API ایمپورتر پاسکال — ارتباط مستقیم با بک‌اند آیمچ (megan-back).
  * پیش‌فرض http://localhost:4000 (پورت بک‌اند لوکال)؛ با NEXT_PUBLIC_API_URL قابل تغییر است.
  * پاسخ‌های بک‌اند قرارداد یکنواخت اپ را دارند: { status: true, data } — اینجا باز می‌شوند.
  */
@@ -404,7 +404,7 @@ export interface ImportedUserRow {
   b: BUserDoc | null;
   productsCount: number;
   /** (۱۹-۱۱) خودش با دکمهٔ «ایمپورت از وب» ایمپورت را کامل کرده — ردّ پایهٔ
-   *  «کاربر واقعی ایمچ»: حداقل یک جلسهٔ WebImportSession done دارد */
+   *  «کاربر واقعی آیمچ»: حداقل یک جلسهٔ WebImportSession done دارد */
   selfImported: boolean;
   /** (تسک ۳۵ — ۲۱-۱۱) منبع ایمپورت — 'buskool' | 'daymat' | null (بومی) */
   importSource: string | null;
@@ -949,7 +949,7 @@ export interface WmBatchResult {
 // انتظار ایمپورت») — لیست از اندپوینت pending خوانده می‌شود و ماندگار است.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** کاربر پاسکالِ تازه‌ثبت‌نام که هنوز در ایمچ نیست — از user_info آیتم‌های لیست */
+/** کاربر پاسکالِ تازه‌ثبت‌نام که هنوز در آیمچ نیست — از user_info آیتم‌های لیست */
 export interface ScanNewUser {
   bUserId: number;
   bUserName: string;

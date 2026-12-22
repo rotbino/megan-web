@@ -1,5 +1,5 @@
 /**
- * انواع داده ایمچ — کاملاً منطبق بر ساختار پاسکال (استخراج‌شده از APIهای واقعی)
+ * انواع داده آیمچ — کاملاً منطبق بر ساختار پاسکال (استخراج‌شده از APIهای واقعی)
  * و هم‌راستا با مدل‌های Prisma در بک‌اند.
  *
  * نگاشت نام‌ها (TS camelCase ↔ ستون snake_case پاسکال):
@@ -20,7 +20,7 @@ export interface User {
   activePakageType: PackageType;
   isVerified: boolean;
   businessDesc?: string;
-  /** «۱ روز در ایمچ» — کارت هویت پروفایل عمومی */
+  /** «۱ روز در آیمچ» — کارت هویت پروفایل عمومی */
   daysInImach?: number;
   createdAt: string;
 }
@@ -29,7 +29,7 @@ export interface Category {
   id: number;
   categoryName: string;
   slug: string;
-  /** (۲۶-۱۱) کلید v2 تاکسونومی ایمچ — منبع درخت عمومی سایت؛ slug == key */
+  /** (۲۶-۱۱) کلید v2 تاکسونومی آیمچ — منبع درخت عمومی سایت؛ slug == key */
   key?: string;
   /** شمار آگهی زیر این گره (فقط درخت v2 از بک‌اند می‌آید) */
   count?: number;
@@ -72,7 +72,7 @@ export interface Product {
   subCategoryId: number; // دسته برگ (مثل پسته)
   subCategoryName: string;
 
-  /** (۲۶-۱۱) دستهٔ عمومی ایمچ — تاکسونومی v2 نمایشی سایت؛ فارسی‌های باسکول
+  /** (۲۶-۱۱) دستهٔ عمومی آیمچ — تاکسونومی v2 نمایشی سایت؛ فارسی‌های باسکول
    *  (categoryName/subCategoryName) پشت صحنه (ایمپورت/تطابق) می‌مانند */
   v2Key?: string | null;
   v2Path?: string[];
@@ -99,7 +99,7 @@ export interface Product {
 
   /** نردبان — آگهی نردبان‌شده بالای نتایج می‌آید (۱۰۰ هزار تومان در ماه) */
   isLadder: boolean;
-  isElevated: boolean; // فروشنده ویژه پاسکال — در ایمچ بدون استفاده
+  isElevated: boolean; // فروشنده ویژه پاسکال — در آیمچ بدون استفاده
   hasVideo: boolean;
   isOld: boolean;
   viewCount: number;
@@ -144,7 +144,7 @@ export interface BuyRequest {
   name: string | null; // «نوع محصول» (مثل: پاجوش پیارم)
   categoryId: number;
   subcategoryName: string; // نام محصول (مثل: نهال)
-  /** (۲۶-۱۱) دستهٔ عمومی ایمچ — تاکسونومی v2؛ فارسی باسکول پشت صحنه */
+  /** (۲۶-۱۱) دستهٔ عمومی آیمچ — تاکسونومی v2؛ فارسی باسکول پشت صحنه */
   v2Key?: string | null;
   v2Path?: string[];
   requirementAmount: number;
@@ -289,7 +289,7 @@ export interface PanelProfile {
 }
 
 // ─────────────────────────────────────────────────────────────
-// پیگیری‌ها — CRM کوچک ایمچ (خواسته مالک ۶-۱۱)
+// پیگیری‌ها — CRM کوچک آیمچ (خواسته مالک ۶-۱۱)
 // فروشنده درخواست‌های خرید و خریدار آگهی‌های فروش را در «پرونده»های نام‌دار
 // ذخیره می‌کند و با قیف تماس + یادداشت‌های زمان‌دار پیگیری می‌کند.
 // جریان ذخیره دومرحله‌ای: ۱) انتخاب/ساخت پرونده ۲) وضعیت + یادداشت اختیاری.
@@ -520,7 +520,7 @@ export interface MyPackage {
   pakageType: PackageType;
   isActive: boolean;
   expiresAt: string | null;
-  /** شروع دوره جاری — مبنای نمودار دایره‌ای «ایمچ من» */
+  /** شروع دوره جاری — مبنای نمودار دایره‌ای «آیمچ من» */
   startedAt?: string | null;
   /** کل روزهای دوره جاری (کل دایره) */
   totalDays?: number | null;
@@ -614,7 +614,7 @@ export const PERIOD_LABELS: Record<PurchasePeriod, string> = {
  *  اختیاری؛ example مثال نوع همان دسته است (پلیس‌هولدر فرم). */
 export interface BuyerBookItem {
   categoryId: number;
-  /** (۲۶-۱۱) دستهٔ عمومی ایمچ — نام‌های نمایشی از همین مسیر آمده‌اند */
+  /** (۲۶-۱۱) دستهٔ عمومی آیمچ — نام‌های نمایشی از همین مسیر آمده‌اند */
   v2Key?: string | null;
   v2Path?: string[];
   name: string; // نام دسته (برای نمایش)
@@ -642,7 +642,7 @@ export interface BuyerDirectoryItem {
   buyerName: string; // نام نمایشی خریدار — روی کارت (خواسته مالک ۱-۱۱)
   role: 'عمده‌خریدار' | 'خرده‌خریدار';
   categoryId: number;
-  /** (۲۶-۱۱) دستهٔ عمومی ایمچ — تطابق و نمایشی؛ باسکول پشت صحنه */
+  /** (۲۶-۱۱) دستهٔ عمومی آیمچ — تطابق و نمایشی؛ باسکول پشت صحنه */
   v2Key?: string | null;
   v2Path?: string[];
   categoryName: string;
@@ -666,7 +666,7 @@ export interface BuyerDirectoryItem {
 /** فیلتر دایرکتوری خریداران */
 export interface BuyerDirectoryQuery {
   categoryId?: number;
-  /** (۲۶-۱۱) کلید v2 ایمچ — فیلتر درختی روی تاکسونومی عمومی */
+  /** (۲۶-۱۱) کلید v2 آیمچ — فیلتر درختی روی تاکسونومی عمومی */
   v2Key?: string;
   s?: string; // جستجو در نام/مسیر دسته
   period?: PurchasePeriod;
@@ -860,13 +860,13 @@ export interface BillingConfig {
 /** تنظیمات شخصی‌سازی کاتالوگ — آیدی لینک، نام برند، رنگ و آیکون.
  *  مقادیر رزولو‌شده از بک‌اند می‌آیند (پیش‌فرض‌ها پر شده‌اند):
  *  catalogId = userName وقتی سفارشی انتخاب نشده؛ brandColor/brandIcon
- *  null یعنی تم پیش‌فرض ایمچ. */
+ *  null یعنی تم پیش‌فرض آیمچ. */
 export interface CatalogSettings {
   /** بخش آخر لینک عمومی کاتالوگ — پیش‌فرض userName فروشنده */
   catalogId: string;
   /** نام برند/فروشگاه — پیش‌فرض نام کامل فروشنده؛ null = بدون نام سفارشی */
   brandName: string | null;
-  /** رنگ برند hex (مثل #0e9f6e) — null = رنگ پیش‌فرض ایمچ */
+  /** رنگ برند hex (مثل #0e9f6e) — null = رنگ پیش‌فرض آیمچ */
   brandColor: string | null;
   /** کلید آیکون برند از فهرست رسمی (lib/catalog-brand) — پیش‌فرض 'store' */
   brandIcon: string;
@@ -914,7 +914,7 @@ export interface SavedCatalogRow {
 export interface BuyerBookSettings {
   /** بخش آخر لینک عمومی دفتر — پیش‌فرض تصادفی (مثل b7k2m9x) */
   bookId: string | null;
-  /** رنگ برند hex (مثل #0891b2) — null = رنگ پیش‌فرض ایمچ */
+  /** رنگ برند hex (مثل #0891b2) — null = رنگ پیش‌فرض آیمچ */
   brandColor: string | null;
   /** URL لوگوی آپلودی — null = آواتار/حرف اول نام خریدار */
   logo: string | null;
@@ -955,7 +955,7 @@ export interface BuyerBookBuyerInfo {
   activeRecently: boolean;
   // ── مشخصات کسب‌وکار (خواستهٔ مالک ۱۱-۱۱) — عین کاتالوگ فروشنده؛ هر
   //    اطلاعاتی از خریدار که برای تامین‌کننده مهم است همین‌جا می‌آید ──
-  /** گواهی اعتماد ایمچ — هویت و مدارک تایید شده */
+  /** گواهی اعتماد آیمچ — هویت و مدارک تایید شده */
   isVerified: boolean;
   /** کسب‌وکار حقوقی است؟ (شرکت) */
   isCompany: boolean;

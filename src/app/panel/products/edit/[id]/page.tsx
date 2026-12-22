@@ -371,7 +371,7 @@ export default function EditProductPage() {
                 <b className="text-emerald-600">بلافاصله</b> روی آگهی شما اعمال شد — نیازی به تایید مجدد نیست.
               </>
             ) : (
-              <>آگهی «{draft?.leaf?.categoryName} {draft?.productType}» ویرایش شد و در انتظار تایید کارشناسان ایمچ است.</>
+              <>آگهی «{draft?.leaf?.categoryName} {draft?.productType}» ویرایش شد و در انتظار تایید کارشناسان آیمچ است.</>
             )}
           </p>
 

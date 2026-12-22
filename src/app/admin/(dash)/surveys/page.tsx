@@ -98,7 +98,7 @@ export default function AdminSurveysPage() {
         <div>
           <h1 className="text-lg font-extrabold">بازخوردهای نظرسنجی</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            نیازها، مشکلات و پیشنهادهای کاربران — خروجی تحقیقات بازار ایمچ
+            نیازها، مشکلات و پیشنهادهای کاربران — خروجی تحقیقات بازار آیمچ
           </p>
         </div>
         {stats && (
@@ -208,7 +208,7 @@ export default function AdminSurveysPage() {
                           )}
                           <div className="min-w-0">
                             <p className="flex items-center gap-1.5 truncate font-bold">
-                              {row.isStaff ? 'تیم ایمچ' : `${row.user.firstName ?? ''} ${row.user.lastName ?? ''}`.trim() || 'بی‌نام'}
+                              {row.isStaff ? 'تیم آیمچ' : `${row.user.firstName ?? ''} ${row.user.lastName ?? ''}`.trim() || 'بی‌نام'}
                             </p>
                             <p className="truncate text-xs text-muted-foreground">
                               {toFa(row.user.phone)} · {row.user.userName}

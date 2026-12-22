@@ -9,7 +9,7 @@
  * ۳) گام موفقیت (خواستهٔ مالک ۸-۱۱): پیام ثبت + «مشاهده درخواست‌ها» که
  *    مستقیم روی تب «در انتظار تایید» درخواست‌های دوره‌ای می‌نشیند تا کاربر
  *    آیتم تازه‌اش را ببیند — نه روی تب تاییدشده‌ها.
- * موبایل: بات‌شیت پایین‌رونده / دسکتاپ: مودال مرکزی — الگوی انتخاب دسته ایمچ.
+ * موبایل: بات‌شیت پایین‌رونده / دسکتاپ: مودال مرکزی — الگوی انتخاب دسته آیمچ.
  */
 
 import { useMemo, useState } from 'react';
@@ -25,7 +25,7 @@ import type { Category, PurchasePeriod } from '@/lib/types';
 import { AmountInput, PeriodPicker } from './form-parts';
 
 export interface NewBookItemInput {
-  /** (۲۶-۱۱) کلید v2 ایمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
+  /** (۲۶-۱۱) کلید v2 آیمچ — سرور دستهٔ باسکول نماینده را می‌نشاند */
   v2Key?: string;
   categoryId?: number;
   minAmount: number;
@@ -210,7 +210,7 @@ export function AddItemFlow({
         {toFa(addedCount)} کالا به درخواست‌های خرید دوره‌ای شما اضافه شد.
       </p>
       <p className="max-w-xs text-xs leading-6 text-muted-foreground">
-        پس از بررسی و تایید کارشناسان ایمچ، برای فروشندگان هم‌کالا ارسال می‌شود.
+        پس از بررسی و تایید کارشناسان آیمچ، برای فروشندگان هم‌کالا ارسال می‌شود.
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         <Button size="sm" variant="outline" className="rounded-md" onClick={resetForAnother}>

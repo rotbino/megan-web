@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * نظرسنجی و نیازها — «تحقیقات بازار» ایمچ (بازطراحی ۸-۱۱):
+ * نظرسنجی و نیازها — «تحقیقات بازار» آیمچ (بازطراحی ۸-۱۱):
  *
  * به‌جای امتیاز ۵گانه (عالی…خیلی‌بد) که خروجی پژوهشی نداشت، تختهٔ بازخورد:
  *  • فرم ثبت با ۴ دسته: خطا و مشکل / انتقاد / پیشنهاد بهبود / نیاز جدید
  *  • فید عمومی — کاربر نظرات دیگران را می‌بیند، از هم یاد می‌گیرد و تشویق
- *    می‌شود نیاز خودش را بفرستد (نمونه‌های راهنما از «تیم ایمچ» در بذر)
+ *    می‌شود نیاز خودش را بفرستد (نمونه‌های راهنما از «تیم آیمچ» در بذر)
  *  • «من هم همین را دارم» — تعداد موافقت‌ها = سیگنال تقاضای واقعی برای تیم
  *  • مرتب‌سازی جدیدترین / پرموافق‌ترین (اولویت‌بندی نیازها)
  * فرم فقط «دسته + شرح» دارد (خواستهٔ مالک ۸-۱۱): فیلد عنوان حذف شد —
@@ -312,7 +312,7 @@ export default function SurveyPage() {
                     {item.isStaff ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-700">
                         <ShieldCheck size={12} />
-                        تیم ایمچ
+                        تیم آیمچ
                       </span>
                     ) : item.isMine ? (
                       <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
@@ -320,7 +320,7 @@ export default function SurveyPage() {
                       </span>
                     ) : (
                       <span className="text-xs font-bold text-muted-foreground">
-                        {item.author ? `${item.author.firstName} ${item.author.lastName}`.trim() || 'کاربر ایمچ' : 'کاربر ایمچ'}
+                        {item.author ? `${item.author.firstName} ${item.author.lastName}`.trim() || 'کاربر آیمچ' : 'کاربر آیمچ'}
                       </span>
                     )}
                     <span className="ms-auto text-[11px] text-muted-foreground/80">

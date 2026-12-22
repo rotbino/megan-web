@@ -123,7 +123,7 @@ function UploadBox({
   );
 }
 
-/** نمونهٔ تصویر صحیح (تصویر اختصاصی ایمچ) — فقط عکس درست کنار فرم؛
+/** نمونهٔ تصویر صحیح (تصویر اختصاصی آیمچ) — فقط عکس درست کنار فرم؛
  * نمونه‌های غلط و راهنمای کامل در صفحهٔ راهنما */
 function SampleImage({ src, caption }: { src: string; caption: string }) {
   return (
@@ -150,7 +150,7 @@ function NoteTemplate({ fullName }: { fullName: string }) {
   const [copied, setCopied] = useState(false);
   const date = useMemo(() => new Date().toLocaleDateString('fa-IR'), []);
   const name = fullName.trim() || '................................';
-  const text = `اینجانب ${name}، کارت ملی خود را جهت احراز هویت در ایمچ ارسال می‌نمایم.\nتاریخ: ${date}`;
+  const text = `اینجانب ${name}، کارت ملی خود را جهت احراز هویت در آیمچ ارسال می‌نمایم.\nتاریخ: ${date}`;
 
   const copy = async () => {
     try {

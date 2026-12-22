@@ -219,7 +219,7 @@ function RequestCard({ request }: { request: BuyRequest }) {
       {/* توصیه — عین پاسکال */}
       <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <ShieldCheck size={12} className="shrink-0 text-primary" />
-        توصیه ایمچ: همواره به انجام معاملات حضوری است.
+        توصیه آیمچ: همواره به انجام معاملات حضوری است.
       </p>
 
       {/* ورود برای دیدن شماره — Lead-gen (چانک مودال فقط وقت نیاز) */}

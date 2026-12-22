@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * بسته‌های اشتراک ایمچ — دو حالت (خواستهٔ مالک ۸-۱۱) [redeploy-marker ۱۸-۱۲]:
+ * بسته‌های اشتراک آیمچ — دو حالت (خواستهٔ مالک ۸-۱۱) [redeploy-marker ۱۸-۱۲]:
  *  • دارندهٔ بستهٔ فعال: بستهٔ خریداری‌شده دیگر بین کارت‌ها گم نمی‌شود —
  *    فقط کارت بزرگ «بستهٔ فعلی شما» دیده می‌شود (دونات روزهای باقی‌مانده
  *    + امکانات) و زیرش آکاردئون جمع‌شوندهٔ «خرید بسته رزرو» قرار دارد که
@@ -80,7 +80,7 @@ import type { CampaignTier, MembershipPlan, MyPackage, MyPackageOrder, SalesCamp
 const FREE_ROWS: Array<{ label: string; included: boolean }> = [
   { label: `ثبت تا ${toFa(FREE_PACKAGE.features.productCapacity)} محصول`, included: true },
   { label: 'ثبت درخواست خرید (هر تعداد که خواستید)', included: true },
-  { label: 'انتشار آگهی در بازار ایمچ', included: true },
+  { label: 'انتشار آگهی در بازار آیمچ', included: true },
   { label: `تماس روزانه با تا ${toFa(FREE_PACKAGE.features.dailyCallLimit)} کاربر`, included: true },
   { label: 'دسترسی به شماره تماس خریداران', included: false },
   { label: 'خریداران مرتب‌شده بر اساس تطابق با آگهی‌های شما', included: false },
@@ -99,7 +99,7 @@ function planFeatureRows(p: MembershipPlan): string[] {
   const hasCallRow = features.some((f) => f.startsWith('تماس روزانه'));
   return hasCallRow
     ? features.slice(0, 7)
-    : [...features.slice(0, 6), 'تماس روزانه با تا ۳۰ کاربر ایمچ'];
+    : [...features.slice(0, 6), 'تماس روزانه با تا ۳۰ کاربر آیمچ'];
 }
 
 /** یک ردیف امکان — included=false فقط در کارت رایگان (مقایسه با پولی‌ها) */

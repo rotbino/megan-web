@@ -55,7 +55,7 @@ function MyReviewStatusNote({ status }: { status: SellerReviewRow['status'] }) {
  *  شهر نویسنده زیر نام می‌آید (خواستهٔ مالک ۱۳-۱۱) — برای کاربران واقعی از
  *  پروفایل و برای کامنت‌های پاسکالی از جدول user_for_b_comment. */
 function ReviewCard({ review, mine = false }: { review: SellerReviewRow; mine?: boolean }) {
-  const name = `${review.author.firstName} ${review.author.lastName}`.trim() || 'کاربر ایمچ';
+  const name = `${review.author.firstName} ${review.author.lastName}`.trim() || 'کاربر آیمچ';
   return (
     <article className={cn('rounded-md border bg-card p-4', mine && 'border-primary/30')}>
       <div className="flex items-center justify-between gap-2">
@@ -85,7 +85,7 @@ function ReviewCard({ review, mine = false }: { review: SellerReviewRow; mine?: 
                 </span>
               )}
               <RelativeTime date={review.createdAt} />
-              {/* شناسه فقط برای کاربران واقعی — نویسندهٔ کامنت پاسکالی کاربر ایمچ نیست */}
+              {/* شناسه فقط برای کاربران واقعی — نویسندهٔ کامنت پاسکالی کاربر آیمچ نیست */}
               {review.author.userName && <>— شناسه {review.author.userName}</>}
             </p>
           </div>

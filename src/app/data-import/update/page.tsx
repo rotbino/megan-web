@@ -9,7 +9,7 @@ import { UpdateManager } from '@/components/data-import/update-manager';
  * noindex مثل بقیهٔ صفحات دیتا ایمپورت؛ گارد نقش ارشد داخل DataImportShell.
  */
 export const metadata: Metadata = {
-  title: 'آپدیت قیمت‌ها — دیتا ایمپورت ایمچ',
+  title: 'آپدیت قیمت‌ها — دیتا ایمپورت آیمچ',
   robots: { index: false, follow: false, nocache: true },
 };
 

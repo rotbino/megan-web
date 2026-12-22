@@ -185,9 +185,9 @@ export default function RegisterPage() {
           ) : (
             <>
               <div className="mb-6 space-y-2 text-center">
-                {/* لوگوی ایمچ بالای فرم (خواسته مالک ۱۳-۱۲) — به‌جای آیکون گوشی؛
+                {/* لوگوی آیمچ بالای فرم (خواسته مالک ۱۳-۱۲) — به‌جای آیکون گوشی؛
                     جملهٔ توضیحی زیر آیکون حذف شد، شماره در پلیس‌هولدر اینپوت */}
-                <img src="/logo2.svg" alt="ایمچ" width={112} height={44} className="mx-auto h-[40px] w-auto" />
+                <img src="/logo2.svg" alt="آیمچ" width={112} height={44} className="mx-auto h-[40px] w-auto" />
                 <h1 className="text-lg font-bold">{stepTitle}</h1>
               </div>
 
@@ -215,7 +215,7 @@ export default function RegisterPage() {
                   {/* هم‌قدِ اینپوت موبایل — قانون تناسب RULES.md §۱ (h-12 / md:h-13) */}
                   <Button type="submit" size="lg" className="h-12 w-full rounded-md md:h-13" disabled={loginMutation.isPending}>
                     {loginMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : null}
-                    {loginMutation.isPending ? 'در حال ورود…' : 'ورود به ایمچ'}
+                    {loginMutation.isPending ? 'در حال ورود…' : 'ورود به آیمچ'}
                   </Button>
                 </form>
               ) : step === 'password' ? (
@@ -313,7 +313,7 @@ export default function RegisterPage() {
                   {/* هم‌قدِ اینپوت‌های فرم (h-12 / md:h-13) */}
                   <Button type="submit" size="lg" className="h-12 w-full rounded-md md:h-13" disabled={profileMutation.isPending}>
                     {profileMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : <MapPin size={17} />}
-                    {profileMutation.isPending ? 'در حال ذخیره…' : 'ذخیره و ورود به ایمچ'}
+                    {profileMutation.isPending ? 'در حال ذخیره…' : 'ذخیره و ورود به آیمچ'}
                   </Button>
                   <p className="text-center text-[11px] leading-5 text-muted-foreground">
                     استان و شهر شما در ثبت آگهی خرید/فروش به‌صورت پیش‌فرض انتخاب می‌شود و هر وقت بخواهید قابل تغییر است.

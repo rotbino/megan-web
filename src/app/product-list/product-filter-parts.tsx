@@ -1311,12 +1311,12 @@ export function SellerCtaCard({ className }: { className?: string }) {
         'group mt-2.5 block overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40',
         className,
       )}
-      aria-label="ساخت ویترین محصولات در ایمچ"
+      aria-label="ساخت ویترین محصولات در آیمچ"
     >
       <div className="relative h-28 bg-secondary/60">
         <Image
           src="/images/register-banner.png"
-          alt="ساخت ویترین عمده در ایمچ"
+          alt="ساخت ویترین عمده در آیمچ"
           fill
           sizes="(max-width: 1024px) 100vw, 264px"
           className="object-contain p-2.5"
@@ -1508,7 +1508,7 @@ export function SellerCtaTop() {
     <Link
       href={user ? '/panel/products/new' : '/register'}
       className="group flex items-center gap-2.5 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 transition-colors hover:border-primary/60 hover:bg-primary/10"
-      aria-label="فروشنده شوید — ثبت آگهی عمده در ایمچ"
+      aria-label="فروشنده شوید — ثبت آگهی عمده در آیمچ"
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
         <Store size={16} />

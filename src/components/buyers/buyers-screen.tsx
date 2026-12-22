@@ -39,7 +39,7 @@ export async function BuyersScreen({ page }: { page: number }) {
           '@context': 'https://schema.org',
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'ایمچ', item: SITE_URL },
+            { '@type': 'ListItem', position: 1, name: 'آیمچ', item: SITE_URL },
             { '@type': 'ListItem', position: 2, name: 'خریداران', item: `${SITE_URL}/buyers` },
           ],
         }}

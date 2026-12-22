@@ -2,7 +2,7 @@
 
 /**
  * ایمپورتر پاسکال — ابزار ادمین (بخش «دیتا ایمپورت»، /data-import/pascal)
- * برای مهاجرت داده از buskool.com به ایمچ. کاملاً جدا از پنل ادمین است؛
+ * برای مهاجرت داده از buskool.com به آیمچ. کاملاً جدا از پنل ادمین است؛
  * عملیات‌های مخرب سمت بک‌اند هم پشت IMPORTER_ADMIN_PHONE گارد می‌شوند.
  *
  * بخش‌ها (ترتیب جدید — خواستهٔ مالک ۱۶-۱۱):
@@ -216,7 +216,7 @@ function ImporterHome({ adminPhone }: { adminPhone: string }) {
           <div>
             <h1 className="text-xl font-extrabold">ایمپورتر پاسکال</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              مهاجرت کاربران، آگهی‌ها، کامنت‌ها و تصاویر از buskool.com به دیتابیس ایمچ
+              مهاجرت کاربران، آگهی‌ها، کامنت‌ها و تصاویر از buskool.com به دیتابیس آیمچ
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void refreshStatus()} className="gap-2">
@@ -269,7 +269,7 @@ function ImporterHome({ adminPhone }: { adminPhone: string }) {
       {(preview || previewLoading || previewError) && previewUser && (
         <section className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-extrabold">
-            نتیجهٔ ایمپورت در دیتابیس ایمچ — @{previewUser}
+            نتیجهٔ ایمپورت در دیتابیس آیمچ — @{previewUser}
           </h3>
           {previewLoading && (
             <div className="mt-6 grid place-items-center text-muted-foreground">
@@ -579,7 +579,7 @@ function SingleTesterCard({
           <h2 className="text-sm font-extrabold">تستر ایمپورت تک‌کاربره</h2>
           <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
             یوزرنیم پروفایل پاسکال را وارد کنید؛ پروفایل، آمار، کامنت‌ها و تک‌تک آگهی‌ها (با فاصلهٔ ۵ ثانیه‌ای)
-            گرفته و در ایمچ ثبت می‌شود. عکس‌ها هم در پوشهٔ uploads بک‌اند ذخیره می‌شوند.
+            گرفته و در آیمچ ثبت می‌شود. عکس‌ها هم در پوشهٔ uploads بک‌اند ذخیره می‌شوند.
           </p>
         </div>
       </div>
@@ -638,7 +638,7 @@ function SingleTesterCard({
             disabled={!userName.trim() || previewLoading}
             onClick={() => onPreview(userName.trim())}
             className="gap-2"
-            title="نمایش دادهٔ قبلاً ایمپورت‌شدهٔ این کاربر در دیتابیس ایمچ"
+            title="نمایش دادهٔ قبلاً ایمپورت‌شدهٔ این کاربر در دیتابیس آیمچ"
           >
             {previewLoading ? <Loader2 size={15} className="animate-spin" /> : <DatabaseZap size={15} />}
             پیش‌نمایش
@@ -662,7 +662,7 @@ function SingleTesterCard({
             className="gap-2"
           >
             {previewLoading ? <Loader2 size={14} className="animate-spin" /> : <DatabaseZap size={14} />}
-            پیش‌نمایش دادهٔ ثبت‌شده در ایمچ
+            پیش‌نمایش دادهٔ ثبت‌شده در آیمچ
           </Button>
           <a
             href={`/profile/${job.userName}`}

@@ -76,7 +76,7 @@ export function AffiliatePanel({ overview }: { overview: AffiliateOverview }) {
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-extrabold sm:text-lg">بازاریابی ایمچ</h1>
+              <h1 className="text-base font-extrabold sm:text-lg">بازاریابی آیمچ</h1>
               <span
                 className={cn(
                   'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
@@ -474,7 +474,7 @@ function MessagesTab({ query }: { query: ReturnType<typeof useAffiliateMessages>
     <PanelCard>
       <h2 className="mb-3 flex items-center gap-1.5 text-sm font-bold">
         <MessageSquare size={15} className="text-primary" />
-        پیام‌ها با پشتیبانی ایمچ
+        پیام‌ها با پشتیبانی آیمچ
       </h2>
 
       {messages.length === 0 ? (
@@ -490,7 +490,7 @@ function MessagesTab({ query }: { query: ReturnType<typeof useAffiliateMessages>
                 )}
               >
                 <p className="mb-1 flex items-center gap-1.5 text-[10px] opacity-70">
-                  {m.fromAdmin ? 'پشتیبانی ایمچ' : 'شما'} · {dateFa(m.createdAt)}
+                  {m.fromAdmin ? 'پشتیبانی آیمچ' : 'شما'} · {dateFa(m.createdAt)}
                 </p>
                 {m.body}
               </div>

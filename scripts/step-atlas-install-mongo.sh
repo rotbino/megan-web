@@ -46,7 +46,7 @@ mkdir -p /etc/mongo /var/lib/mongodb /var/log/mongodb
 chown -R mongodb:mongodb /var/lib/mongodb /var/log/mongodb 2>/dev/null || true
 
 cat > /etc/mongo/mongod-primary.conf <<'EOF'
-# ایمچ — مونگوی پارس‌پک (بحران آروان ۱۹-۱۲)
+# آیمچ — مونگوی پارس‌پک (بحران آروان ۱۹-۱۲)
 storage:
   dbPath: /var/lib/mongodb
   journal:

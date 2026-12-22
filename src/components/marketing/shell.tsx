@@ -216,7 +216,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
           <div className="mx-auto max-w-sm space-y-3 rounded-xl border bg-background p-6 text-center">
             <UserCog className="mx-auto h-8 w-8 text-muted-foreground" />
             <h2 className="text-base font-bold">حساب شما کارشناس فروش فعال پنل بازاریابی نیست</h2>
-            <p className="text-sm text-muted-foreground">با مدیر ایمچ هماهنگ کنید تا شما را به‌عنوان کارشناس فروش با دسته‌های مشخص ثبت کند.</p>
+            <p className="text-sm text-muted-foreground">با مدیر آیمچ هماهنگ کنید تا شما را به‌عنوان کارشناس فروش با دسته‌های مشخص ثبت کند.</p>
           </div>
         ) : state === 'forbidden' ? (
           <div className="mx-auto max-w-sm space-y-3 rounded-xl border bg-background p-6 text-center">
@@ -341,7 +341,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
               {actor?.role === 'MANAGER' ? 'پنل بازاریابی — دید مدیر' : actor ? `پنل بازاریابی — ${actor.name}` : 'پنل بازاریابی'}
             </p>
             <p className="hidden truncate text-[11px] text-muted-foreground sm:block">
-              دعوت کاربران باسکول به ایمچ: تماس ← موافقت ← ورود مستقیم پنل ← آپدیت قیمت
+              دعوت کاربران باسکول به آیمچ: تماس ← موافقت ← ورود مستقیم پنل ← آپدیت قیمت
             </p>
           </div>
           {actor && <NotificationsBell actor={actor} />}

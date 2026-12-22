@@ -913,8 +913,8 @@ export default function ReportsDashboardPage() {
         <KpiCard label="کل آگهی‌ها" value={toFa(k.products)} hint={`${toFa(k.avgPhotosPerAd)} عکس به‌ازای آگهی`} icon={Boxes} color={C.deep} onClick={() => openAds('status-confirmed', 'آگهی‌های تأییدشده', `${pct(s.products.byStatus.find((x) => x.key === 'confirmed')?.count ?? 0, k.products)} از کل`)} />
         <KpiCard label="آگهی به‌ازای کاربر" value={toFa(k.adsPerUser)} hint={`${toFa(k.avgProductsPerActiveSeller)} به‌ازای فروشندهٔ فعال`} icon={Activity} color={C.sky} />
         <KpiCard label="فروشندهٔ دارای آگهی" value={toFa(k.sellersWithAds)} hint={pct(k.sellersWithAds, k.users) + ' از کاربران'} icon={PackageCheck} color={C.success} onClick={() => openUsers('with-ads', 'فروشندگان دارای آگهی', 'حداقل ۱ آگهی')} />
-        <KpiCard label="بدون هیچ آگهی" value={toFa(k.sellersWithoutAds)} hint={pct(k.sellersWithoutAds, k.users) + ' از کاربران'} icon={PackageX} color={C.rose} onClick={() => openUsers('no-ads', 'کاربران بدون آگهی', '۰ آگهی در ایمچ')} />
-        <KpiCard label="بستهٔ فعال پاسکال" value={toFa(s.users.premiumPascal)} hint="در ایمچ رایگان‌اند" icon={Crown} color={C.amber} onClick={() => openUsers('premium-active', 'کاربران دارای بستهٔ فعال (پاسکال)', 'همهٔ ویژه‌های پاسکال')} />
+        <KpiCard label="بدون هیچ آگهی" value={toFa(k.sellersWithoutAds)} hint={pct(k.sellersWithoutAds, k.users) + ' از کاربران'} icon={PackageX} color={C.rose} onClick={() => openUsers('no-ads', 'کاربران بدون آگهی', '۰ آگهی در آیمچ')} />
+        <KpiCard label="بستهٔ فعال پاسکال" value={toFa(s.users.premiumPascal)} hint="در آیمچ رایگان‌اند" icon={Crown} color={C.amber} onClick={() => openUsers('premium-active', 'کاربران دارای بستهٔ فعال (پاسکال)', 'همهٔ ویژه‌های پاسکال')} />
         <KpiCard label="هرگز وارد نشده" value={toFa(s.users.neverLoggedIn)} hint={pct(s.users.neverLoggedIn, k.users) + ' از کاربران'} icon={LogIn} color={C.slate} onClick={() => openUsers('never-login', 'کاربرانی که هرگز وارد نشده‌اند', 'کاندیدای پاک‌سازی سالانه')} />
         <KpiCard label="عکس‌های آگهی‌ها" value={toFa(k.photos)} hint="گالری آگهی‌ها" icon={Camera} color={C.teal} />
       </div>

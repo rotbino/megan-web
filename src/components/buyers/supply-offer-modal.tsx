@@ -255,7 +255,7 @@ export function SupplyOfferForm({
     });
   }, [category, productType, hasCategoryProduct, categoryProducts]);
 
-  const sellerName = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'فروشنده ایمچ';
+  const sellerName = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'فروشنده آیمچ';
   // نمونهٔ پارامتریک — هر بار هدف تازه (پدر با key خودش فرم تازه می‌سازد)
   const sample = useMemo(
     () => buildOfferSample({ targets, sellerName, products, category }),

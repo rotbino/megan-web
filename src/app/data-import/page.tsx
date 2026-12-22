@@ -259,7 +259,7 @@ export default function DataImportOverviewPage() {
         <section className="space-y-2.5">
           <h2 className="flex items-center gap-1.5 text-sm font-extrabold">
             <PackageSearch size={15} className="text-muted-foreground" />
-            آمار دیتابیس ایمچ
+            آمار دیتابیس آیمچ
             <span className="text-[10px] font-normal text-muted-foreground">تا {dateFa(new Date().toISOString())}</span>
           </h2>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">

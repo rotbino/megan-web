@@ -154,7 +154,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const location = [seller.user.provinceName, seller.user.cityName].filter(Boolean).join('، ');
   return {
     // کاتالوگ کاربر — سند بازاریابی فروشنده برای مشتری‌های خودش؛ عنوان
-    // برند او (خواستهٔ ۱۰-۱۱ دور ۳) بدون پسوند «| ایمچ»
+    // برند او (خواستهٔ ۱۰-۱۱ دور ۳) بدون پسوند «| آیمچ»
     title: { absolute: `کاتالوگ محصولات ${brandName}` },
     description:
       `${brandName}${location ? ` — ${location}` : ''} — کاتالوگ آنلاین محصولات، قیمت و موجودی روز؛ تماس مستقیم و گفتگو با فروشنده.`,
@@ -205,12 +205,12 @@ export default async function CatalogPage({ params }: Props) {
 
   return (
     // رنگ برند به‌صورت CSS var به همهٔ فرزندان می‌رسد؛ بدون رنگ دلخواه =
-    // همان تم نقره‌ای ایمچ (var پیش‌فرض). لهجه‌ها: آیکون بخش‌ها، نوار
+    // همان تم نقره‌ای آیمچ (var پیش‌فرض). لهجه‌ها: آیکون بخش‌ها، نوار
     // ناوبری و دکمه‌های هدر — متن‌ها همیشه توکنی می‌مانند (کنتراست تضمین)
     <div
       style={{ ['--catalog-accent' as string]: settings.brandColor || 'var(--primary)' } as React.CSSProperties}
     >
-      {/* هدر اختصاصی کاتالوگ (خواستهٔ ۱۰-۱۱ دور ۳) — به‌جای هدر ایمچ
+      {/* هدر اختصاصی کاتالوگ (خواستهٔ ۱۰-۱۱ دور ۳) — به‌جای هدر آیمچ
           (جستجو/لینک‌ها)؛ این صفحه سند شخصی فروشنده است */}
       <CatalogHeader
         brandName={brandName}
@@ -308,8 +308,8 @@ export default async function CatalogPage({ params }: Props) {
                       <dd className="font-bold text-foreground">{toFa(user.daysInImach ?? 1)} روز فعالیت</dd>
                     </div>
                     {/* احراز هویت آیمچ (خواستهٔ مالک ۱۰-۱۱ دور ۵) — گواهی اعتماد
-                        ایمچ: تایید هویت و مدارک این فروشنده در ایمچ انجام شده؛
-                        برندسازی ایمچ به‌عنوان ثبت‌کنندهٔ گواهی اعتماد */}
+                        آیمچ: تایید هویت و مدارک این فروشنده در آیمچ انجام شده؛
+                        برندسازی آیمچ به‌عنوان ثبت‌کنندهٔ گواهی اعتماد */}
                     <div className="flex items-center gap-1.5 text-muted-foreground">
                       <BadgeCheck size={13} className="shrink-0 text-(--catalog-accent)/70" />
                       <dt className="shrink-0">احراز هویت:</dt>
@@ -424,9 +424,9 @@ export default async function CatalogPage({ params }: Props) {
           </aside>
         </div>
       </main>
-      {/* ─── امضای iMach (خواسته مالک ۱۰-۱۱ + بازنگری) — تنها اثر ایمچ در
-          صفحهٔ کاتالوگ کاربر: فوتر بزرگ ایمچ حذف شد و فقط «ساخته شده با
-          ایمچ» ماند که به صفحهٔ ایمچ لینک می‌شود (جذب کاربر جدید) ─── */}
+      {/* ─── امضای iMach (خواسته مالک ۱۰-۱۱ + بازنگری) — تنها اثر آیمچ در
+          صفحهٔ کاتالوگ کاربر: فوتر بزرگ آیمچ حذف شد و فقط «ساخته شده با
+          آیمچ» ماند که به صفحهٔ آیمچ لینک می‌شود (جذب کاربر جدید) ─── */}
       <footer className="border-t bg-card/60 py-8 text-center">
         <Link
           href="/"

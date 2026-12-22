@@ -8,7 +8,7 @@ import { DataImportShell } from '@/components/data-import/shell';
  * SEO لازم ندارد — noindex مثل پنل ادمین؛ گارد نشست داخل DataImportShell.
  */
 export const metadata: Metadata = {
-  title: 'دیتا ایمپورت — ایمچ',
+  title: 'دیتا ایمپورت — آیمچ',
   robots: { index: false, follow: false, nocache: true },
 };
 

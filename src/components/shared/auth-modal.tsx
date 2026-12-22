@@ -20,7 +20,7 @@ import { flushPendingRfq, takeAfterAuthRedirect, PANEL_RFQ_DEST } from '@/lib/pe
  * • کاربر رمزدار → PASSWORD_REQUIRED → مرحله رمز عبور نمایش داده می‌شود.
  * • کاربر جدید → /register?step=info برای نام/استان/شهر.
  *
- * موبایل: بات‌شیت پایین‌رونده (قانون کلی مودال‌های ایمچ) / دسکتاپ: مودال مرکزی.
+ * موبایل: بات‌شیت پایین‌رونده (قانون کلی مودال‌های آیمچ) / دسکتاپ: مودال مرکزی.
  * کاربر لاگین‌نشده قیمت‌ها را نمی‌بیند؛ همین مودال از دکمه «مشاهده قیمت» باز می‌شود.
  */
 
@@ -149,9 +149,9 @@ export function AuthModal({
         </p>
       )}
       <div className="flex flex-col items-center gap-2 text-center">
-        {/* لوگوی ایمچ بالای فرم (خواسته مالک ۱۳-۱۲) — به‌جای آیکون گوشی/کلید؛
+        {/* لوگوی آیمچ بالای فرم (خواسته مالک ۱۳-۱۲) — به‌جای آیکون گوشی/کلید؛
             جملهٔ توضیحی حذف شد — شماره موبایل در پلیس‌هولدر اینپوت */}
-        <img src="/logo2.svg" alt="ایمچ" width={112} height={44} className="h-[36px] w-auto" />
+        <img src="/logo2.svg" alt="آیمچ" width={112} height={44} className="h-[36px] w-auto" />
       </div>
 
       {step === 'phone' ? (
@@ -175,7 +175,7 @@ export function AuthModal({
           {/* هم‌قدِ اینپوت موبایل — قانون تناسب RULES.md §۱ (h-12 / md:h-13) */}
           <Button type="submit" size="lg" className="h-12 w-full rounded-md md:h-13" disabled={loginMutation.isPending}>
             {loginMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : null}
-            {loginMutation.isPending ? 'در حال ورود…' : 'ورود به ایمچ'}
+            {loginMutation.isPending ? 'در حال ورود…' : 'ورود به آیمچ'}
           </Button>
         </form>
       ) : (

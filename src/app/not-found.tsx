@@ -14,7 +14,7 @@ export default function NotFound() {
         </span>
         <h1 className="text-2xl font-extrabold">صفحه مورد نظر پیدا نشد!</h1>
         <p className="max-w-sm text-sm leading-6 text-muted-foreground">
-          ممکن است آگهی حذف یا نشانی تغییر کرده باشد. از بازار ایمچ شروع کنید یا درخواست خرید ثبت کنید.
+          ممکن است آگهی حذف یا نشانی تغییر کرده باشد. از بازار آیمچ شروع کنید یا درخواست خرید ثبت کنید.
         </p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           <Button asChild className="rounded-md"><Link href="/"><Home size={16} /> صفحه اصلی</Link></Button>

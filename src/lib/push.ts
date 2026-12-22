@@ -95,7 +95,7 @@ export async function enablePushNotifications(): Promise<string | null> {
       auth: raw.keys.auth,
       user_agent: navigator.userAgent,
     });
-    return 'اعلان‌های ایمچ فعال شد.';
+    return 'اعلان‌های آیمچ فعال شد.';
   } catch {
     return 'فعال‌سازی اعلان ناموفق بود — کمی بعد دوباره تلاش کنید.';
   }

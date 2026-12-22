@@ -19,7 +19,7 @@ const KEY = 'imach:pending-rfq';
 const TTL_MS = 30 * 60 * 1000;
 
 export interface PendingRfq {
-  /** (۲۶-۱۱) کلید v2 ایمچ — فرم‌های عمومی درخت v2 را نشان می‌دهند */
+  /** (۲۶-۱۱) کلید v2 آیمچ — فرم‌های عمومی درخت v2 را نشان می‌دهند */
   v2Key?: string;
   subCategoryId?: number;
   productType: string;

@@ -1205,7 +1205,7 @@ function CampaignEditDialog({
               <Input
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="مثلاً جشنواره آغاز فعالیت ایمچ"
+                placeholder="مثلاً جشنواره آغاز فعالیت آیمچ"
                 className="h-9 rounded-md"
                 maxLength={80}
               />

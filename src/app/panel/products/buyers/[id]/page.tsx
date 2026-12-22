@@ -179,7 +179,7 @@ export default function ProductBuyersPage() {
             <Users size={18} className="text-primary" /> خریداران ویژه بسته فعال است
           </h1>
           <p className="mt-2 text-sm leading-7 text-muted-foreground">
-            برای دیدن شماره تماس خریداران «{leafName}» و ارسال پیشنهاد تامین، یکی از بسته‌های اشتراک ایمچ را فعال کنید.
+            برای دیدن شماره تماس خریداران «{leafName}» و ارسال پیشنهاد تامین، یکی از بسته‌های اشتراک آیمچ را فعال کنید.
           </p>
           <div className="mt-4 grid gap-2 text-start text-xs sm:grid-cols-3">
             {['دو ماهه — ۱۹۹ هزار تومان', 'شش ماهه — ۴۹۹ هزار تومان', 'یک‌ساله — ۷۹۹ هزار تومان'].map((t) => (

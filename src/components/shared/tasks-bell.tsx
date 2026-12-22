@@ -7,7 +7,7 @@
  * یادآوری می‌شود و تا انجام نشود غیب نمی‌شود (تسک‌ها stateless از وضعیت
  * واقعی محاسبه می‌شوند، پس «انجام دادن» همان کار خودش بج را می‌اندازد).
  *
- * دسکتاپ: دراپ‌داون زیر زنگوله؛ موبایل: بات‌شیت از پایین (قانون موبایل ایمچ).
+ * دسکتاپ: دراپ‌داون زیر زنگوله؛ موبایل: بات‌شیت از پایین (قانون موبایل آیمچ).
  * دو بریک‌پوینت پشتیبانی می‌شود: nav-desktop (هدر سایت، ۹۹۲px) و lg (پنل،
  * ۱۰۲۴px) — چون پوستهٔ پنل با lg و هدر عمومی با nav-desktop کار می‌کند.
  *
@@ -227,7 +227,7 @@ export function TasksBell({
             <TasksList tasks={tasks} onGo={go} />
           </div>
 
-          {/* بات‌شیت موبایل — قانون موبایل ایمچ (از پایین صفحه) */}
+          {/* بات‌شیت موبایل — قانون موبایل آیمچ (از پایین صفحه) */}
           <div className={cn('fixed inset-0 z-[60] m-0', sheetHidden)} role="dialog" aria-modal="true" aria-label="کارهای مهم من">
             <div className="animate-sheet-fade absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
             <div className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[82vh] flex-col rounded-t-2xl bg-card shadow-2xl">

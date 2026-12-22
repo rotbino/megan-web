@@ -140,11 +140,11 @@ function UserCell({
   if (!user) {
     return (
       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <Users size={12} /> کاربر ایمچ
+        <Users size={12} /> کاربر آیمچ
       </span>
     );
   }
-  const name = `${user.firstName} ${user.lastName}`.trim() || 'کاربر ایمچ';
+  const name = `${user.firstName} ${user.lastName}`.trim() || 'کاربر آیمچ';
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

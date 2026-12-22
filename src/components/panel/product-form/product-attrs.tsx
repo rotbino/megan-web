@@ -8,12 +8,12 @@
  * و ساده. این همان گزینه‌هایی است که صفحهٔ فیلتر پیشرفته فیلتر می‌کند؛
  * پس هرچه کامل‌تر، دیده‌شدن بیشتر.
  *
- *  • گزینه‌های وابسته (دور ۴): کشور تولیدکننده ← نوع/برند؛ انتخاب فرزند
- *    والدش را خودکار می‌نشاند و والد عوض‌شده فرزند ناهمخوان را می‌پاکد؛
+ *  • گزینه‌های وابسته (دور ۴): گزینهٔ فرزند والدش را خودکار می‌نشاند و
+ *    والد عوض‌شده فرزند ناهمخوان را می‌پاکد؛
  *  • «سایر» (دور ۶ — خواستهٔ مالک): اگر برند/مشخصهٔ مورد نظر کاربر در
  *    لیست نیست، چیپ «سایر» یک ورودی آزاد باز می‌کند و کاربر خودش می‌نویسد؛
  *    مقدار آزاد همان جای گزینه در features ذخیره می‌شود (key = کلید ویژگی)؛
- *  • ذخیره = features آگهی با key = کلید ویژگی (ctype/country/brand/…) و
+ *  • ذخیره = features آگهی با key = کلید ویژگی (ctype/size/brand/…) و
  *    value = برچسب گزینه یا متن آزاد؛ سمت سرور با resolveProductAttrs
  *    خوانده می‌شود؛
  *  • ویژگی‌های آزاد قدیمی (کلید/مقدار بیرون از تعریف دسته) دست‌نخورده
@@ -23,7 +23,7 @@
  * شما دیده می‌شوند» (خواستهٔ مالک: کاربر جدی‌تر پر کند).
  */
 
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ListChecks, PenLine, PlusCircle } from 'lucide-react';
 import {
@@ -74,6 +74,23 @@ export function ProductAttrsCard({
   /** ورودی «سایر» باز — برای ویژگی‌هایی که کاربر روی سایر کلیک کرده ولی
    *  هنوز متنی ننوشته (مقدار آزادی ذخیره نشده) */
   const [otherOpen, setOtherOpen] = useState<Record<string, boolean>>({});
+
+  /** (۲۲-۱۲ خواستهٔ مالک) پیش‌فرض «نوع معامله» = بار آماده — انتخاب اول فرم
+   *  است چون باهاش بخش‌های شرطی (سر باغ/سلف) باز می‌شود؛ اکثر آگهی‌ها بار
+   *  آماده است و فروشنده سریع‌تر رد می‌شود. فقط وقتی مقداری ندارد ست می‌شود
+   *  (آگهی‌های ویرایش‌شده دست‌نخورده می‌مانند) و یک‌بار به‌ازای هر دسته —
+   *  اگر کاربر خودش بردش دارد، دوباره خودسرانه برنمی‌گردد */
+  const dealDefaultedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (dealDefaultedFor.current === leafKey || leafKey == null || !attrs.length) return;
+    dealDefaultedFor.current = leafKey;
+    if (!attrs.some((a) => a.key === 'deal')) return;
+    const hasValue = features.some(
+      (f) => (f.key === 'deal' || f.key === 'نوع معامله') && f.value?.trim(),
+    );
+    if (!hasValue) onChange([...features, { key: 'deal', value: 'بار آماده' }]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leafKey, attrs.length]);
 
   /** گزینهٔ «سایر» قدیمیِ تاکسونومی — چیپ اختصاصی «سایر» با اینپوت آزاد جای
    *  آن را می‌گیرد (دور ۶): دوباره‌رندر نشود و حالتِ مقدارِ قدمی هم با

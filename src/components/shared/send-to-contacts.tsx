@@ -3,8 +3,8 @@
 /**
  * ارسال به مخاطبین (خواسته مالک ۴-۱۱) — کامپوننت مشترک و قابل‌استفاده مجدد:
  *  • دکمهٔ «ارسال به مخاطبین» — فقط موبایل (دسکتاپ مخفی)؛ اولین دکمهٔ جعبهٔ
- *    «ارسال برای دوستان» است و کارش لود یک‌بارهٔ مخاطبین گوشی در ایمچ است.
- *  • بات‌شیت مخاطبین: اعضای ایمچ متمایز دیده می‌شوند و بقیه دکمهٔ
+ *    «ارسال برای دوستان» است و کارش لود یک‌بارهٔ مخاطبین گوشی در آیمچ است.
+ *  • بات‌شیت مخاطبین: اعضای آیمچ متمایز دیده می‌شوند و بقیه دکمهٔ
  *    «دعوت به آیمچ» دارند که پیامک دعوت (sms:) را برای همان مخاطب باز می‌کند.
  *  • خواندن مخاطبین گوشی با Contact Picker مرورگر (Android Chrome) انجام
  *    می‌شود و در جدول Contact بک‌اند ذخیره می‌ماند — از آن پس همیشه در
@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 
 /** لینک دعوت — هم‌شکل SHARE_LINK جعبه‌های اشتراک */
 const INVITE_URL = 'https://imach.ir';
-const INVITE_TEXT = `سلام، شما را به ایمچ دعوت می‌کنم — بازار خرید و فروش عمده. عضو شوید: ${INVITE_URL}`;
+const INVITE_TEXT = `سلام، شما را به آیمچ دعوت می‌کنم — بازار خرید و فروش عمده. عضو شوید: ${INVITE_URL}`;
 
 /** شکل خروجی Contact Picker مرورگر */
 interface PickedContact {
@@ -82,7 +82,7 @@ function ContactRow({ c }: { c: PhoneContact }) {
       {c.isMember ? (
         <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-600">
           <CheckCircle2 size={13} />
-          عضو ایمچ
+          عضو آیمچ
         </span>
       ) : (
         <a
@@ -165,7 +165,7 @@ function ContactsSheet({ open, onClose }: { open: boolean; onClose: () => void }
             {pickerSupported() ? (
               <>
                 <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                  مخاطبین گوشی‌تان را یک‌بار در ایمچ لود کنید.
+                  مخاطبین گوشی‌تان را یک‌بار در آیمچ لود کنید.
                 </p>
                 <Button size="sm" className="mt-3 rounded-md" disabled={importContacts.isPending} onClick={() => void syncFromPhone()}>
                   {importContacts.isPending ? <RefreshCw size={14} className="animate-spin" /> : <Users size={14} />}

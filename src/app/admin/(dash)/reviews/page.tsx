@@ -259,7 +259,7 @@ export default function AdminReviewsPage() {
               {items.map((row) => (
                 <tr key={row.id} className={cn('border-b last:border-0', isFetching && 'opacity-60')}>
                   <td className="px-4 py-3">
-                    <PersonCell person={row.author} fallbackLabel="کاربر ایمچ" />
+                    <PersonCell person={row.author} fallbackLabel="کاربر آیمچ" />
                   </td>
                   <td className="px-4 py-3">
                     <Link
@@ -268,7 +268,7 @@ export default function AdminReviewsPage() {
                       className="block min-w-0 hover:text-primary"
                       title="مشاهده پروفایل فروشنده"
                     >
-                      <PersonCell person={row.seller} fallbackLabel="فروشنده ایمچ" />
+                      <PersonCell person={row.seller} fallbackLabel="فروشنده آیمچ" />
                     </Link>
                   </td>
                   <td className="px-4 py-3">

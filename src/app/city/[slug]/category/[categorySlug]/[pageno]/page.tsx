@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = pageTitleSuffix(`خرید عمده ${cat.categoryName} در ${city.name} | قیمت ${cat.categoryName} ${city.name}`, n);
   return {
     title,
-    description: `خرید و فروش عمده ${cat.categoryName} در ${city.name} — لیست قیمت و آگهی‌های فروشندگان، تولیدکنندگان و شرکت‌های پخش ${city.name}؛ ارتباط بی‌واسطه با تامین‌کننده در ایمچ.`,
+    description: `خرید و فروش عمده ${cat.categoryName} در ${city.name} — لیست قیمت و آگهی‌های فروشندگان، تولیدکنندگان و شرکت‌های پخش ${city.name}؛ ارتباط بی‌واسطه با تامین‌کننده در آیمچ.`,
     alternates: { canonical: n > 1 ? `${base}/${n}` : base },
     openGraph: {
       title,

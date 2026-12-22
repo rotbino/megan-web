@@ -394,7 +394,7 @@ export default function WalletPage() {
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-extrabold">روش جایگزین: کارت به کارت</span>
             <span className="mt-0.5 block text-[11px] leading-5 text-muted-foreground">
-              واریز به کارت ایمچ + ارسال تصویر فیش — شارژ پس از تأیید ادمین اعمال می‌شود
+              واریز به کارت آیمچ + ارسال تصویر فیش — شارژ پس از تأیید ادمین اعمال می‌شود
             </span>
           </span>
           <ChevronDown
@@ -530,7 +530,7 @@ export default function WalletPage() {
             <Headset size={20} />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-extrabold">پشتیبان مالی ایمچ</p>
+            <p className="text-sm font-extrabold">پشتیبان مالی آیمچ</p>
             <p className="mt-1.5 text-xs leading-6 text-muted-foreground">
               شارژ آنلاین بلافاصله و شارژ کارت‌به‌کارت پس از تایید فیش اضافه می‌شود؛ در صورت نیاز می‌توانید
               با پشتیبانی تماس بگیرید.

@@ -95,17 +95,17 @@ function LockedCard({
       <span className="mx-auto grid size-16 place-items-center rounded-full bg-(--catalog-accent)/10 text-(--catalog-accent)">
         <ShieldCheck size={28} />
       </span>
-      <h2 className="mt-4 text-base font-extrabold">برای دیدن دفترهای خرید وارد ایمچ شوید</h2>
+      <h2 className="mt-4 text-base font-extrabold">برای دیدن دفترهای خرید وارد آیمچ شوید</h2>
       <p className="mx-auto mt-2 max-w-md text-[13px] leading-7 text-muted-foreground">
-        دفتر خرید {name} — کالاهایی که به‌طور دوره‌ای می‌خرد — ویژهٔ اعضای ایمچ
+        دفتر خرید {name} — کالاهایی که به‌طور دوره‌ای می‌خرد — ویژهٔ اعضای آیمچ
         است. با شماره موبایل، رایگان عضو شوید یا وارد حساب خود شوید.
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <Button className="h-10 rounded-lg px-6 text-sm font-bold" onClick={() => requireAuth('register')}>
-          ورود / ثبت‌نام در ایمچ
+          ورود / ثبت‌نام در آیمچ
         </Button>
         <Button asChild variant="outline" className="h-10 rounded-lg px-6 text-sm font-bold">
-          <Link href="/">بازگشت به ایمچ</Link>
+          <Link href="/">بازگشت به آیمچ</Link>
         </Button>
       </div>
     </div>
@@ -438,7 +438,7 @@ export function BookPublicContent({
     { icon: Package, label: 'کالای دوره‌ای', value: toFa(items.length) },
     { icon: Users, label: 'ذخیره‌کنندگان', value: toFa(saversCount) },
     { icon: BadgeCheck, label: 'نوع خریدار', value: buyer.role },
-    { icon: Clock3, label: 'سابقه در ایمچ', value: seniority },
+    { icon: Clock3, label: 'سابقه در آیمچ', value: seniority },
   ] as const;
 
   return (
@@ -543,7 +543,7 @@ export function BookPublicContent({
                 )}
                 <span
                   className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[10.5px] font-extrabold text-secondary-foreground"
-                  title="نوع عضویت خریدار در ایمچ"
+                  title="نوع عضویت خریدار در آیمچ"
                 >
                   <BadgeCheck size={13} strokeWidth={2.4} />
                   {buyer.role}
@@ -917,7 +917,7 @@ export function BookPublicContent({
         open={contactPkgOpen}
         onClose={() => setContactPkgOpen(false)}
         kind="package"
-        message="برای ارتباط با خریدار باید عضویت خود را ارتقا دهید. با فعال‌سازی یکی از بسته‌های ایمچ می‌توانید با خریداران تماس بگیرید، چت کنید و پیشنهاد تامین بفرستید."
+        message="برای ارتباط با خریدار باید عضویت خود را ارتقا دهید. با فعال‌سازی یکی از بسته‌های آیمچ می‌توانید با خریداران تماس بگیرید، چت کنید و پیشنهاد تامین بفرستید."
         ctaLabel="مشاهده بسته‌ها"
       />
     </div>

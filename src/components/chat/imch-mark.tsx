@@ -1,8 +1,8 @@
 import { cn } from '@/lib/utils';
 
 /**
- * نشان M ایمچ — همان لوگوی رسمی (logo-short.svg، پالت نارنجی برند).
- * به‌جای آیکون هدست در «پشتیبانی ایمچ» (خواسته مالک ۷-۱۱): چت پشتیبانی
+ * نشان M آیمچ — همان لوگوی رسمی (logo-short.svg، پالت نارنجی برند).
+ * به‌جای آیکون هدست در «پشتیبانی آیمچ» (خواسته مالک ۷-۱۱): چت پشتیبانی
  * با لوگوی کوچک برند شناخته می‌شود، نه یک آیکون عمومی.
  */
 export function ImchMark({ className }: { className?: string }) {
@@ -15,7 +15,7 @@ export function ImchMark({ className }: { className?: string }) {
     >
       <img
         src="/logo-short.svg"
-        alt="پشتیبانی ایمچ"
+        alt="پشتیبانی آیمچ"
         className="size-[72%] w-auto object-contain"
         loading="lazy"
       />

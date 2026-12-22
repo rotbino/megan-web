@@ -37,7 +37,7 @@ export function Hero() {
             {/* دسکتاپ: محتوا */}
             <div className="relative mx-auto hidden max-w-7xl flex-col items-start px-4 pt-16 pb-10 lg:px-6 nav-desktop:flex">
                 <h1 className="text-4xl font-bold leading-[61px]">
-                    ایمچ | بازار خرید و فروش عمده
+                    آیمچ | بازار خرید و فروش عمده
                 </h1>
                 <h2 className="mt-4 max-w-xl text-2xl font-normal leading-9 text-white/85">
                     تطبیق هوشمند تامین کنندگان و خریداران عمده

@@ -30,7 +30,7 @@ import type { CatalogSaverRow } from '@/lib/types';
 
 /** یک ذخیره‌کننده — ردیف لیست؛ دکمه‌های تماس/چت فقط برای صاحب کاتالوگ */
 function SaverRow({ saver, canContact }: { saver: CatalogSaverRow; canContact: boolean }) {
-  const name = `${saver.firstName} ${saver.lastName}`.trim() || 'کاربر ایمچ';
+  const name = `${saver.firstName} ${saver.lastName}`.trim() || 'کاربر آیمچ';
   return (
     <li className="flex items-center gap-3 rounded-lg border bg-card p-3">
       {saver.avatarUrl ? (

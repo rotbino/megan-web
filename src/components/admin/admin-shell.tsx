@@ -95,7 +95,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { href: '/admin/support', label: 'تیکت کاربران', Icon: Headset, superOnly: false, badge: 'unreadSupportMessages' },
       // پیام مستقیم به کاربران (خواستهٔ مالک ۸-۱۱ دور ۲۴) — ارسال تکی/گروهی؛
-      // سمت کاربر در مکالمهٔ «پشتیبانی ایمچ» می‌نشیند + بج لحظه‌ای (WS)
+      // سمت کاربر در مکالمهٔ «پشتیبانی آیمچ» می‌نشیند + بج لحظه‌ای (WS)
       { href: '/admin/user-messages', label: 'پیام به کاربران', Icon: Megaphone, superOnly: false },
       { href: '/admin/surveys', label: 'بازخوردهای نظرسنجی', Icon: MessageSquareText, superOnly: false },
     ],
@@ -419,7 +419,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <ShieldCheck size={19} />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-extrabold">مدیریت ایمچ</p>
+          <p className="truncate text-sm font-extrabold">مدیریت آیمچ</p>
           <p className="text-[10px] text-muted-foreground">پنل کنترل بازارگاه</p>
         </div>
       </div>
@@ -488,7 +488,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold">داشبورد مدیریت</p>
-          <p className="hidden text-[11px] text-muted-foreground sm:block">نمای کلی بازارگاه ایمچ</p>
+          <p className="hidden text-[11px] text-muted-foreground sm:block">نمای کلی بازارگاه آیمچ</p>
         </div>
         <Button
           size="sm"

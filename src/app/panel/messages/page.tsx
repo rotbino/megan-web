@@ -14,9 +14,9 @@
  * + پیوست تصویر/ویدئو/سند تا ۵MB (لیست سفید + بایت جادویی سمت سرور).
  * + ویرایش/حذف فقط تا قبل از مشاهدهٔ طرف مقابل — چت مدرک است.
  * + پیجینگ معکوس: آخرین ۲۰ پیام اول، اسکرول به بالا صفحهٔ قدیمی‌تر.
- * + مکالمهٔ «پشتیبانی ایمچ» با نشان M برند؛ گفتگوی دارای آخرین پیامِ
+ * + مکالمهٔ «پشتیبانی آیمچ» با نشان M برند؛ گفتگوی دارای آخرین پیامِ
  *   تازه‌تر بالاتر از پشتیبانی می‌نشیند (خواسته مالک ۷-۱۱).
- * + پشتیبانی ایمچ دقیقا مثل چت‌های معمولی (خواستهٔ مالک ۸-۱۱ دور ۲۵): بج
+ * + پشتیبانی آیمچ دقیقا مثل چت‌های معمولی (خواستهٔ مالک ۸-۱۱ دور ۲۵): بج
  *   خوانده‌نشدهٔ ردیف تا باز کردن واقعی مکالمه نمی‌پرد (حذف باز شدن خودکار
  *   دسکتاپ) و به ازای هر پاسخ/اعلان پشتیبانی یک پیام سیستمی لینک‌دارِ
  *   جدا در گفتگو می‌آید — نه بالا رفتن شمارنده روی یک پیام قدیمی.
@@ -91,8 +91,8 @@ export default function PanelMessagesPage() {
   const { data: conversations, isLoading } = useConversations();
   const { data: adminInbox } = useAdminMessages();
   // گفتگوی پشتیبانی (تیکت) — fetch خالص؛ فقط برای پیام‌های لینک‌دارِ ماندگار
-  // داخل مکالمهٔ «پشتیبانی ایمچ» (خواستهٔ مالک ۸-۱۱ دور ۲۴: «هیچ پیامی داخل
-  // پشتیبانی ایمچ نیست که شامل لینک پنل پشتیبانی باشد» — حلقهٔ کامل اعلان).
+  // داخل مکالمهٔ «پشتیبانی آیمچ» (خواستهٔ مالک ۸-۱۱ دور ۲۴: «هیچ پیامی داخل
+  // پشتیبانی آیمچ نیست که شامل لینک پنل پشتیبانی باشد» — حلقهٔ کامل اعلان).
   // خواندن اینجا انجام نمی‌شود؛ تیکت فقط با باز کردن واقعی /panel/support
   // خوانده می‌شود (قیف: بج هدر → لیست چت → لینک همین پیام‌ها → تیکت).
   const { data: supportConv } = useQuery({
@@ -164,7 +164,7 @@ export default function PanelMessagesPage() {
   const supportUnread = adminInbox?.unread ?? 0;
   const isSupport = activeId === SUPPORT_ID;
 
-  // ── پیام‌های سیستمی «پشتیبانی ایمچ» (خواستهٔ مالک ۸-۱۱ دور ۲۵) ──
+  // ── پیام‌های سیستمی «پشتیبانی آیمچ» (خواستهٔ مالک ۸-۱۱ دور ۲۵) ──
   // به ازای هر اطلاع‌رسانی پشتیبانی — هر پاسخ تیکت و هر پیام مستقیم ادمین —
   // یک پیام جداگانهٔ لینک‌دار در گفتگو؛ شمارنده روی پیام قدیمی جمع نمی‌شود
   // («به ازای هر پیام یه پیام جدید بیاد، نه اینکه تعداد توی یه پیام زیاد بشه»).
@@ -183,7 +183,7 @@ export default function PanelMessagesPage() {
     : 0;
   const supportPreview = (() => {
     const last = supportThreadItems[supportThreadItems.length - 1];
-    if (!last) return 'پیام‌های پشتیبانی ایمچ';
+    if (!last) return 'پیام‌های پشتیبانی آیمچ';
     if (last.kind === 'admin') return last.msg.text;
     const text =
       last.msg.text.trim() ||
@@ -200,7 +200,7 @@ export default function PanelMessagesPage() {
       : isDesktop
         ? threads[0] ?? null
         : null;
-  // پشتیبانی فقط با انتخاب صریح کاربر باز می‌شود: ردیف «پشتیبانی ایمچ» یا
+  // پشتیبانی فقط با انتخاب صریح کاربر باز می‌شود: ردیف «پشتیبانی آیمچ» یا
   // لینک ?thread=support (خواستهٔ مالک ۸-۱۱ دور ۲۵). باز شدن خودکارِ قبلیِ
   // دسکتاپ، پیام‌های پشتیبانی را بی‌آنکه کاربر چت را ببیند خوانده می‌زد و
   // بج «بلافاصله با ورود به صفحه غیب می‌شد». اکنون بج — دقیقا مثل بج
@@ -292,7 +292,7 @@ export default function PanelMessagesPage() {
     const key = showingSupport ? SUPPORT_ID : active?.id ?? null;
     if (!key || !chatVisible) return;
     if (showingSupport) {
-      // باز کردن واقعی «پشتیبانی ایمچ» = خواندن — دقیقا مثل چت معمولی
+      // باز کردن واقعی «پشتیبانی آیمچ» = خواندن — دقیقا مثل چت معمولی
       // (خواستهٔ مالک ۸-۱۱ دور ۲۵): پیام‌های مستقیم ادمین و پاسخ‌های تیکت
       // با هم خوانده می‌شوند و بج ردیف/هدر/منو صفر می‌شود.
       if (supportUnread > 0 && !markAdminRead.isPending) markAdminRead.mutate();
@@ -351,7 +351,7 @@ export default function PanelMessagesPage() {
 
   /**
    * ترتیب لیست (خواسته مالک ۷-۱۱): گفتگوی دارای آخرین پیامِ تازه‌تر بالای
-   * «پشتیبانی ایمچ» می‌نشیند؛ پشتیبانی سنجاقِ بقیهٔ گفتگوهای قدیمی‌تر است.
+   * «پشتیبانی آیمچ» می‌نشیند؛ پشتیبانی سنجاقِ بقیهٔ گفتگوهای قدیمی‌تر است.
    */
   const listOrder = (() => {
     const time = (t: ChatThreadInfo) => new Date(t.lastMessage?.at ?? t.updatedAt).getTime() || 0;
@@ -362,7 +362,7 @@ export default function PanelMessagesPage() {
   })();
 
   const nameOf = (t: ChatThreadInfo) =>
-    `${t.counterpart.firstName} ${t.counterpart.lastName}`.trim() || 'کاربر ایمچ';
+    `${t.counterpart.firstName} ${t.counterpart.lastName}`.trim() || 'کاربر آیمچ';
 
   // ── ارسال / ویرایش ──
   const handleSend = (text: string) => {
@@ -468,7 +468,7 @@ export default function PanelMessagesPage() {
                 />
               ))}
 
-              {/* پشتیبانی ایمچ — نشان M برند؛ زیر گفتگوهای تازه‌تر */}
+              {/* پشتیبانی آیمچ — نشان M برند؛ زیر گفتگوهای تازه‌تر */}
               <li className="pb-1">
                 <button
                   type="button"
@@ -481,7 +481,7 @@ export default function PanelMessagesPage() {
                   <ImchMark className="size-10 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-bold text-primary">پشتیبانی ایمچ</span>
+                      <span className="truncate text-sm font-bold text-primary">پشتیبانی آیمچ</span>
                       <span className="shrink-0 text-[10px] text-muted-foreground">
                         {supportLastMs > 0 ? (
                           <RelativeTime date={new Date(supportLastMs).toISOString()} />
@@ -554,7 +554,7 @@ export default function PanelMessagesPage() {
                 </button>
                 <ImchMark className="size-10 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-primary">پشتیبانی ایمچ</p>
+                  <p className="truncate text-sm font-bold text-primary">پشتیبانی آیمچ</p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     اطلاع‌رسانی و پاسخ‌های پشتیبانی
                   </p>
@@ -661,7 +661,7 @@ export default function PanelMessagesPage() {
             <PanelEmptyState
               icon={MessageSquare}
               title="هیچ پیام جدیدی ندارید!"
-              hint="برای شروع گفتگو با خریداران و فروشندگان ایمچ، از صفحه هر آگهی پیام ارسال کنید."
+              hint="برای شروع گفتگو با خریداران و فروشندگان آیمچ، از صفحه هر آگهی پیام ارسال کنید."
             />
           )}
             </>
@@ -734,7 +734,7 @@ function ThreadRow({
   );
 }
 
-/** حباب اعلان مستقیم ادمین (AdminMessage) در مکالمهٔ «پشتیبانی ایمچ» —
+/** حباب اعلان مستقیم ادمین (AdminMessage) در مکالمهٔ «پشتیبانی آیمچ» —
  *  همان رندر قبلی، استخراج‌شده تا کنار SupportReplyMessage ادغام زمانی شود */
 function AdminAnnounceBubble({ m }: { m: AdminInboxMessage }) {
   return (
@@ -760,7 +760,7 @@ function AdminAnnounceBubble({ m }: { m: AdminInboxMessage }) {
 /**
  * پیام سیستمی «پاسخ پشتیبانی» — خواستهٔ مالک ۸-۱۱ دور ۲۵: به ازای هر
  * پاسخ پشتیبان در گفتگوی تیکت یک پیام جداگانه و ماندگار در «پشتیبانی
- * ایمچ»: «شما یک پیام در پنل پشتیبانی دارید» + پیش‌نمایش همان پاسخ +
+ * آیمچ»: «شما یک پیام در پنل پشتیبانی دارید» + پیش‌نمایش همان پاسخ +
  * لینک «مشاهدهٔ گفتگو با پشتیبان» → /panel/support. قرمز تا خواندن
  * (خواندن = باز کردن همین مکالمه)، بعد خاکستری؛ برای همیشه در تاریخچه
  * می‌ماند. شمارنده روی پیام قدیمی جمع نمی‌شود — هر پاسخ، پیام خودش را دارد.
@@ -799,7 +799,7 @@ function SupportReplyMessage({ m }: { m: SupportChatMessage }) {
           مشاهدهٔ گفتگو با پشتیبان
         </p>
         <p className="mt-1.5 flex items-center gap-1.5 text-[9px] text-muted-foreground">
-          <span>پشتیبانی ایمچ</span>
+          <span>پشتیبانی آیمچ</span>
           {m.adminUsername ? (
             <>
               ·<span>{m.adminUsername}</span>

@@ -21,10 +21,10 @@ import {
  * ارتفاع ۵۹px، پس‌زمینه سفید، خط بالا #cbcbcb، سایه رو به بالا،
  * پنج آیتم هم‌عرض (آیکون ۲۴px + برچسب ۱۲px). آیتم فعال: سرمه‌ای + بولد.
  *
- * ترتیب از راست به چپ (مثل دیجی‌کالا — بازار لبه راست، ایمچ من لبه چپ):
- *   فروشنده: بازار، خریداران (پیشنهادی با امتیاز تطابق)، ثبت محصول، پیام‌ها، ایمچ من
- *   خریدار:  بازار، فروشندگان (فید مطابق درخواست‌های خرید — ۱۸-۱۱)، ثبت درخواست، پیام‌ها، ایمچ من
- *   لاگین‌نشده: بازار، خریداران، درخواست‌ها، ثبت محصول، ایمچ من — بدون پیام‌ها
+ * ترتیب از راست به چپ (مثل دیجی‌کالا — بازار لبه راست، آیمچ من لبه چپ):
+ *   فروشنده: بازار، خریداران (پیشنهادی با امتیاز تطابق)، ثبت محصول، پیام‌ها، آیمچ من
+ *   خریدار:  بازار، فروشندگان (فید مطابق درخواست‌های خرید — ۱۸-۱۱)، ثبت درخواست، پیام‌ها، آیمچ من
+ *   لاگین‌نشده: بازار، خریداران، درخواست‌ها، ثبت محصول، آیمچ من — بدون پیام‌ها
  *
  * «بازار» = لیست محصولات (نام قبلی: فروشندگان) — خواناتر (خواسته مالک).
  */
@@ -43,7 +43,7 @@ const isMessages = (p: string) => p === '/panel/messages' || p.startsWith('/pane
 const isSuggestedBuyers = (p: string) => p.startsWith('/panel/suggested-buyers');
 const isSellersFeed = (p: string) => p === '/sellers' || p.startsWith('/sellers/');
 
-/** ایمچ من = /panel + صفحات پنلی که آیتم اختصاصی ندارند (fallback) */
+/** آیمچ من = /panel + صفحات پنلی که آیتم اختصاصی ندارند (fallback) */
 const isMyAimach = (p: string) =>
   p === '/panel' ||
   (p.startsWith('/panel/') &&
@@ -66,18 +66,18 @@ const sellerItems: NavItem[] = [
   },
   { href: '/panel/products/new', label: 'ثبت محصول', Icon: AddProductIcon, match: (p) => p === '/panel/products/new' },
   { href: '/panel/messages', label: 'پیام ها', Icon: MessagesIcon, match: isMessages },
-  { href: '/panel', label: 'ایمچ من', Icon: MyAccountIcon, match: isMyAimach },
+  { href: '/panel', label: 'آیمچ من', Icon: MyAccountIcon, match: isMyAimach },
 ];
 
 /** منوی خریدار — جایگزین‌های نقش‌محور (خواستهٔ مالک ۱۸-۱۱): «فروشندگان»
  *  فید آگهی‌های مطابق درخواست‌های خرید او (دوره‌ای + فوری) است؛ درخواست‌ها
- *  از «ایمچ من» و کاشی‌های پنل در دسترس می‌مانند */
+ *  از «آیمچ من» و کاشی‌های پنل در دسترس می‌مانند */
 const buyerItems: NavItem[] = [
   { href: '/product-list', label: 'بازار', Icon: Store, match: isMarket },
   { href: '/sellers', label: 'فروشندگان', Icon: SellersIcon, match: isSellersFeed },
   { href: '/panel/buy-requests/new', label: 'ثبت درخواست', Icon: AddProductIcon, match: (p) => p === '/panel/buy-requests/new' },
   { href: '/panel/messages', label: 'پیام ها', Icon: MessagesIcon, match: isMessages },
-  { href: '/panel', label: 'ایمچ من', Icon: MyAccountIcon, match: isMyAimach },
+  { href: '/panel', label: 'آیمچ من', Icon: MyAccountIcon, match: isMyAimach },
 ];
 
 /** لاگین‌نشده — هر دو لینک خریداران و فروشندگان، بدون پیام‌ها (خواسته مالک) */
@@ -86,7 +86,7 @@ const loggedOutItems: NavItem[] = [
   { href: '/buyers', label: 'خریداران', Icon: BuyersIcon, match: (p) => p === '/buyers' || p.startsWith('/buyers/') || p === '/buyAd-requests' || p.startsWith('/buyAd-requests/') },
   { href: '/sellers', label: 'فروشندگان', Icon: SellersIcon, match: isSellersFeed },
   { href: '/panel/products/new', label: 'ثبت محصول', Icon: AddProductIcon, match: () => false },
-  { href: '/panel', label: 'ایمچ من', Icon: MyAccountIcon, match: () => false },
+  { href: '/panel', label: 'آیمچ من', Icon: MyAccountIcon, match: () => false },
 ];
 
 export function MobileBottomNav() {
@@ -103,7 +103,7 @@ export function MobileBottomNav() {
   const resolveHref = (href: string) => (user && user.role !== 'buyer' && href === '/buyers' ? '/panel/buyers' : href);
   return (
     <nav
-      aria-label="ناوبری موبایل ایمچ"
+      aria-label="ناوبری موبایل آیمچ"
       className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card"
     >
       {/* لینک «بازار» — کلیک با فیلترهای فعالِ URL همراه می‌شود (خواستهٔ مالک ۱۷-۱۱ دور ۲) */}

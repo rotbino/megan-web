@@ -1,15 +1,15 @@
 'use client';
 
 /**
- * کارت «ظاهر ایمچ» — روی صفحه پروفایل پنل:
+ * کارت «ظاهر آیمچ» — روی صفحه پروفایل پنل:
  * ۱) حالت نمایش روشن/تیره/تک‌رنگ — همیشه فعال (خواستهٔ مالک ۱۷-۱۲: «حالت
  *    شب رو نگه دار»).
- * ۲) رنگ ایمچ (انتخابگر ۴۳ رنگ + رنگ دلخواه) — **موقتیاً غیرفعال** (خواستهٔ
+ * ۲) رنگ آیمچ (انتخابگر ۴۳ رنگ + رنگ دلخواه) — **موقتیاً غیرفعال** (خواستهٔ
  *    مالک ۱۷-۱۲: «این امکان رو از کاربر بگیریم چون رنگ برندمون رو خراب
  *    می‌کنه؛ کدهاشو پاک نکن، فقط کامنت کن»). کل بخش انتخاب رنگ زیر پرچم
  *    ACCENT_PICKER_ENABLED است — کد دست‌نخورده مانده و با true کردن این
  *    پرچم (به‌علاوهٔ برگرداندن دو نقطهٔ کامنت‌شدهٔ theme.ts) دوباره
- *    برمی‌گردد. رنگ سایت برای همه همیشه پیش‌فرض برند (آبی ایمچ) است —
+ *    برمی‌گردد. رنگ سایت برای همه همیشه پیش‌فرض برند (آبی آیمچ) است —
  *    حتی برای کاربری که قبلاً رنگی انتخاب کرده بود.
  *
  * نکته‌های پیاده‌سازی حفظ‌شده (برای روز بازگشت):
@@ -66,7 +66,7 @@ export function AppearanceCard() {
   const shortName = (name: string) =>
     name.startsWith(`${shownFamily} `) ? name.slice(shownFamily.length + 1) : name;
 
-  /** نام رنگ فعلی برای سطر جمع‌شدهٔ «رنگ ایمچ» */
+  /** نام رنگ فعلی برای سطر جمع‌شدهٔ «رنگ آیمچ» */
   const currentColorName = custom
     ? `دلخواه (${accentHex(accent)})`
     : (ACCENT_OPTIONS.find((o) => o.key === accent)?.name ?? DEFAULT_ACCENT);
@@ -78,16 +78,16 @@ export function AppearanceCard() {
   return (
     <PanelCard>
       <h2 className="flex items-center gap-2 text-sm font-extrabold">
-        <Palette size={17} className="text-primary" /> ظاهر ایمچ
+        <Palette size={17} className="text-primary" /> ظاهر آیمچ
       </h2>
       <p className="mt-1 text-xs leading-6 text-muted-foreground">
         حالت نمایش (روشن، تیره یا روشن تک‌رنگ) را انتخاب کنید — روی همهٔ صفحات اعمال و ذخیره می‌شود.
-        رنگ ایمچ همیشه رنگ برند (آبی ایمچ) است.
+        رنگ آیمچ همیشه رنگ برند (آبی آیمچ) است.
       </p>
 
       {/* ۱) حالت نمایش — سه گزینه (خواستهٔ مالک ۲-۱۱): روشن / تیره /
           روشن تک‌رنگ (دوقلوی روشنِ تم تیره — سفید و خاکستری خالص با
-          خط‌های مویی؛ رنگ ایمچ کاربر مثل قبل رویش می‌نشیند) */}
+          خط‌های مویی؛ رنگ آیمچ کاربر مثل قبل رویش می‌نشیند) */}
       <div
         className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-secondary/70 p-1"
         role="radiogroup"
@@ -126,7 +126,7 @@ export function AppearanceCard() {
           role="radio"
           aria-checked={mode === 'mono'}
           onClick={() => setMode('mono')}
-          title="تم روشن تک‌رنگ — سفید و خاکستری خالص با خط‌های مویی و سایه‌های ظریف؛ رنگ ایمچ شما روی همین بوم خنثی می‌نشیند"
+          title="تم روشن تک‌رنگ — سفید و خاکستری خالص با خط‌های مویی و سایه‌های ظریف؛ رنگ آیمچ شما روی همین بوم خنثی می‌نشیند"
           className={cn(
             'flex h-10 items-center justify-center gap-1.5 rounded-md text-[11px] font-bold transition-colors',
             mode === 'mono'
@@ -138,7 +138,7 @@ export function AppearanceCard() {
         </button>
       </div>
 
-      {/* ۲) رنگ ایمچ — (۱۷-۱۲) موقتیاً از دست کاربر خارج و کامنت شد (پرچم
+      {/* ۲) رنگ آیمچ — (۱۷-۱۲) موقتیاً از دست کاربر خارج و کامنت شد (پرچم
           ACCENT_PICKER_ENABLED بالا)؛ کد دست‌نخورده حفظ شده است */}
       {ACCENT_PICKER_ENABLED && (
       <button
@@ -153,7 +153,7 @@ export function AppearanceCard() {
           aria-hidden
         />
         <span className="min-w-0 flex-1 text-xs">
-          <span className="text-muted-foreground">رنگ ایمچ: </span>
+          <span className="text-muted-foreground">رنگ آیمچ: </span>
           <span dir="auto" className="font-bold">{currentColorName}</span>
         </span>
         <ChevronDown

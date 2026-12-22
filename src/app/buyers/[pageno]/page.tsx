@@ -17,11 +17,11 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { pageno } = await params;
   const n = parsePageNo(pageno) ?? 1;
-  const title = pageTitleSuffix('خریداران عمده | ایمچ', n);
+  const title = pageTitleSuffix('خریداران عمده | آیمچ', n);
   return {
     title,
     description:
-      'مرور نیازهای خرید خریداران عمده ایمچ — کالا، حداقل سفارش، دوره و موقعیت؛ فروشندگان دارنده بسته می‌توانند پیشنهاد تامین بفرستند.',
+      'مرور نیازهای خرید خریداران عمده آیمچ — کالا، حداقل سفارش، دوره و موقعیت؛ فروشندگان دارنده بسته می‌توانند پیشنهاد تامین بفرستند.',
     alternates: { canonical: n > 1 ? `/buyers/${n}` : '/buyers' },
     openGraph: {
       title,

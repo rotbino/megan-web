@@ -266,7 +266,7 @@ export function MarketingDashboard() {
           <CardContent className="space-y-1.5">
             {o.recentActivity.length === 0 ? (
               <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-                وقتی کاربر دعوت‌شده‌ای وارد ایمچ شود یا کالایش را ایمپورت/آپدیت کند، همین‌جا گزارش می‌شود.
+                وقتی کاربر دعوت‌شده‌ای وارد آیمچ شود یا کالایش را ایمپورت/آپدیت کند، همین‌جا گزارش می‌شود.
               </p>
             ) : (
               o.recentActivity.map((a, i) => (

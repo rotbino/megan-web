@@ -34,11 +34,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const city = await resolveMarketCity(slug);
   if (!city) return { title: 'بازار عمده شهر' };
-  // قالب layout خودش «| ایمچ» اضافه می‌کند — بدون پسوند اینجا
+  // قالب layout خودش «| آیمچ» اضافه می‌کند — بدون پسوند اینجا
   const title = `بازار عمده ${city.name} | خرید و فروش عمده در ${city.name}`;
   return {
     title,
-    description: `بازار عمده ${city.name} — خرید و فروش عمده مستقیم از فروشندگان، تولیدکنندگان و شرکت‌های پخش ${city.name}؛ لیست آگهی‌ها، قیمت روز و ارتباط بی‌واسطه با تامین‌کننده در ایمچ.`,
+    description: `بازار عمده ${city.name} — خرید و فروش عمده مستقیم از فروشندگان، تولیدکنندگان و شرکت‌های پخش ${city.name}؛ لیست آگهی‌ها، قیمت روز و ارتباط بی‌واسطه با تامین‌کننده در آیمچ.`,
     alternates: { canonical: marketCanonical(city) },
     openGraph: {
       title,

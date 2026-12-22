@@ -10,7 +10,7 @@
  * باز شدن)، موبایل، آدرس، اطلاعات کسب و کار (+ شماره ثبت)، تصاویر مربوطه
  * و گواهی‌ها. آواتار همین‌جا قابل تعویض است (دور ۱۶) و به‌جای «ارسال برای
  * دوستان»، «مشاهده پیش‌نمایش» پروفایل عمومی داریم (دور ۱۶).
- * + کارت «ظاهر ایمچ» (تم تیره + رنگ دلخواه) — نمای اولیه جمع‌شده (دور ۱۶).
+ * + کارت «ظاهر آیمچ» (تم تیره + رنگ دلخواه) — نمای اولیه جمع‌شده (دور ۱۶).
  */
 
 import { useState } from 'react';
@@ -104,7 +104,7 @@ export default function PanelProfilePage() {
                 </span>
               )}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">{toFa(daysInAimch)} روز در ایمچ</p>
+            <p className="mt-1 text-xs text-muted-foreground">{toFa(daysInAimch)} روز در آیمچ</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               شناسه عمومی: <span dir="ltr" className="font-bold">{u.userName}</span>
             </p>
@@ -131,7 +131,7 @@ export default function PanelProfilePage() {
       {/* احراز هویت — باکس بلندتر با متن بهتر؛ فقط برای احرازنشده (دور ۱۶) */}
       {!u.isVerified && <VerifyCard />}
 
-      {/* ظاهر ایمچ — تم تیره + رنگ دلخواه (نمای اولیه جمع‌شده — دور ۱۶) */}
+      {/* ظاهر آیمچ — تم تیره + رنگ دلخواه (نمای اولیه جمع‌شده — دور ۱۶) */}
       <AppearanceCard />
 
       {/* درباره کسب‌وکار */}

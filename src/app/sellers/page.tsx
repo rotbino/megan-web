@@ -12,7 +12,7 @@ import { SellersFeed } from '@/components/sellers/sellers-feed';
  * (الگوی /services) — قبلاً صفحهٔ /sellers بدون هدر بود.
  */
 export const metadata: Metadata = {
-  title: 'فروشندگان مطابق درخواست‌های خرید شما | ایمچ',
+  title: 'فروشندگان مطابق درخواست‌های خرید شما | آیمچ',
   description:
     'تامین‌کنندگان و آگهی‌های فروش عمده مطابق با درخواست‌های خرید دوره‌ای و فوری شما — با تطابق حجم خرید، نزدیکی و تازگی.',
   robots: { index: false, follow: false },

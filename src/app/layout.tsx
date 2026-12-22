@@ -17,12 +17,12 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   manifest: "/manifest.webmanifest",
   title: {
-    default: "ایمچ | بازار خرید و فروش عمده بدون واسطه",
-    template: "%s | ایمچ",
+    default: "آیمچ | بازار خرید و فروش عمده بدون واسطه",
+    template: "%s | آیمچ",
   },
   description:
-    "ایمچ بازار خرید و فروش عمده است؛ ارتباط مستقیم خریداران و فروشندگان عمده، مشاهده قیمت روز کالاها و ثبت درخواست خرید بدون واسطه.",
-  applicationName: "ایمچ",
+    "آیمچ بازار خرید و فروش عمده است؛ ارتباط مستقیم خریداران و فروشندگان عمده، مشاهده قیمت روز کالاها و ثبت درخواست خرید بدون واسطه.",
+  applicationName: "آیمچ",
   keywords: [
     "خرید عمده",
     "فروش عمده",
@@ -30,8 +30,8 @@ export const metadata: Metadata = {
     "بازار عمده",
     "خریدار عمده",
     "فروشنده عمده",
-    "ایمچ",
     "آیمچ",
+    "آیمچ بازار عمده",
     "imach",
   ],
   alternates: {
@@ -40,13 +40,13 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "fa_IR",
-    siteName: "ایمچ",
-    title: "ایمچ | بازار خرید و فروش عمده بدون واسطه",
+    siteName: "آیمچ",
+    title: "آیمچ | بازار خرید و فروش عمده بدون واسطه",
     description: "ارتباط مستقیم خریداران و فروشندگان عمده در سراسر ایران",
   },
   twitter: {
     card: "summary_large_image",
-    title: "ایمچ | بازار خرید و فروش عمده بدون واسطه",
+    title: "آیمچ | بازار خرید و فروش عمده بدون واسطه",
     description: "ارتباط مستقیم خریداران و فروشندگان عمده در سراسر ایران",
   },
   icons: {

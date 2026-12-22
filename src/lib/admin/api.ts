@@ -450,7 +450,7 @@ export async function reviewAdminVerification(orderId: string, approve: boolean,
   });
 }
 
-// ─── پیام مستقیم ادمین → کاربر («پشتیبانی ایمچ») ───────────────────────────
+// ─── پیام مستقیم ادمین → کاربر («پشتیبانی آیمچ») ───────────────────────────
 
 /** ردیف تاریخچه پیام‌های پشتیبانی یک کاربر — snake_case عین بک‌اند */
 export interface AdminDirectMessageRow {
@@ -1705,7 +1705,7 @@ export async function fetchAdminServiceSignupList(
   );
 }
 
-// ─── گزارش آگهی‌ها — تاکسونومی v2 (گروه‌بندی جدید ایمچ) ───────────────────────
+// ─── گزارش آگهی‌ها — تاکسونومی v2 (گروه‌بندی جدید آیمچ) ───────────────────────
 
 /** گزینهٔ اتریبیوت پایلوت — تطبیق با نام آزاد آگهی در بک‌اند */
 export interface AdsReportAttrOption {

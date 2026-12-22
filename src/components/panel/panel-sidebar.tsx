@@ -2,7 +2,7 @@
 
 /**
  * سایدبار پنل — خلوت (خواسته مالک ۲-۱۱ دور شانزدهم):
- * هدر (برگر + لوگوی کامل ایمچ) → کیف پول (هر دو نقش — جای باکس نام/شهرِ حذف‌شده
+ * هدر (برگر + لوگوی کامل آیمچ) → کیف پول (هر دو نقش — جای باکس نام/شهرِ حذف‌شده
  * نشسته؛ نام و شهر توی هدر دسکتاپ و صفحهٔ آیمچ من هست، اینجا تکرار بود) →
  * سوییچر «پنل فروش/پنل خرید» با رادیو → منوی کوتاه با «آیمچ من» اول از همه.
  * فروشنده ۷ آیتم دارد، خریدار ۷ آیتم (خواسته مالک ۶-۱۱: «پیشنهادات تامین»
@@ -89,7 +89,7 @@ export function PanelSidebar({
   const role = user?.role ?? 'seller';
 
   // ارتقا عضویت فقط برای بی‌بسته‌ها (خواسته مالک دور ۱۵) — وضعیت بسته از
-  // همان کش react-query خوانده می‌شود؛ سایدبار و ایمچ من همیشه هم‌گام‌اند
+  // همان کش react-query خوانده می‌شود؛ سایدبار و آیمچ من همیشه هم‌گام‌اند
   const { data: myPackage } = useMyPackage(Boolean(user));
   const nav = (role === 'buyer' ? BUYER_NAV : SELLER_NAV).filter(
     (item) => item.href !== '/panel/pricing' || !myPackage?.isActive,
@@ -117,7 +117,7 @@ export function PanelSidebar({
 
   return (
     <div className="flex h-full flex-col border-e border-border bg-card text-foreground">
-      {/* هدر — برگر + لوگوی کامل ایمچ (خواسته مالک دور ۱۶: به‌جای نشان
+      {/* هدر — برگر + لوگوی کامل آیمچ (خواسته مالک دور ۱۶: به‌جای نشان
           مختصر، وردمارک کامل) */}
       <div className="flex h-[59px] shrink-0 items-center gap-3 border-b border-border px-4">
         {onToggleCollapse && (
@@ -133,9 +133,9 @@ export function PanelSidebar({
           </button>
         )}
         {!collapsed && (
-          <Link href="/" className="flex items-center" aria-label="رفتن به سایت ایمچ">
-            {/* وردمارک کامل ایمچ (logo2) — نشانهٔ برند، دسکتاپ */}
-            <img src="/logo2.svg" alt="ایمچ" width={96} height={38} className="h-[27px] w-auto" />
+          <Link href="/" className="flex items-center" aria-label="رفتن به سایت آیمچ">
+            {/* وردمارک کامل آیمچ (logo2) — نشانهٔ برند، دسکتاپ */}
+            <img src="/logo2.svg" alt="آیمچ" width={96} height={38} className="h-[27px] w-auto" />
           </Link>
         )}
       </div>

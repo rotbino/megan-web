@@ -70,7 +70,7 @@ export function MessagesIcon({ size = 24, ...props }: P) {
   );
 }
 
-/** ایمچ من — آدمک داخل دایره */
+/** آیمچ من — آدمک داخل دایره */
 export function MyAccountIcon({ size = 24, ...props }: P) {
   return (
     <Svg size={size} {...props}>

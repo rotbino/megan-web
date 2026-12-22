@@ -114,7 +114,7 @@ export default function RegisterBuyRequestPage() {
           </span>
           <h1 className="mt-4 text-base font-extrabold">درخواست خرید شما با موفقیت ثبت شد</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            درخواست «{draft.leaf?.categoryName} {draft.productType}» ثبت شد و پس از بررسی کارشناسان ایمچ، برای
+            درخواست «{draft.leaf?.categoryName} {draft.productType}» ثبت شد و پس از بررسی کارشناسان آیمچ، برای
             فروشندگان هم‌کالا ارسال می‌شود.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">

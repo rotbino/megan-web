@@ -291,7 +291,7 @@ export default function AdminDashboardPage() {
               value={toFa(queues?.ladderOrders ?? 0)}
               Icon={Store}
               tone="rose"
-              subs={[{ text: 'تنها قابلیت تبلیغاتی ایمچ', value: '' }]}
+              subs={[{ text: 'تنها قابلیت تبلیغاتی آیمچ', value: '' }]}
             />
           </div>
 

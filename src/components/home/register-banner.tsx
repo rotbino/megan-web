@@ -34,7 +34,7 @@ export function RegisterBanner() {
       <Link
         href={user ? '/panel/products' : '/register'}
         onClick={go}
-        aria-label="ساخت فروشگاه آنلاین در ایمچ"
+        aria-label="ساخت فروشگاه آنلاین در آیمچ"
         className="group block overflow-hidden rounded-lg border border-emphasis/25 bg-gradient-to-l from-emphasis/5 via-secondary/60 to-secondary/60 shadow-sm transition-all hover:border-emphasis/50 hover:shadow-md"
       >
         <div className="flex flex-col-reverse items-center gap-4 px-6 py-6 sm:flex-row sm:gap-6 sm:py-0">
@@ -49,7 +49,7 @@ export function RegisterBanner() {
               </p>
             </div>
             <p className="max-w-md text-xs leading-6 text-muted-foreground sm:text-sm">
-              محصولات خود را در ایمچ ثبت کنید و خریداران را به ویترین خود جذب کنید.
+              محصولات خود را در آیمچ ثبت کنید و خریداران را به ویترین خود جذب کنید.
             </p>
             <span className="inline-flex items-center gap-2 rounded-md bg-emphasis px-6 py-3 text-sm font-bold text-emphasis-foreground transition-colors group-hover:bg-emphasis-deep">
               {user ? 'ورود به پنل محصولات' : 'ثبت فروشگاه'}
@@ -60,7 +60,7 @@ export function RegisterBanner() {
           <div className="relative h-40 w-full shrink-0 sm:h-52 sm:w-80">
             <Image
               src="/images/register-banner.png"
-              alt="فروشگاه آنلاین ایمچ — ثبت محصولات و جذب خریداران عمده"
+              alt="فروشگاه آنلاین آیمچ — ثبت محصولات و جذب خریداران عمده"
               fill
               sizes="(max-width: 640px) 100vw, 320px"
               className="object-contain object-center drop-shadow-sm"

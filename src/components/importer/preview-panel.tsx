@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * پیش‌نمایش نتیجهٔ ایمپورت — دادهٔ واقعی خوانده‌شده از دیتابیس ایمچ
+ * پیش‌نمایش نتیجهٔ ایمپورت — دادهٔ واقعی خوانده‌شده از دیتابیس آیمچ
  * + عکس‌های لوکال دانلودشده (سرو شده از /uploads بک‌اند).
  */
 
@@ -78,14 +78,14 @@ export function PreviewPanel({ preview }: { preview: ImportPreview }) {
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span dir="ltr" className="font-mono">{user.phone}</span>
             <span>
-              ایمچ: <span dir="ltr" className="font-mono">@{user.userName}</span>
+              آیمچ: <span dir="ltr" className="font-mono">@{user.userName}</span>
             </span>
             {user.bUserName && (
               <span>
                 پاسکال: <span dir="ltr" className="font-mono">@{user.bUserName}</span>
               </span>
             )}
-            <span>ایمچ #{user.id.slice(-8)}</span>
+            <span>آیمچ #{user.id.slice(-8)}</span>
             <span>پاسکال #{(user.bUserId ?? 0).toLocaleString('fa-IR')}</span>
             <span>عضویت: {dateFa(user.createdAt)}</span>
             {profile?.address && <span>{profile.address}</span>}
@@ -171,7 +171,7 @@ export function PreviewPanel({ preview }: { preview: ImportPreview }) {
                   {r.reviewer.city && <span className="text-muted-foreground">{r.reviewer.city}</span>}
                   {r.reviewer.isStub && (
                     <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                      نویسندهٔ پاسکالی (user_for_b_comment — کاربر ایمچ نیست)
+                      نویسندهٔ پاسکالی (user_for_b_comment — کاربر آیمچ نیست)
                     </span>
                   )}
                   <span className="text-muted-foreground">{dateFa(r.createdAt)}</span>
