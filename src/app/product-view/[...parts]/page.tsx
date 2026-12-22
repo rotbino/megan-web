@@ -6,11 +6,13 @@ import {
   BadgeCheck,
   BookOpen,
   Eye,
+  EyeOff,
   Home,
   MapPin,
   Package,
   Phone,
   Store,
+  Trash2,
   User,
 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
@@ -43,6 +45,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { stockFa, toFa, priceFa, descToText } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { getCategoryTreeSSR, getRelatedProductsSSR } from '@/lib/mock/api';
 import { findCategoryPath } from '@/lib/categories';
 import { apiBase, joinUrl, serverPost } from '@/lib/api/client';
@@ -80,8 +83,10 @@ async function getProduct(id: number): Promise<Product | null> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
-      // ISR سبک: صفحه هر ۶۰ ثانیه بازتولید می‌شود (سرعت + تازگی)
-      next: { revalidate: 60 },
+      // ISR سبک: صفحه هر ۶۰ ثانیه بازتولید می‌شود (سرعت + تازگی)؛ تگ
+      // product-view:{id} هم هست تا حذف/«عدم نمایش» از سمت بک‌اند با وبهوک
+      // /api/revalidate فوراً ابطال شود (رفع «آگهیِ حذف‌شده هنوز فعال دیده می‌شد»)
+      next: { revalidate: 60, tags: [`product-view:${id}`] },
     });
     const json = (await res.json()) as { status: boolean; data: Record<string, unknown> };
     if (!json?.status || !json.data) return null;
@@ -150,6 +155,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       'آیمچ',
     ],
     alternates: { canonical },
+    // (۲۲-۱۲ سئو) آگهیِ حذف‌شده از ایندکس خارج می‌شود (noindex + follow تا
+    // اعتبار لینک‌هایش به محصولات مشابه نشت کند) ولی «عدم‌نمایش» موقت
+    // ایندکس را نگه می‌دارد تا با بازگشت آگهی، رتبه حفظ شده باشد
+    ...(product.status === 'deleted' ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
       description,
@@ -196,6 +205,13 @@ export default async function ProductViewPage({ params }: Props) {
   // توضیحات → متن سادهٔ چندخطی: <hr/> جداکنندهٔ خطوط پاسکال به خط نو می‌افتد
   // و تگ/موجودیت HTML دیگری در UI یا JSON-LD دیده نمی‌شود (خواستهٔ مالک ۱۴-۱۱)
   const plainDesc = descToText(product.description);
+
+  // (۲۲-۱۲ خواستهٔ مالک — سئو) آگهیِ پنهان/حذف‌شده: صفحه به‌جای ۴۰۴ زنده
+  // می‌ماند تا ورودیِ گوگل بنر توضیح + محصولات مشابه ببیند؛ تماس/چت/ذخیره
+  // بسته می‌شوند و کاربر به فروشندگان دیگر همان کالا هدایت می‌شود.
+  const isDeleted = product.status === 'deleted';
+  const isPaused = !isDeleted && product.ownerPaused === true;
+  const isHidden = isDeleted || isPaused;
 
   // ─── زنجیرهٔ کامل دسته از ریشهٔ درخت (خواستهٔ مالک ۱۷-۱۱) ───
   const catPath = catTree && product.v2Key ? findCategoryPath(catTree, product.v2Key) : null;
@@ -298,7 +314,9 @@ export default async function ProductViewPage({ params }: Props) {
   return (
     <>
       <Header backButton />
-      <ProductViewPing productId={product.id} />
+      {/* بازدید واقعی فقط برای آگهیِ فعال/در دسترس شمرده می‌شود (سمت بک‌اند
+          هم گارد دارد — اینجا فقط درخواست اضافه را هم نمی‌زنیم) */}
+      {!isHidden && <ProductViewPing productId={product.id} />}
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-6">
           {/* ─── نوار ناوبری بالا (بردکرامب) — عین پاسکال ─── */}
@@ -321,6 +339,54 @@ export default async function ProductViewPage({ params }: Props) {
             </span>
           </nav>
         </div>
+        {/* (۲۲-۱۲ خواستهٔ مالک — سئو) بنر حالت پنهان: ورودی گوگل به‌جای ۴۰۴
+            همین را می‌بیند و به فروشندگان دیگر همان کالا هدایت می‌شود؛
+            حذف‌شده از ایندکس بیرون می‌رود (noindex) و «عدم‌نمایش» موقت به
+            حساب آگهی می‌ماند (بازگشتِ بدون‌هزینهٔ رتبه) */}
+        {isHidden && (
+          <div className="mx-auto max-w-7xl px-4 pb-4 lg:px-6">
+            <div
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3',
+                isPaused ? 'border-amber-300 bg-amber-50/80' : 'border-red-200 bg-red-50/60',
+              )}
+            >
+              <div className="flex min-w-0 items-start gap-2.5">
+                {isPaused ? (
+                  <EyeOff size={18} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+                ) : (
+                  <Trash2 size={18} className="mt-0.5 shrink-0 text-red-600" aria-hidden />
+                )}
+                <div className="min-w-0">
+                  <p
+                    className={cn(
+                      'text-sm font-extrabold',
+                      isPaused ? 'text-amber-800' : 'text-red-700',
+                    )}
+                  >
+                    {isPaused
+                      ? 'این محصول فعلاً توسط فروشنده غیرفعال (عدم نمایش) شده است.'
+                      : 'این محصول توسط فروشنده حذف شده است.'}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {isPaused
+                      ? 'فروشنده این آگهی را موقتاً از آیمچ کنار گذاشته و فعلاً امکان استعلام و خرید از آن نیست.'
+                      : 'این آگهی دیگر فعال نیست و از نتایج بازار کنار رفته است.'}{' '}
+                    از محصولات مشابه و فروشندگان دیگر پایین همین صفحه بازدید کنید.
+                  </p>
+                </div>
+              </div>
+              <Button asChild size="sm" variant="outline" className="shrink-0 rounded-md text-xs">
+                <Link
+                  href={categoryHref(product.v2Key ?? product.subCategoryName)}
+                  title={`فهرست فروشندگان و آگهی‌های فعال ${product.v2LeafName ?? product.subCategoryName}`}
+                >
+                  فروشندگان دیگر {product.v2LeafName ?? product.subCategoryName}
+                </Link>
+              </Button>
+            </div>
+          </div>
+        )}
         <div
           className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 pb-6 lg:grid-cols-[1fr_360px] lg:px-6"
         >
@@ -370,12 +436,16 @@ export default async function ProductViewPage({ params }: Props) {
                   </p>
                   <div className="flex items-center gap-2">
                     <ShareButton url={productUrl} title={`فروش عمده ${product.productName} در ${city}`} />
-                    <SaveFollowButton
-                      variant="icon"
-                      targetType="product"
-                      targetId={product.id}
-                      suggestedFolderName={product.v2LeafName || product.subCategoryName || product.productName}
-                    />
+                    {/* ذخیره در پیگیری‌ها فقط برای آگهیِ فعال معنا دارد —
+                        آگهیِ حذف/«عدم‌نمایش»‌شده را نمی‌شود دنبال کرد */}
+                    {!isHidden && (
+                      <SaveFollowButton
+                        variant="icon"
+                        targetType="product"
+                        targetId={product.id}
+                        suggestedFolderName={product.v2LeafName || product.subCategoryName || product.productName}
+                      />
+                    )}
                   </div>
                 </div>
               </div>
@@ -409,23 +479,26 @@ export default async function ProductViewPage({ params }: Props) {
               </section>
             )}
 
-            {/* پرسش‌های متداول — محتوای واقعی هم‌گام با JSON-LD (سئو) */}
-            <section aria-labelledby="faq-title" className="rounded-md border bg-card p-5">
-              <h2 id="faq-title" className="mb-3 text-base font-bold">
-                پرسش‌های متداول خرید عمده {product.productName}
-              </h2>
-              <div className="divide-y divide-border/70">
-                {faqs.map((f) => (
-                  <details key={f.q} className="group py-3">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[13px] font-bold leading-6 marker:hidden">
-                      {f.q}
-                      <ArrowLeftIcon size={15} className="shrink-0 text-muted-foreground transition-transform group-open:-rotate-90" />
-                    </summary>
-                    <p className="mt-2 text-xs leading-6 text-muted-foreground">{f.a}</p>
-                  </details>
-                ))}
-              </div>
-            </section>
+            {/* پرسش‌های متداول — فقط آگهی‌های فعال (پاسخ‌ها به «تماس بگیرید»
+                اشاره دارند و برای آگهیِ پنهان گمراه‌کننده است؛ بنر جایگزین است) */}
+            {!isHidden && (
+              <section aria-labelledby="faq-title" className="rounded-md border bg-card p-5">
+                <h2 id="faq-title" className="mb-3 text-base font-bold">
+                  پرسش‌های متداول خرید عمده {product.productName}
+                </h2>
+                <div className="divide-y divide-border/70">
+                  {faqs.map((f) => (
+                    <details key={f.q} className="group py-3">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[13px] font-bold leading-6 marker:hidden">
+                        {f.q}
+                        <ArrowLeftIcon size={15} className="shrink-0 text-muted-foreground transition-transform group-open:-rotate-90" />
+                      </summary>
+                      <p className="mt-2 text-xs leading-6 text-muted-foreground">{f.a}</p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
           {/* سایدبار فروشنده */}
@@ -468,25 +541,28 @@ export default async function ProductViewPage({ params }: Props) {
                 </div>
               </div>
               <Separator className="my-4" />
-              {/* تماس + چت — افقی کنار هم؛ ارتفاع هر سه دکمهٔ کارت برابر h-11 (RULES.md §۱) */}
-              <div className="grid grid-cols-2 gap-2">
-                <PhoneReveal sellerName={sellerName} productId={product.id}>
-                  <Button className="h-11 w-full rounded-md text-sm font-medium">
-                    <Phone size={17} />
-                    {/* «تماس» (خواستهٔ مالک ۱۱-۱۱) — موبایل مستقیم تماس می‌گیرد،
-                        دسکتاپ شماره را نشان می‌دهد (منطق PhoneReveal) */}
-                    تماس
-                  </Button>
-                </PhoneReveal>
-                <ChatDialog
-                  productId={product.id}
-                  sellerUserName={product.seller.userName}
-                  sellerId={product.myuserId}
-                  sellerName={sellerName}
-                  productName={product.productName}
-                  className="h-11 w-full rounded-md text-sm font-medium"
-                />
-              </div>
+              {/* تماس + چت — فقط آگهیِ فعال؛ آگهیِ پنهان تماس نمی‌گیرد
+                  (فروشنده خودش آن را کنار گذاشته — بنر توضیحِ بالای صفحه) */}
+              {!isHidden && (
+                <div className="grid grid-cols-2 gap-2">
+                  <PhoneReveal sellerName={sellerName} productId={product.id}>
+                    <Button className="h-11 w-full rounded-md text-sm font-medium">
+                      <Phone size={17} />
+                      {/* «تماس» (خواستهٔ مالک ۱۱-۱۱) — موبایل مستقیم تماس می‌گیرد،
+                          دسکتاپ شماره را نشان می‌دهد (منطق PhoneReveal) */}
+                      تماس
+                    </Button>
+                  </PhoneReveal>
+                  <ChatDialog
+                    productId={product.id}
+                    sellerUserName={product.seller.userName}
+                    sellerId={product.myuserId}
+                    sellerName={sellerName}
+                    productName={product.productName}
+                    className="h-11 w-full rounded-md text-sm font-medium"
+                  />
+                </div>
+              )}
               {/* کاتالوگ کاربر (خواسته مالک ۱۰-۱۱ + بازنگری) — کاتالوگ همان
                   صفحهٔ پروفایل فروشنده است؛ صفحهٔ جداگانه‌ای وجود ندارد */}
               <Button asChild variant="outline" className="mt-2 h-11 w-full rounded-md">
@@ -549,14 +625,16 @@ export default async function ProductViewPage({ params }: Props) {
         <div className="h-[74px] nav-desktop:hidden" aria-hidden />
       </main>
 
-      {/* نوار فیکس چت/تماس موبایل — عین پاسکال (fix-send-message-wrapper) */}
-      <MobileContactBar
-        productId={product.id}
-        sellerUserName={product.seller.userName}
-        sellerId={product.myuserId}
-        sellerName={sellerName}
-        productName={product.productName}
-      />
+      {/* نوار فیکس چت/تماس موبایل — عین پاسکال؛ فقط آگهیِ فعال */}
+      {!isHidden && (
+        <MobileContactBar
+          productId={product.id}
+          sellerUserName={product.seller.userName}
+          sellerId={product.myuserId}
+          sellerName={sellerName}
+          productName={product.productName}
+        />
+      )}
 
       <Footer />
       <JsonLd
@@ -581,48 +659,60 @@ export default async function ProductViewPage({ params }: Props) {
           ],
         }}
       />
-      <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'Product',
-          name: product.productName,
-          description: plainDesc.slice(0, 300),
-          category: product.v2LeafName ?? product.subCategoryName,
-          image: product.photos.slice(0, 4).map(absoluteUrl),
-          url: `${SITE_URL}${productUrl}`,
-          sku: String(product.id),
-          // (۱۹-۱۲) فقط ویژگی‌های پرشده — هم‌گام با بخش دیدنی صفحه
-          additionalProperty:
-            attrRows.length > 0
-              ? attrRows.map((r) => ({ '@type': 'PropertyValue', name: r.label, value: r.value }))
-              : undefined,
-          offers: {
-            '@type': 'Offer',
-            priceCurrency: 'IRT',
-            price: product.minSalePrice ?? undefined,
-            availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      {/* (۲۲-۱۲ سئو) JSON-LD «محصول» فقط برای آگهی‌های فعال/«عدم‌نمایش»؛
+          حذف‌شده noindex است و نباید پیشنهادِ زنده ادعا کند. آگهیِ «عدم
+          نمایش» هم موقتاً ناموجود اعلام می‌شود (قاعدهٔ گوگل برای کالای موقتاً
+          تمام‌شده) تا خرده‌فروشِ ایندکس‌شده گمراه نشود */}
+      {!isDeleted && (
+        <JsonLd
+          data={{
+            '@context': 'https://schema.org',
+            '@type': 'Product',
+            name: product.productName,
+            description: plainDesc.slice(0, 300),
+            category: product.v2LeafName ?? product.subCategoryName,
+            image: product.photos.slice(0, 4).map(absoluteUrl),
             url: `${SITE_URL}${productUrl}`,
-            areaServed: `${city}، ${product.provinceName}`,
-            seller: {
-              '@type': 'Organization',
-              name: sellerName,
-              url: `${SITE_URL}/c/${product.seller.userName}`,
+            sku: String(product.id),
+            // (۱۹-۱۲) فقط ویژگی‌های پرشده — هم‌گام با بخش دیدنی صفحه
+            additionalProperty:
+              attrRows.length > 0
+                ? attrRows.map((r) => ({ '@type': 'PropertyValue', name: r.label, value: r.value }))
+                : undefined,
+            offers: {
+              '@type': 'Offer',
+              priceCurrency: 'IRT',
+              price: product.minSalePrice ?? undefined,
+              availability:
+                isPaused || product.stock <= 0
+                  ? 'https://schema.org/OutOfStock'
+                  : 'https://schema.org/InStock',
+              url: `${SITE_URL}${productUrl}`,
+              areaServed: `${city}، ${product.provinceName}`,
+              seller: {
+                '@type': 'Organization',
+                name: sellerName,
+                url: `${SITE_URL}/c/${product.seller.userName}`,
+              },
             },
-          },
-        }}
-      />
-      {/* پرسش‌های متداول — دقیقاً هم‌گام با بخش دیدنی صفحه (قانون سئو) */}
-      <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          mainEntity: faqs.map((f) => ({
-            '@type': 'Question',
-            name: f.q,
-            acceptedAnswer: { '@type': 'Answer', text: f.a },
-          })),
-        }}
-      />
+          }}
+        />
+      )}
+      {/* پرسش‌های متداول — دقیقاً هم‌گام با بخش دیدنی صفحه (قانون سئو)؛
+          آگهیِ پنهان بخشش هم نیست، JSON-LD هم نباشد (سازگاری دیدنی/داده) */}
+      {!isHidden && (
+        <JsonLd
+          data={{
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: faqs.map((f) => ({
+              '@type': 'Question',
+              name: f.q,
+              acceptedAnswer: { '@type': 'Answer', text: f.a },
+            })),
+          }}
+        />
+      )}
     </>
   );
 }

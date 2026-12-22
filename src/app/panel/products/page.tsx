@@ -12,6 +12,10 @@
  * بازدید و «به‌روزرسانی … پیش» حذف شدند؛ اگر قیمت از پنجرهٔ اعتبارش
  * گذشته باشد بج قابل‌کلیک «قیمت منقضی شده» می‌نشیند.
  * حذف = زیر دکمهٔ سه‌نقطه + دیالوگ تأیید + حذف نرم با حفظ سوابق.
+ * (۲۲-۱۲ خواستهٔ مالک) تب «حذف شده» حذف شد — حذف یعنی حذف؛ جایش تب
+ * «عدم نمایش» همیشه دیده می‌شود (حتی خالی) تا فروشنده بداند کالای
+ * موقتاً تمام‌شده کجاست و با یک کلیک برش گرداند. صفحهٔ عمومی آگهیِ
+ * حذف/«عدم‌نمایش»‌شده برای ورودی گوگل با بنر توضیح زنده می‌ماند (سئو).
  */
 
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -47,16 +51,19 @@ import { cn } from '@/lib/utils';
 import type { Product, ProductStatus } from '@/lib/types';
 import { productViewUrl } from '@/lib/product-url';
 
+// (۲۲-۱۲ خواستهٔ مالک) تب «حذف شده» حذف شد: آگهیِ حذف‌شده از نظر فروشنده
+// و بازار حذف است و دیدنش در پنل لازم نیست؛ جایش تب «عدم نمایش»
+// (بازگشت‌پذیر) همیشه رندر می‌شود.
 const TABS: { key: ProductStatus; label: string }[] = [
   { key: 'confirmed', label: 'تایید شده' },
   { key: 'pending', label: 'در انتظار تایید' },
-  { key: 'deleted', label: 'حذف شده' },
   { key: 'rejected', label: 'رد شده' },
 ];
 
 /** (۱۹-۱۱) تب «عدم نمایش» — شبه‌وضعیت جدا از status: آگهیِ پنهان‌شدهٔ موقتِ
  *  مالک (ownerPaused) در هیچ‌کدام از تب‌های وضعیت نیست و فقط همین‌جاست؛
- *  هر وقت خواست با «نمایش» برمی‌گرداند */
+ *  هر وقت خواست با «نمایش در سایت» برمی‌گرداند. (۲۲-۱۲) این تب همیشه
+ *  دیده می‌شود تا قابلیت کشف شود. */
 type TabKey = ProductStatus | 'paused';
 const PAUSED_LABEL = 'عدم نمایش';
 
@@ -68,7 +75,9 @@ const STATUS_LABEL: Record<ProductStatus, string> = {
 };
 
 function isTabKey(v: string | null): v is TabKey {
-  return v === 'confirmed' || v === 'pending' || v === 'rejected' || v === 'deleted' || v === 'paused';
+  // (۲۲-۱۲) 'deleted' دیگر تب نیست؛ لینک‌های قدیمی ?tab=deleted به تب
+  // پیش‌فرض می‌افتند
+  return v === 'confirmed' || v === 'pending' || v === 'rejected' || v === 'paused';
 }
 
 /** دکمهٔ سه‌نقطهٔ ردیف آگهی (خواسته مالک ۳-۱۱) — «حذف» زندگی‌اش اینجاست،
@@ -138,7 +147,9 @@ function RowMenu({
               className="flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-xs font-medium transition-colors hover:bg-secondary"
             >
               {paused ? <Eye size={14} /> : <EyeOff size={14} />}
-              {paused ? 'نمایش آگهی' : 'عدم نمایش آگهی'}
+              {/* (۲۲-۱۲ خواستهٔ مالک) واژهٔ گویا: «در سایت» تا معلوم شود
+                  پنهان‌سازی فقط از دید عمومی است، نه حذف */}
+              {paused ? 'نمایش در سایت' : 'عدم نمایش در سایت'}
             </button>
           )}
           {canDelete && (
@@ -201,8 +212,8 @@ function MyProductsPageInner() {
         onSuccess: () =>
           toast({
             description: visible
-              ? `آگهی «${p.productName}» دوباره نمایش داده می‌شود.`
-              : `آگهی «${p.productName}» از نمایش خارج شد — در تب «${PAUSED_LABEL}» است.`,
+              ? `آگهی «${p.productName}» دوباره در سایت نمایش داده می‌شود.`
+              : `آگهی «${p.productName}» موقتاً از سایت کنار رفت — در تب «${PAUSED_LABEL}» است.`,
           }),
         onError: (err: Error) => toast({ description: err.message, variant: 'destructive' }),
       },
@@ -225,13 +236,22 @@ function MyProductsPageInner() {
     count: data.items.filter((p) => p.status === key && !p.ownerPaused).length,
   }));
   const pausedCount = data.items.filter((p) => p.ownerPaused && p.status !== 'deleted').length;
+  // (۲۲-۱۲ خواستهٔ مالک) تب «عدم نمایش» همیشه رندر می‌شود (حتی خالی) تا
+  // جایگزینِ دیده‌شدنیِ تب «حذف شده» باشد و فروشنده راهِ کنارگذاشتن موقت
+  // آگهی را کشف کند؛ تب‌های وضعیت مثل قبل فقط وقتی پُرند دیده می‌شوند.
   const visibleTabs: Array<{ key: TabKey; label: string; count: number }> = [
     ...tabCounts.filter((t) => t.count > 0),
-    ...(pausedCount > 0 ? [{ key: 'paused' as const, label: PAUSED_LABEL, count: pausedCount }] : []),
+    { key: 'paused' as const, label: PAUSED_LABEL, count: pausedCount },
   ];
+  const liveCount = data.items.filter((p) => p.status !== 'deleted').length;
   const activeTab: TabKey = visibleTabs.some((t) => t.key === tab)
     ? tab
-    : (visibleTabs[0]?.key ?? 'confirmed');
+    : // آگهیِ زنده هست ولی تبِ فعلی خالی شد (مثلاً بعد از حذف آخرین مورد) →
+      // اولین تبِ پُر (حتی اگر «عدم نمایش» است)؛ هیچ آگهی‌ای نیست →
+      // تب «تایید شده» تا حالت خالی + دکمهٔ ثبت نمایش داده شود
+      liveCount > 0
+      ? (visibleTabs[0]?.key ?? 'confirmed')
+      : 'confirmed';
 
   const items =
     activeTab === 'paused'
@@ -367,8 +387,18 @@ function MyProductsPageInner() {
       {shown.length === 0 ? (
         <PanelEmptyState
           icon={ImageIcon}
-          title={activeTab === 'confirmed' ? 'محصول تایید شده ای ندارید.' : `موردی در «${activeTab === 'paused' ? PAUSED_LABEL : STATUS_LABEL[activeTab]}» ندارید.`}
-          hint="برای ثبت محصول جدید در آیمچ، از طریق دکمه ثبت محصول اقدام کنید."
+          title={
+            activeTab === 'paused'
+              ? `موردی در «${PAUSED_LABEL}» ندارید.`
+              : activeTab === 'confirmed'
+                ? 'محصول تایید شده ای ندارید.'
+                : `موردی در «${STATUS_LABEL[activeTab]}» ندارید.`
+          }
+          hint={
+            activeTab === 'paused'
+              ? 'کالایی را که موقتاً تمام شده یا نمی‌خواهید فعلاً در سایت دیده شود، از منوی ⋮ همان آگهی با «عدم نمایش در سایت» کنار بگذارید؛ هر وقت خواستید با یک کلیک برمی‌گردد.'
+              : 'برای ثبت محصول جدید در آیمچ، از طریق دکمه ثبت محصول اقدام کنید.'
+          }
           actionLabel="ثبت محصول"
           actionHref="/panel/products/new"
         />
@@ -587,7 +617,7 @@ function MyProductsPageInner() {
           deleteTarget &&
           remove.mutate(deleteTarget.id, {
             onSuccess: () => {
-              toast({ description: `آگهی «${deleteTarget.productName}» حذف شد — به تب «حذف شده» منتقل شد.` });
+              toast({ description: `آگهی «${deleteTarget.productName}» حذف شد.` });
               setDeleteTarget(null);
             },
             onError: (err: Error) => toast({ description: err.message, variant: 'destructive' }),
