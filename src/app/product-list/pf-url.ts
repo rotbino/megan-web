@@ -18,6 +18,7 @@
  */
 
 import type { CatalogV2List, CatalogV2Sort, CatalogV2Tree } from '@/lib/catalog-v2';
+import { canonicalNodeKey } from '@/lib/catalog-v2';
 import type { Province } from '@/lib/types';
 
 /** در هر صفحهٔ فهرست چند آگهی — عین PER_PAGE قبلی (این‌جا تعریف می‌شود تا
@@ -96,10 +97,12 @@ function numParam(raw: string | null): number | undefined {
  *  بعد ویژه‌ها (۲۱-۱۲ خواستهٔ مالک — قبلاً «جدیدترین» دیوار-گونه بود) */
 export const PF_DEFAULT_SORT: CatalogV2Sort = 'related';
 
-/** پارس کامل وضعیت از URL — رفتار عین نسخهٔ قبلی داخل کلاینت */
+/** پارس کامل وضعیت از URL — رفتار عین نسخهٔ قبلی داخل کلاینت
+ *  (۲۳-۱۲) کلید قدیمیِ جابه‌جاشده به کلید فعلی ترجمه می‌شود؛ سرور صفحه
+ *  اگر خودِ پارامتر قدیمی بود ۳۰۸ دائمی می‌زند تا اعتبار سئو منتقل شود */
 export function parsePfUrl(sp: URLSearchParams): PfUrlState {
   return {
-    nodeKey: sp.get('node') ?? 'all',
+    nodeKey: canonicalNodeKey(sp.get('node') ?? 'all'),
     provinceId: numParam(sp.get('province')),
     cityId: numParam(sp.get('city')),
     attrs: parseAttrsParam(sp.get('a')),

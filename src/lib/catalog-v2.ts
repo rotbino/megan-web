@@ -124,6 +124,20 @@ export function rootOf(nodeKey?: string | null): string | undefined {
   return nodeKey?.split('.')[0] || undefined;
 }
 
+/** (۲۳-۱۲) کلیدهای قدیمیِ جابه‌جاشده — موز/آناناس/انبه زیر «میوه‌های
+ *  استوایی» رفتند؛ قرینهٔ LEGACY_V2_KEY_ALIASES بک‌اند. هر URL ایندکس‌شده
+ *  یا بوکمارک قدیمی با ۳۰۸ دائمی به آدرس جدید می‌رسد تا اعتبار سئو منتقل شود */
+export const LEGACY_NODE_KEYS: Readonly<Record<string, string>> = {
+  'agri.fruit.banana': 'agri.fruit.tropical.banana',
+  'agri.fruit.mango': 'agri.fruit.tropical.mango',
+  'agri.fruit.pineapple': 'agri.fruit.tropical.pineapple',
+};
+
+/** کلید قدیمی → کلید فعلی (ناشناخته = خودش) */
+export function canonicalNodeKey(key: string): string {
+  return LEGACY_NODE_KEYS[key] ?? key;
+}
+
 /** گزینه‌های «شما کدام هستید؟» برای شاخهٔ فعال — بی‌شاخه = اجتماع کامل */
 export function sellerTypeOptionsOf(nodeKey?: string | null): readonly string[] {
   const root = rootOf(nodeKey);

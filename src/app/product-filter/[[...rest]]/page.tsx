@@ -2,6 +2,7 @@ import { permanentRedirect } from 'next/navigation';
 import { resolveCityByName } from '@/lib/city-resolver';
 import { getCategoryTreeSSR, resolveSlugSSR } from '@/lib/mock/api';
 import { findCategoryPath } from '@/lib/categories';
+import { canonicalNodeKey } from '@/lib/catalog-v2';
 
 /**
  * نگهبان /product-filter → /product-list (۱۹-۱۲ — بازگشت بازار به
@@ -109,6 +110,10 @@ export default async function ProductFilterLegacyRedirect({ params, searchParams
     const p = one(raw.page);
     if (p && NUM.test(p)) qp.set('page', p);
   }
+
+  // (۲۳-۱۲) کلید قدیمیِ جابه‌جاشده → مستقیم به آدرس جدید (بدون ۳۰۸ تودرتو)
+  const legacyNode = qp.get('node');
+  if (legacyNode) qp.set('node', canonicalNodeKey(legacyNode));
 
   const qs = qp.toString();
   permanentRedirect(qs ? `/product-list?${qs}` : '/product-list');

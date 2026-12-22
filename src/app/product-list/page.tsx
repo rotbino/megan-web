@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { permanentRedirect } from 'next/navigation';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import { ProductFilterClient } from './product-filter-client';
@@ -8,7 +9,7 @@ import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_PER_PAGE, PF_AT
 import { cachedList } from './pf-server-cache';
 import { serverPost } from '@/lib/api/client';
 import { getProvincesSSR } from '@/lib/mock/api';
-import { chainOf } from '@/lib/catalog-v2';
+import { canonicalNodeKey, chainOf } from '@/lib/catalog-v2';
 import type { CatalogV2List, CatalogV2Tree } from '@/lib/catalog-v2';
 
 /**
@@ -150,7 +151,15 @@ export default async function ProductFilterPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   // URL → فیلترها — همان پارسی که کلاینت انجام می‌دهد (منبع واحد pf-url)
-  const state = parsePfUrl(spFromRaw(await searchParams));
+  const rawSp = spFromRaw(await searchParams);
+  const state = parsePfUrl(rawSp);
+
+  // (۲۳-۱۲) کلید قدیمیِ جابه‌جاشده (موز/آناناس/انبه → «میوه‌های استوایی») —
+  // ۳۰۸ دائمی به آدرس جدید؛ اعتبار سئوی URLهای ایندکس‌شده منتقل می‌شود
+  const rawNode = rawSp.get('node');
+  if (rawNode && canonicalNodeKey(rawNode) !== rawNode) {
+    permanentRedirect(pfCanonicalUrl(state));
+  }
 
   // پیش‌واکش موازی — هیچ‌کدام دیگری را بلاک نمی‌کند و خطای هرکدام «بدون seed» یعنی افتاد to کلاینت
   const filters = pfFilters(state, PF_PER_PAGE);
