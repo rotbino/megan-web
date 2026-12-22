@@ -15,7 +15,7 @@
  *  - بخش ویژگی‌ها موقتاً خاموش است — بعداً بهتر پیاده می‌شود.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -24,7 +24,6 @@ import {
   ImageIcon,
   ImagePlus,
   PartyPopper,
-  Plus,
   RotateCcw,
   Trash2,
   TrendingUp,
@@ -43,7 +42,7 @@ import { ProductStepper } from '@/components/panel/product-form/stepper';
 import { CategoryCascade } from '@/components/panel/product-form/category-cascade';
 import { PanelCard } from '@/components/panel/panel-parts';
 import { UnitInput } from '@/components/shared/unit-input';
-import { PRODUCT_FEATURE_KEYS } from '@/lib/mock/data';
+import { attrActive } from '@/lib/catalog-v2';
 import { optimizeProductImage } from '@/lib/image-optimize';
 import { toFa } from '@/lib/format';
 import { cn, scrollPanelTop, stripBrandWord } from '@/lib/utils';
@@ -52,11 +51,6 @@ import type { Category, ProductFeature } from '@/lib/types';
 // ─── ورودی عددی — از این پس همه‌جا UnitInput (وسط‌چین + بادکنک تبدیل واحد) ──
 
 const num = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
-
-/** بخش ویژگی‌های ساخت‌یافتهٔ دسته (دور ۴): مرحلهٔ ۶ «ویژگی‌های کالا» از
- *  اتریبیوت‌های تاکسونومی v2 همان دسته می‌آید (مثل برنج: کشور/نوع/برند)؛
- *  ویژگی‌های آزاد قدیمی (PRODUCT_FEATURE_KEYS) کنار گذاشته شد. */
-const FEATURES_STEP_ENABLED = false;
 
 interface Draft {
   path: Category[];
@@ -130,6 +124,31 @@ export default function RegisterProductPage() {
   const [dragOn, setDragOn] = useState(false);
 
   const { data: cities } = useCities(num(draft.provinceId) || undefined);
+
+  // ─── ویژگی‌های تعریف‌شدهٔ دستهٔ فعلی (دور ۴) ───
+  // (۲۱-۱۲) هوک‌ها همیشه قبل از هر early-return — قبلاً این بلوک زیر
+  // returnهای done/capacityFull بود؛ با setDone(true) بعد از ثبت موفق،
+  // تعداد هوک‌های رندر عوض می‌شد و React کرش می‌کرد («This page couldn't
+  //  load» به‌جای صفحهٔ موفقیت — ریشهٔ «آگهی ثبت نمیشه» مالک؛ محصول در
+  // دیتابیس ساخته می‌شد ولی UI کرش می‌کرد و کاربر شکست را می‌دید)
+  const leaf = draft.leaf;
+  const leafAttrs = useLeafAttrs(draft?.leaf?.key ?? draft?.leaf?.slug);
+  /** ورودی برند آزاد فقط وقتی می‌ماند که دسته برند-اتریبیوتی نداشته باشد (مثل برنج) */
+  const hasBrandAttr = leafAttrs.some((a) => a.key === 'brand');
+  /** انتخاب‌های فعلی ویژگی‌ها (برچسب گزینه یا متن آزاد) — برای پیش‌نمایشِ مرحلهٔ
+   *  تأیید: همان فیلتر فعال فرم (گزینه‌های وابسته + بخش‌های strict سر باغ/سلف) */
+  const attrSelection = useMemo(() => {
+    const out: Record<string, string[]> = {};
+    for (const a of leafAttrs) {
+      const raw = draft.features.find((x) => (x.key === a.key || x.key === a.label) && x.value?.trim())?.value;
+      if (raw) out[a.key] = [raw];
+    }
+    return out;
+  }, [leafAttrs, draft.features]);
+  const previewAttrs = useMemo(
+    () => leafAttrs.filter((a) => attrActive(a, attrSelection)),
+    [leafAttrs, attrSelection],
+  );
 
   // ─── پیش‌پر کردن استان/شهر از پروفایل کاربر (خواسته مالک) ───
   // الگوی تنظیم state هنگام رندر (مثل فرم ویرایش پروفایل) — فقط وقتی
@@ -291,9 +310,6 @@ export default function RegisterProductPage() {
     })();
   };
 
-  const featureOptions = (currentKey: string) =>
-    PRODUCT_FEATURE_KEYS.filter((k) => k === currentKey || !draft.features.some((f) => f.key === k));
-
   const descLen = draft.description.trim().length;
 
   // ─── ظرفیت تکمیل — مودال «امکان ثبت محصول جدید را ندارید!» ───
@@ -382,14 +398,13 @@ export default function RegisterProductPage() {
     );
   }
 
-  const leaf = draft.leaf;
-  /** ویژگی‌های تعریف‌شدهٔ دستهٔ فعلی (دور ۴) — ورودی برند آزاد فقط وقتی
-   *  می‌ماند که دسته برند-اتریبیوتی نداشته باشد (مثل برنج) */
-  const leafAttrs = useLeafAttrs(draft?.leaf?.key ?? draft?.leaf?.slug);
-  const hasBrandAttr = leafAttrs.some((a) => a.key === 'brand');
   // خطای ولیدیشن مرحله — derived: به محض اصلاح ورودی همان لحظه پاک می‌شود
   // (خواسته مالک ۳-۱۱)؛ error فقط پیام‌های لحظه‌ای (مثل رد تصویر) است
   const shownStepError = attempted ? stepError(step) : null;
+  // مبدأ بار برای پیش‌نمایش مرحلهٔ تأیید (۲۱-۱۲)
+  const provinceName = (provinces ?? []).find((p) => String(p.id) === draft.provinceId)?.name;
+  const cityName = (cities ?? []).find((c) => String(c.id) === draft.cityId)?.name;
+  const originLabel = [provinceName, cityName].filter(Boolean).join(' / ') || 'نامشخص';
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -656,7 +671,8 @@ export default function RegisterProductPage() {
         </PanelCard>
       )}
 
-      {/* ─── مرحله ۷: تایید نهایی ─── */}
+      {/* ─── مرحله ۷: تایید نهایی — پیش‌نمایش کامل (خواستهٔ مالک ۲۱-۱۲: «هم
+      مشخصات آگهی رو نشون بده و هم ویژگیهای کامل رو»)؛ ست‌نشده = «نامشخص» ─── */}
       {step === 6 && (
         <PanelCard className="space-y-4">
           {/* عنوان نهایی آگهی — برند به انتهایش چسبیده (خواسته مالک ۲-۱۱ دور ۱۸) */}
@@ -664,6 +680,9 @@ export default function RegisterProductPage() {
             <p className="text-[11px] text-muted-foreground">عنوان آگهی شما:</p>
             <p className="mt-0.5 text-sm font-extrabold">
               {[leaf?.categoryName, draft.productType.trim(), stripBrandWord(draft.brand)].filter(Boolean).join(' ')}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {[...draft.path.map((c) => c.categoryName), leaf?.categoryName].filter(Boolean).join(' ‹ ')}
             </p>
           </div>
 
@@ -687,99 +706,110 @@ export default function RegisterProductPage() {
             </div>
           </div>
 
-          {/* بخش ویژگی‌ها موقتاً خاموش (خواسته مالک ۳-۱۱) — کاربر ویژگی‌ها را در
-              توضیحات می‌نویسد؛ بعداً تجربهٔ بهتر (مثلاً ویژگی‌های ساختاریافتهٔ دسته)
-              پیاده می‌شود. برای فعال‌سازی: FEATURES_STEP_ENABLED = true */}
-          {FEATURES_STEP_ENABLED && (
-            <>
-              <p className="text-sm leading-6 text-muted-foreground">
-                ویژگی‌های محصول خود را با انتخاب «ویژگی» و نوشتن توضیح آن ثبت کنید — مثل: بسته‌بندی / کیسه ۵۰ کیلویی.
-                (اختیاری است — تا {toFa(PRODUCT_FEATURE_KEYS.length)} ویژگی می‌توانید اضافه کنید.)
-              </p>
+          {/* مشخصات آگهی — خواستهٔ مالک ۲۱-۱۲: مشخصات هم در پیش‌نمایش کامل دیده شود */}
+          <div className="space-y-1.5 rounded-md border bg-secondary/40 p-3">
+            <p className="text-[12.5px] font-extrabold">مشخصات آگهی</p>
+            <div className="flex items-start justify-between gap-3 text-[11.5px]">
+              <span className="shrink-0 text-muted-foreground">مبدأ بار</span>
+              <span className="text-end font-bold">{originLabel}</span>
+            </div>
+            <div className="flex items-start justify-between gap-3 text-[11.5px]">
+              <span className="shrink-0 text-muted-foreground">واحد فروش</span>
+              <span className="font-bold">{leaf?.unit ?? 'کیلوگرم'}</span>
+            </div>
+            <div className="flex items-start justify-between gap-3 text-[11.5px]">
+              <span className="shrink-0 text-muted-foreground">توضیحات</span>
+              <span className="line-clamp-2 max-w-[72%] text-end font-medium" title={draft.description}>
+                {draft.description.trim() || 'نامشخص'}
+              </span>
+            </div>
+          </div>
 
-              {draft.features.length === 0 && (
-                <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
-                  هنوز ویژگی‌ای اضافه نشده است (اختیاری).
-                </div>
+          {/* ── شرایط معامله (دور ۵/۷) — چیپ‌های چیزی که کاربر ست کرده ── */}
+          {(draft.trade.sellerType ||
+            (draft.trade.paymentTypes?.length ?? 0) > 0 ||
+            draft.trade.hasAnalysis ||
+            draft.trade.shipping ||
+            draft.trade.commissionSale) && (
+            <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+              {draft.trade.sellerType && (
+                <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">{draft.trade.sellerType}</span>
               )}
-
-              {draft.features.map((f, i) => (
-                <div key={i} className="grid gap-2 sm:grid-cols-[220px_1fr_auto]">
-                  <Select
-                    value={f.key}
-                    onValueChange={(v) => {
-                      const features = [...draft.features];
-                      features[i] = { ...features[i], key: v };
-                      patch({ features });
-                    }}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="یک مورد را انتخاب کنید" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {featureOptions(f.key).map((k) => (
-                        <SelectItem key={k} value={k}>
-                          {k}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    value={f.value}
-                    onChange={(e) => {
-                      const features = [...draft.features];
-                      features[i] = { ...features[i], value: e.target.value };
-                      patch({ features });
-                    }}
-                    placeholder="توضیحات"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="حذف جزئیات"
-                    className="text-red-500 hover:bg-red-50 hover:text-red-600"
-                    onClick={() => patch({ features: draft.features.filter((_, j) => j !== i) })}
-                  >
-                    <Trash2 size={16} />
-                  </Button>
-                </div>
-              ))}
-
-              {draft.features.length < PRODUCT_FEATURE_KEYS.length && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full rounded-md border-dashed"
-                  onClick={() => patch({ features: [...draft.features, { key: '', value: '' }] })}
-                >
-                  <Plus size={15} /> افزودن ویژگی بیشتر
-                  <span className="text-[10px] font-normal text-muted-foreground">
-                    ({toFa(draft.features.length)} از {toFa(PRODUCT_FEATURE_KEYS.length)})
-                  </span>
-                </Button>
+              {(draft.trade.paymentTypes?.length ?? 0) > 0 && (
+                <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">
+                  {draft.trade.paymentTypes?.join('، ')}
+                </span>
               )}
-            </>
+              {draft.trade.hasAnalysis && (
+                <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">گواهی/آنالیز: دارد</span>
+              )}
+              {draft.trade.shipping && (
+                <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">
+                  ارسال بار به محل خریدار{draft.trade.shippingPayer ? ` (هزینه با ${draft.trade.shippingPayer})` : ''}
+                </span>
+              )}
+              {draft.trade.commissionSale && (
+                <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">فروش حق‌العمل‌کاری</span>
+              )}
+            </div>
           )}
 
-          {/* ── (دور ۵/۷) شرایط معامله و ویژگی‌های کالا (دور ۴) — حالا مرحلهٔ مستقل
-              «ویژگی‌ها» (مرحلهٔ ۶) قبل از تأیید نهایی است؛ اینجا فقط خلاصه نشان
-              داده می‌شود — تعداد ویژگی‌های ست‌شده و شرایط معامله ── */}
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
-            <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">
-              ویژگی‌های ست‌شده: <b className="font-num">{toFa(draft.features.length)}</b>
-            </span>
-            {draft.trade.sellerType && (
-              <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">
-                {draft.trade.sellerType}
+          {/* ── ویژگی‌های کامل کالا (خواستهٔ مالک ۲۱-۱۲) — همهٔ ویژگی‌های فعالِ همین
+              دسته، ست‌شده و ست‌نشده؛ بخش‌بندی‌شده بر سرتیتر بخش‌ها مثل خود فرم؛
+              عددی با واحد؛ ست‌نشده = «نامشخص» ── */}
+          <div className="rounded-md border p-3">
+            <p className="flex items-center justify-between text-[12.5px] font-extrabold">
+              <span>ویژگی‌های کالا</span>
+              <span className="text-[10.5px] font-normal text-muted-foreground">
+                {toFa(draft.features.filter((f) => f.key && f.value.trim()).length)} از {toFa(previewAttrs.length)} تکمیل شده
               </span>
-            )}
-            {(draft.trade.paymentTypes?.length ?? 0) > 0 && (
-              <span className="rounded-full bg-secondary/60 px-3 py-1 font-bold">
-                {draft.trade.paymentTypes?.join('، ')}
-              </span>
+            </p>
+            {previewAttrs.length === 0 ? (
+              <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+                دستهٔ انتخابی ویژگی ساخت‌یافته ندارد — نکات مهم را در توضیحات نوشته‌اید.
+              </p>
+            ) : (
+              <div className="mt-2 divide-y divide-border/70">
+                {previewAttrs.map((attr, i) => {
+                  const prevGroup = i > 0 ? previewAttrs[i - 1].group : undefined;
+                  const showGroupHeader = attr.group && attr.group !== prevGroup;
+                  const raw = draft.features
+                    .find((x) => (x.key === attr.key || x.key === attr.label) && x.value?.trim())
+                    ?.value?.trim();
+                  return (
+                    <Fragment key={attr.key}>
+                      {showGroupHeader && (
+                        <p className="bg-secondary/60 px-2 py-1 text-[11px] font-extrabold text-foreground/75">
+                          {attr.group}
+                        </p>
+                      )}
+                      <div className="flex items-start justify-between gap-3 py-1.5">
+                        <span className="shrink-0 text-[11.5px] text-muted-foreground">
+                          {attr.label}
+                          {attr.unit && <span className="text-[10px]"> ({attr.unit})</span>}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-end text-[11.5px]',
+                            raw ? 'font-bold text-foreground' : 'text-muted-foreground/60',
+                          )}
+                        >
+                          {raw ?? 'نامشخص'}
+                        </span>
+                      </div>
+                    </Fragment>
+                  );
+                })}
+              </div>
             )}
           </div>
+
+          {/* همهٔ مشخصات بالا + مقادیر تکمیل‌شدهٔ ویژگی‌ها با «ثبت نهایی» ذخیره
+              می‌شود؛ «نامشخص» = خالی می‌ماند (خلأ داده — مقدار جعلی نمی‌سازیم) */}
+          <p className="text-[10.5px] leading-5 text-muted-foreground">
+            با «ثبت نهایی» همهٔ مشخصات بالا و مقادیر تکمیل‌شدهٔ ویژگی‌ها ذخیره می‌شود؛ ویژگی‌های «نامشخص» خالی می‌مانند و
+            بعداً از «ویرایش آگهی» قابل تکمیل‌اند.
+          </p>
         </PanelCard>
       )}
 
