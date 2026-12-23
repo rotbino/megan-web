@@ -942,7 +942,7 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
             className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-[12px] font-bold text-primary-foreground transition-colors hover:bg-primary-deep"
           >
             فیلتر پیشرفته
-            <ChevronDown size={13} className="size-3.5 -rotate-90 shrink-0" aria-hidden />
+            <ChevronDown size={13} className="size-3.5 rotate-90 shrink-0" aria-hidden />
           </Link>
           <p className="text-[10px] leading-5 text-muted-foreground/80">
             فروشنده‌ای؟{' '}

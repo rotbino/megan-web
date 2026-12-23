@@ -46,6 +46,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${BASE}/`, changeFrequency: 'daily', priority: 1 },
     { url: `${BASE}/product-list`, changeFrequency: 'hourly', priority: 0.9 },
+    // (۲۳-۱۲ معماری دو-صفحه‌ای) فیلتر پیشرفته کنار لیست ساده — هر دو
+    // صفحهٔ اصلی بازار با کنونیکال جدا و محتوای متفاوت (ویژگی‌های تخصصی)
+    { url: `${BASE}/product-filter`, changeFrequency: 'hourly', priority: 0.85 },
     { url: `${BASE}/buyAd-requests`, changeFrequency: 'hourly', priority: 0.8 },
     { url: `${BASE}/searches`, changeFrequency: 'hourly', priority: 0.8 },
     { url: `${BASE}/help`, changeFrequency: 'monthly', priority: 0.6 },
@@ -93,11 +96,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const sellerNames = [...new Set(productItems.map((p) => p.seller?.userName).filter((x): x is string => Boolean(x)))];
 
   // (۲۶-۱۱) صفحات دسته = کلیدهای v2؛ وزن = شمار آگهی گره
-  const categoryPages: MetadataRoute.Sitemap = flatTaxonomy.map((c) => ({
-    url: `${BASE}/product-list?node=${encodeURIComponent(c.key ?? c.slug)}`,
-    changeFrequency: 'daily' as const,
-    priority: (c.count ?? 0) > 1000 ? 0.8 : 0.6,
-  }));
+  // (۲۳-۱۲ دو-صفحه‌ای) هر دسته در هر دو صفحهٔ بازار: لیست ساده و فیلتر
+  // پیشرفته (URLهای جدا با کنونیکال جدا — گوگل هر دو تجربه را می‌بیند)
+  const categoryPages: MetadataRoute.Sitemap = flatTaxonomy.flatMap((c) => [
+    {
+      url: `${BASE}/product-list?node=${encodeURIComponent(c.key ?? c.slug)}`,
+      changeFrequency: 'daily' as const,
+      priority: (c.count ?? 0) > 1000 ? 0.8 : 0.6,
+    },
+    {
+      url: `${BASE}/product-filter?node=${encodeURIComponent(c.key ?? c.slug)}`,
+      changeFrequency: 'daily' as const,
+      priority: (c.count ?? 0) > 1000 ? 0.7 : 0.5,
+    },
+  ]);
 
   // (۲۱-۱۲) URL رسمی کنونیکال — عنوان/گروه/نوع/id (منبع واحد با خود صفحه)
   const productPages: MetadataRoute.Sitemap = productItems.map((p) => ({
@@ -153,11 +165,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...seedCores,
     ...new Set(universe.map((p) => p.core).filter((c) => !seedCores.has(c))),
   ];
-  const searchPages: MetadataRoute.Sitemap = searchCores.map((q) => ({
-    url: `${BASE}/product-list?q=${encodeURIComponent(q)}`,
-    changeFrequency: 'daily' as const,
-    priority: 0.7,
-  }));
+  const searchPages: MetadataRoute.Sitemap = searchCores.flatMap((q) => [
+    {
+      url: `${BASE}/product-list?q=${encodeURIComponent(q)}`,
+      changeFrequency: 'daily' as const,
+      priority: 0.7,
+    },
+    // (۲۳-۱۲ دو-صفحه‌ای) همان جستجو در فیلتر پیشرفته — نتایج با فیلترهای
+    // تخصصی؛ برای عبارت‌های پرمخاطب عمده یکی از بهترین فرودهاست
+    {
+      url: `${BASE}/product-filter?q=${encodeURIComponent(q)}`,
+      changeFrequency: 'daily' as const,
+      priority: 0.6,
+    },
+  ]);
 
   return [...staticPages, ...searchPages, ...cityMarketPages, ...cityCategoryPages, ...categoryPages, ...productPages, ...profilePages];
 }
