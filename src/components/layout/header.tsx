@@ -87,9 +87,9 @@ export function Header({
   // عبارت فعال از URL خوانده می‌شود؛ حذف چیپ جستجو/«حذف همهٔ فیلترها» که
   // به /product-list برمی‌گردد، جعبه را همان لحظه خالی می‌کند.
   const routeTerm = useMemo(() => {
-    // (۱۹-۱۲) بازار در /product-list است — عبارت فعال از ?q= همان صفحه
-    // آینه می‌شود (روت‌های کهنهٔ مسیر-محور و /product-filter با ۳۰۸ می‌آیند)
-    if (!pathname?.startsWith('/product-list')) return '';
+    // (۲۳-۱۲) بازار دو صفحهٔ مساوی دارد: لیست ساده /product-list و فیلتر
+    // پیشرفته /product-filter — عبارت فعال از ?q= همان صفحه آینه می‌شود
+    if (!pathname?.startsWith('/product-list') && !pathname?.startsWith('/product-filter')) return '';
     try {
       return new URLSearchParams(window.location.search).get('q') ?? '';
     } catch {

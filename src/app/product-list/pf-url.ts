@@ -154,13 +154,22 @@ export function pfFiltersKey(state: PfFiltersSource, perPage = PF_PER_PAGE): str
   return JSON.stringify(pfFilters(state, perPage));
 }
 
+/** (۲۳-۱۲ بازگشت معماری دو-صفحه‌ای — خواستهٔ مالک) ریشهٔ صفحه‌ای که فیلترها
+ *  رویش ساخته می‌شود: '/product-filter' (فیلتر پیشرفتهٔ کامل با ویژگی‌های
+ *  کالا) یا '/product-list' (لیست سادهٔ سریع: درخت + استان/شهر + جستجو).
+ *  پیش‌فرض '/product-filter' نگه داشته شد تا کنونیکال‌های ؟a= قدیمیِ
+ *  ایندکس‌شده به فیلتر پیشرفته برسند (آگهی‌های با اتریبیوت همان‌جا معنی
+ *  دارند). */
+export const PF_BASE = '/product-filter';
+
 /**
  * URL تمیز و لینک‌پذیر از وضعیت فیلترها — منبع واحد کنونیکال/نمایش
  * (۱۵-۱۲ دور ۲): سرور برای canonical metadata و کلاینت برای replaceState
  * از همین می‌سازند تا URL نوار آدرس همیشه عین کنونیکال باشد؛ «page»
  * (عمق اسکرول بی‌نهایت) و «sort=پیش‌فرض» در آن نوشته نمی‌شوند.
+ * (۲۳-۱۲) پایه با PF_BASE پارامتری می‌شود (ببین بالا).
  */
-export function pfCanonicalUrl(state: PfFiltersSource): string {
+export function pfCanonicalUrl(state: PfFiltersSource, base = PF_BASE): string {
   const qp = new URLSearchParams();
   if (state.nodeKey !== 'all') qp.set('node', state.nodeKey);
   if (state.provinceId) qp.set('province', String(state.provinceId));
@@ -180,5 +189,5 @@ export function pfCanonicalUrl(state: PfFiltersSource): string {
   const attrEntries = Object.entries(state.attrs).filter(([, v]) => v.length > 0);
   if (attrEntries.length) qp.set('a', attrEntries.map(([k, v]) => `${k}:${v.join('|')}`).join(','));
   const qs = qp.toString();
-  return qs ? `/product-list?${qs}` : '/product-list';
+  return qs ? `${base}?${qs}` : base;
 }

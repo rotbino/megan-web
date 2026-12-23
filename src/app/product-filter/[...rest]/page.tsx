@@ -5,24 +5,20 @@ import { findCategoryPath } from '@/lib/categories';
 import { canonicalNodeKey } from '@/lib/catalog-v2';
 
 /**
- * نگهبان /product-filter → /product-list (۱۹-۱۲ — بازگشت بازار به
- * product-list، خواستهٔ مالک: «فعلا برای فیلتر زوده؛ لیست کافی است»).
- * این روت دیگر صفحهٔ رسمی بازار نیست؛ هر URL ایندکس‌شده/بوکمارک‌شدهٔ
- * دوران فیلتر (۱۵-۱۲ تا ۱۹-۱۲) با ۳۰۸ دائمی و حفظ کامل پارامترها به
- * همان حالت در /product-list می‌رسد و اعتبار سئو هم منتقل می‌شود:
+ * نگهبان URLهای قدیمیِ مسیر-محور /product-filter/* (از دوران فیلتر
+ * ۱۵-۱۲ تا ۱۹-۱۲؛ ۲۳-۱۲ فیلتر پیشرفته دوباره روت اصلی این مسیر شد) —
+ * الگوهای قدیمی سئو را با ۳۰۸ دائمی و حفظ کامل پارامترها به فرم
+ * استاندارد کنونی «/product-filter?qs» می‌رساند:
  *
- *   /product-filter                  → /product-list
- *   /product-filter?node=food       → /product-list?node=food
- *   /product-filter?q=برنج&city=8    → /product-list?q=برنج&city=8
- *   /product-filter/search/{q}/{شهر} → /product-list?q=…&city&province
- *   /product-filter/category/{slug}  → /product-list?node={کلید v2}
- *   /product-filter/2                → /product-list?page=2
+ *   /product-filter/search/{q}                   → /product-filter?q={q}
+ *   /product-filter/search/{q}/{شهر}             → /product-filter?q=…&city&province
+ *   /product-filter/category/{slug}              → /product-filter?node={کلید v2}
+ *   /product-filter/2                            → /product-filter?page=2
  *
- * پارامترهای قالب جدید (node/q/sort/a/pmin/…) همه حمل می‌شوند؛ پل قدیمی
- * ?s= هم به q ترجمه می‌شود. الگوی ناشناخته → /product-list ساده، نه 404.
- * کد کامل صفحهٔ فیلتر (فاست‌ها، شیت موبایل و…) در src/app/product-list/
- * حفظ شده و با PF_ATTR_FACETS (pf-url.ts) هر وقت دادهٔ فروشندگان کامل
- * شد دوباره روشن می‌شود.
+ * پارامترهای قالب جدید (node/q/sort/a/pmin/…) عین خودشان حمل می‌شوند؛
+ * پل قدیمی ?s= هم به q ترجمه می‌شود. الگوی ناشناخته → /product-filter
+ * ساده، نه 404. خودِ /product-filter (بدون سگمنت) را page.tsx کنار همین
+ * فایل جواب می‌دهد؛ این نگهبان فقط سگمنت‌دارها را می‌گیرد.
  */
 
 interface Props {
@@ -116,5 +112,5 @@ export default async function ProductFilterLegacyRedirect({ params, searchParams
   if (legacyNode) qp.set('node', canonicalNodeKey(legacyNode));
 
   const qs = qp.toString();
-  permanentRedirect(qs ? `/product-list?${qs}` : '/product-list');
+  permanentRedirect(qs ? `/product-filter?${qs}` : '/product-filter');
 }

@@ -5,7 +5,7 @@ import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import { ProductFilterClient } from './product-filter-client';
 import { CatalogCardSkeleton } from './product-filter-parts';
-import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_PER_PAGE, PF_ATTR_FACETS, type PfSsr } from './pf-url';
+import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_PER_PAGE, type PfSsr } from './pf-url';
 import { cachedList } from './pf-server-cache';
 import { serverPost } from '@/lib/api/client';
 import { getProvincesSSR } from '@/lib/mock/api';
@@ -13,40 +13,25 @@ import { canonicalNodeKey, chainOf } from '@/lib/catalog-v2';
 import type { CatalogV2List, CatalogV2Tree } from '@/lib/catalog-v2';
 
 /**
- * صفحهٔ بازار عمده — /product-list (کد «تامینان» ۲۸-۱۱؛ ۱۹-۱۲ به
- * /product-list برگشت، خواستهٔ مالک): مغزِ جستجوی سایت.
+ * صفحهٔ بازار عمده — /product-list (۲۳-۱۲ بازگشت معماری دو-صفحه‌ای،
+ * خواستهٔ مالک: «کاربران فعال هنوز ویژگی‌های کالا را وارد نکرده‌اند؛
+ * صفحهٔ سادهٔ سریعِ قبلی برگردد — فقط درخت دسته + استان/شهر + قیمت +
+ * جستجو — و فیلترهای تخصصی به /product-filter برود با لینک "فیلتر
+ * پیشرفته"؛ هر وقت فروشندگان ویژگی‌ها را پر کردند تجربهٔ کامل فعال
+ * می‌شود»). این همان اسکلت سریع امروز (seed SSR + کش + اسکرول
+ * بی‌نهایت) است که ProductFilterClient با simple={true} فقط
+ * بخش‌های عمومی را نشان می‌دهد:
  *
- *  • دیتا: کاتالوگ عمومی v2 (catalog/v2) — آگهی‌های confirmed روی درخت
- *    عمیق جدید (تا خودِ کالا) با فیلتر استان/شهر/جستجو/ویژگی‌های تخصصی
- *    هر دسته (ارث‌بری سطح‌دار)/بازهٔ قیمت/بازهٔ حجم خرید/۵ سورت + شمارش
- *    زندهٔ گزینه‌ها (فاست) از سرور؛
- *  • (۱۹-۱۲ — بازگشت به /product-list، خواستهٔ مالک: «فعلا لیست کافی
- *    است؛ فیلتر برای وقتی ویژگی‌ها پر شد») این کد حالا در /product-list
- *    زندگی می‌کند: روت‌های قدیمیِ مسیر-محور (category/*، search/*، /2)
- *    با ۳۰۸ به /product-list?qs می‌رسند (نگهبان [...rest]) و /product-filter
- *    هم با ۳۰۸ به همین‌جا می‌آید (نگهبان خودش). فاست‌های ویژگی موقتاً
- *    خاموش‌اند (PF_ATTR_FACETS) و کد فیلتر برای آینده حفظ شده. کنونیکال
- *    هر URL خودش است (pfCanonicalUrl).
+ *  • سایدبار دسکتاپ/فرم موبایل: دسته‌بندی + استان/شهر + قیمت + سورت
+ *    + کادر «فیلتر پیشرفته» (لینک به /product-filter با حمل فیلترهای
+ *    فعلی) + دعوت فروشنده به تکمیل ویژگی‌ها؛
+ *  • seed سرور عین قبل — صفحهٔ ۱ + درخت + استان‌ها داخل HTML؛
+ *  • کنونیکال همان URL خودش با پایهٔ /product-list؛
+ *  • روت‌های قدیمیِ مسیر-محور (category/*، search/*، /2) با ۳۰۸ به
+ *    همین صفحه (نگهبان [...rest])؛ /product-filter صفحهٔ تخصصی است.
  *
- * (۱۵-۱۲ سرعت لود اولیه — خواستهٔ مالک: «لود اول به‌اندازهٔ کافی سریع
- *  نیست و بعضی وقتها اصلا لود نمی‌شود») ریشهٔ مشکل: کل دیتا بعد از
- * هیدریشن از مرورگر فچ می‌شد — کوئری سرد بک‌اند ۵ تا ۸ ثانیه بود و روی
- * شبکه‌های ناپایدار (موبایل) درخواست گاهی بی‌پایان آویزان می‌ماند و
- * صفحه روی اسکلتون می‌ماند. راه‌حل این نسخه:
- *   ۱) صفحهٔ ۱ لیست + درخت + استان‌ها سمت سرور (لوکال‌هاست بک‌اند، دور از
- *      شبکهٔ ناپایدار کاربر) فچ و داخل HTML seed می‌شوند → کارت‌ها راست در
- *      پاسخ اول می‌آیند؛ کلاینت با همان کلید query initialData می‌گیرد و
- *      درخواست تکراری نمی‌زند؛
- *   ۲) کش ماژول-سطح با TTL ۵ دقیقه و الگوی stale-while-revalidate: فقط
- *      «اولین» بازدیدکنندهٔ هر گره سرد را می‌پردازد؛ بعدی‌ها فوری‌اند و
- *      دادهٔ کهنه پشت‌صحنه تازه می‌شود (TTFB هرگز قربانی ری‌فچ نمی‌شود)؛
- *   ۳) فیلترهای seed باید دقیقاً هم‌کلیدِ فیلترهای کلاینت باشد (pf-url.ts
- *      منبع واحد) وگرنه initialData بی‌اثر می‌شود؛
- *   ۴) میان‌دست‌ها: سوئیچ دسته در سایدبار با هاور از پیش گرم می‌شود
- *      (کلاینت)؛ فچ‌های کاتالوگ سقف زمانی ۲۰-۲۵ ثانیه‌ای دارند که «آویزان
- *      شدن بی‌پایان» را به خطای قابل-تلاش‌دوباره تبدیل می‌کند.
- * درخت/استان‌ها از همان کش دادهٔ نکست (serverPost revalidate) استفاده
- * می‌کنند که root layout هم می‌گیرد → بیلد‌آپ اضافه‌ای به بک‌اند نیست.
+ * تاریخ: صفحهٔ کامل از ۱۹-۱۲ تا ۲۳-۱۲ این‌جا زندگی می‌کرد؛ کد کامل
+ * به /product-filter برگشت و این‌جا حالت ساده نشست.
  */
 
 // ─── کش ماژول-سطح (per-process) — stale-while-revalidate ──────────────────
@@ -56,7 +41,7 @@ interface CacheEntry<T> {
   data: T;
 }
 
-/** لیست به کش مشترک pf-server-cache.ts رفت (۱۵-۱۲) — همان کش حالا
+/** لیست به کش مشترک pf-server-cache.ts رفت — همان کش حالا
  *  /api/catalog/v2/getList (پراکسی کش‌شدهٔ درخواست‌های مرورگر) هم می‌خواند:
  *  سوئیچ دستهٔ سیب→گلابی در مرورگر با همان مدخل‌های گرمِ رندر صفحه جواب می‌گیرد
  *  و بک‌اند فقط یک‌بار در ۵ دقیقه برای هر فیلتر کوئری سنگین می‌پردازد. */
@@ -95,8 +80,7 @@ function spFromRaw(raw: Record<string, string | string[] | undefined>): URLSearc
     const val = Array.isArray(v) ? v[0] : v;
     if (typeof val === 'string') sp.set(k, val);
   }
-  // پل قدیمی F5 (?s=جستجو) — (۱۹-۱۲) /product-list دیگر از روت گارد
-  // نمی‌گذرد؛ لینک‌های ?s= مستقیم به همین صفحه می‌آیند
+  // پل قدیمی F5 (?s=جستجو) — لینک‌های ?s= مستقیم به همین صفحه می‌آیند
   if (!sp.get('q')) {
     const s = sp.get('s');
     if (s) sp.set('q', s);
@@ -105,11 +89,11 @@ function spFromRaw(raw: Record<string, string | string[] | undefined>): URLSearc
 }
 
 /**
- * متادیتای لینک‌پذیر (۱۵-۱۲ دور ۲): عنوان/توضیح به دستهٔ فعال یا جستجو
- * وصل می‌شود و کنونیکال خودارجاع است — عین URL نمایشی کلاینت (pfCanonicalUrl
- * منبع واحد؛ «page» عمقِ اسکرول در کنونیکال نمی‌آید). robots: ایندکس باز
- * است — (۱۹-۱۲) بازار در /product-list است و /product-filter با ۳۰۸ به همین‌جا
- * می‌آید؛ محتوای تکراری وجود ندارد.
+ * متادیتای لینک‌پذیر: عنوان/توضیح به دستهٔ فعال یا جستجو وصل می‌شود و
+ * کنونیکال خودارجاع است — عین URL نمایشی کلاینت (pfCanonicalUrl با
+ * پایهٔ /product-list؛ «page» عمقِ اسکرول در کنونیکال نمی‌آید).
+ * (۲۳-۱۲) چون ویژگی‌های تخصصی به فیلتر پیشرفته رفت، وعدۀ «ویژگی‌های
+ * تخصصی» از توضیح این صفحه حذف شد.
  */
 export async function generateMetadata({
   searchParams,
@@ -131,21 +115,20 @@ export async function generateMetadata({
     : state.q
       ? `جستجوی «${state.q}» در بازار عمده آیمچ`
       : 'خرید و فروش عمده | بازار B2B آیمچ';
-  const facetsPhrase = PF_ATTR_FACETS ? 'ویژگی‌های تخصصی هر کالا، ' : '';
   const description = nodeName
-    ? `آگهی‌های فروش عمده ${nodeName} با قیمت روز، ${facetsPhrase}فیلتر استان/شهر و شرایط معامله — ارتباط مستقیم با تولیدکننده و تامین‌کننده در آیمچ.`
-    : `آگهی‌های خرید و فروش عمده با قیمت روز و فیلتر دسته، استان/شهر، بازهٔ قیمت و حجم خرید${PF_ATTR_FACETS ? ' و ویژگی‌های تخصصی هر کالا' : ''} — ارتباط مستقیم با تولیدکننده و تامین‌کننده در آیمچ.`;
+    ? `آگهی‌های فروش عمده ${nodeName} با قیمت روز و فیلتر استان/شهر — ارتباط مستقیم با تولیدکننده و تامین‌کننده در آیمچ.`
+    : `آگهی‌های خرید و فروش عمده با قیمت روز و فیلتر دسته، استان/شهر و بازهٔ قیمت — ارتباط مستقیم با تولیدکننده و تامین‌کننده در آیمچ.`;
 
   return {
     title,
     description,
-    alternates: { canonical: pfCanonicalUrl(state) },
+    alternates: { canonical: pfCanonicalUrl(state, '/product-list') },
     openGraph: { title, description, type: 'website' },
     robots: { index: true, follow: true },
   };
 }
 
-export default async function ProductFilterPage({
+export default async function ProductListPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -158,7 +141,7 @@ export default async function ProductFilterPage({
   // ۳۰۸ دائمی به آدرس جدید؛ اعتبار سئوی URLهای ایندکس‌شده منتقل می‌شود
   const rawNode = rawSp.get('node');
   if (rawNode && canonicalNodeKey(rawNode) !== rawNode) {
-    permanentRedirect(pfCanonicalUrl(state));
+    permanentRedirect(pfCanonicalUrl(state, '/product-list'));
   }
 
   // پیش‌واکش موازی — هیچ‌کدام دیگری را بلاک نمی‌کند و خطای هرکدام «بدون seed» یعنی افتاد to کلاینت
@@ -180,10 +163,6 @@ export default async function ProductFilterPage({
 
   return (
     <>
-      {/* هدر مخصوص صفحهٔ فیلتر (خواستهٔ مالک ۲۸-۱۱ دور ۴):
-          • filterSearch — سرچ‌باکس هدر همین‌جا فیلتر می‌زند (نه /product-list/search)؛
-          • hideNavRow — نوار «دسته بندی | فروشنده شوید» حذف؛ جای «فروشنده شوید»
-            را CTA فشردهٔ بالای سایدبار دسکتاپ می‌گیرد (خواستهٔ مالک ۱۵-۱۲). */}
       <Header filterSearch hideNavRow />
       <main className="flex-1">
         {/* useSearchParams زیر Suspense — رندر سرور پایدار می‌ماند */}
@@ -198,7 +177,7 @@ export default async function ProductFilterPage({
             </div>
           }
         >
-          <ProductFilterClient ssr={ssr} />
+          <ProductFilterClient ssr={ssr} simple />
         </Suspense>
       </main>
       <Footer />

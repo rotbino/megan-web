@@ -55,7 +55,7 @@ import {
   type CatalogV2TreeNode,
   type ShippingPayer,
 } from '@/lib/catalog-v2';
-import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_DEFAULT_SORT, PF_ATTR_FACETS, type PfSsr } from './pf-url';
+import { parsePfUrl, pfFilters, pfFiltersKey, pfCanonicalUrl, PF_DEFAULT_SORT, PF_ATTR_FACETS, PF_BASE, type PfSsr } from './pf-url';
 import { FILTER_SEARCH_SUBMIT, dispatchFilterSearchSync } from '@/lib/filter-search';
 import { getCities, getProvinces } from '@/lib/mock/api';
 import { useAuth } from '@/lib/mock/auth';
@@ -121,7 +121,7 @@ function toggleAttrIn(
   return pruneAttrSelection(attrList, next);
 }
 
-export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
+export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simple?: boolean }) {
   const sp = useSearchParams();
 
   /** (۱۵-۱۲) ورود عمیق ?page=N — لینک سئو/گوگل: صفحه‌های ۲..N بی‌صدا پشت هم
@@ -517,12 +517,15 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
 
   // ─── URL لینک‌پذیر — منبع واحد pfCanonicalUrl (عین کنونیکال سئو)؛ «page» =
   //      عمق لودشدهٔ اسکرول بی‌نهایت (لینک سئوی دکمهٔ «مشاهده بیشتر») ────
+  /** (۲۳-۱۲ دو-صفحه‌ای) پایهٔ URL بر اساس روت: ساده /product-list —
+   *  پیشرفته /product-filter (PF_BASE)؛ چیپ‌ها/کنونیکال همیشه همان‌جا */
+  const urlBase = simple ? '/product-list' : PF_BASE;
   const buildUrl = useCallback(
     (page?: number) => {
-      const base = pfCanonicalUrl({ ...f, q });
+      const base = pfCanonicalUrl({ ...f, q }, urlBase);
       return page && page > 1 ? `${base}${base.includes('?') ? '&' : '?'}page=${page}` : base;
     },
-    [f, q],
+    [f, q, urlBase],
   );
 
   useEffect(() => {
@@ -543,8 +546,8 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
    *  ویژگی برگردند — درخت و فاست‌های سرور و URLهای ؟a= قدیمی همین
    *  حالا هم سالم‌اند. */
   const attrList = useMemo(
-    () => (PF_ATTR_FACETS ? chainAttrs(nodeChain) : []),
-    [nodeChain],
+    () => (PF_ATTR_FACETS && !simple ? chainAttrs(nodeChain) : []),
+    [nodeChain, simple],
   );
   /** (۲۹-۱۱) ویژگی‌های فعال — وابستهٔ سطح‌ویژگی (strict = تا انتخاب والد
    *  اصلاً دیده نمی‌شود — بخش‌های سر باغ/سلف، ۲۱-۱۲)؛ منطق با لیست کامل */
@@ -832,6 +835,10 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
         </div>
       </SideFilterBox>
 
+      {/* (۲۳-۱۲ لیست ساده) نوع فروشنده/شرایط معامله/حجم/ویژگی‌ها فقط در
+          فیلتر پیشرفته — این‌جا صفحهٔ سریعِ عمومی است؛ لینک دعوت زیر همین کادر */}
+      {!simple && (
+      <>
       {/* (دور ۵/۷؛ ۲۹-۱۱) نوع فروشنده — متناسب با شاخهٔ فعال (بدون گزینه‌های
           بی‌معنای همان رشته)؛ فیلتر مهم خریدار عمده */}
       <SideFilterBox title="نوع فروشنده" icon={Store} activeCount={f.sellerTypes.length}>
@@ -912,6 +919,40 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
           </div>
         )}
       </SideFilterBox>
+      </>
+      )}
+
+      {/* (۲۳-۱۲ لیست ساده — خواستهٔ مالک) دعوت به فیلتر پیشرفته: ویژگی‌های
+          تخصصی کالا (رقم/رنگ/درجه/…) فقط در /product-filter؛ این لینک حالتِ
+          فعلی فیلترها را حمل می‌کند تا خریدار بی‌درنگ در همان دسته/شهر به
+          تجربهٔ کامل برود + دعوت فروشنده به تکمیل ویژگی‌ها (خواستهٔ مالک:
+          «به کاربرا بگیم هرکی ویژگی‌هاشو تکمیل کنه در فیلتر پیشرفته بهتر
+          دیده میشه») */}
+      {simple && (
+        <div className="space-y-2 rounded-xl border border-dashed border-primary/35 bg-primary/5 p-3">
+          <div className="flex items-center gap-1.5">
+            <SlidersHorizontal size={14} className="shrink-0 text-primary" aria-hidden />
+            <p className="text-[12px] font-extrabold text-foreground/85">دنبال فیلتر دقیق‌تری؟</p>
+          </div>
+          <p className="text-[11px] leading-5 text-muted-foreground">
+            نوع فروشنده، شرایط پرداخت، حجم خرید و ویژگی‌های تخصصی هر کالا در فیلتر پیشرفته.
+          </p>
+          <Link
+            href={pfCanonicalUrl({ ...f, q }, PF_BASE)}
+            className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-[12px] font-bold text-primary-foreground transition-colors hover:bg-primary-deep"
+          >
+            فیلتر پیشرفته
+            <ChevronDown size={13} className="size-3.5 -rotate-90 shrink-0" aria-hidden />
+          </Link>
+          <p className="text-[10px] leading-5 text-muted-foreground/80">
+            فروشنده‌ای؟{' '}
+            <Link href="/panel/products" className="font-bold text-primary hover:underline">
+              ویژگی‌های آگهی‌هایت را تکمیل کن
+            </Link>{' '}
+            تا در فیلتر پیشرفته دقیق‌تر دیده شوی.
+          </p>
+        </div>
+      )}
 
       {/* قیمت — بازهٔ دو-ورودی + بازهٔ واقعی دسته */}
       <SideFilterBox
@@ -946,8 +987,9 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       </SideFilterBox>
 
       {/* حجم خرید — (دور ۷) فقط وقتی واحد مشخص است نمایش می‌یابد (کالا/دستهٔ
-          انتخابی) — بدون واحد، فیلتر حجم بی‌معناست (خواستهٔ مالک) */}
-      {unit && (
+          انتخابی) — بدون واحد، فیلتر حجم بی‌معناست (خواستهٔ مالک) —
+          (۲۳-۱۲ لیست ساده: فقط در فیلتر پیشرفته) */}
+      {!simple && unit && (
       <SideFilterBox
         title={`حجم خرید (حداقل سفارش — ${unitShort(unit)})`}
         icon={Package}
@@ -1278,7 +1320,21 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     ),
   });
 
+  // (۲۳-۱۲ لیست ساده) نوار موبایل فقط: دسته‌بندی + شهر + قیمت + سورت +
+  // دکمهٔ «فیلتر پیشرفته» — نوع فروشنده/سوییچ‌ها/حجم/ویژگی‌ها آن‌جا
+  const simpleBarExtra = simple ? (
+    <Link
+      href={pfCanonicalUrl({ ...f, q }, PF_BASE)}
+      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-primary/45 bg-primary/10 px-3 text-[12px] font-bold text-primary transition-colors hover:bg-primary/15"
+    >
+      <SlidersHorizontal size={13} className="shrink-0" aria-hidden />
+      فیلتر پیشرفته
+    </Link>
+  ) : null;
+
   // نوع فروشنده — گزینه‌های متناسب با شاخهٔ فعال؛ شیت چندانتخابی با شمارش
+  // (۲۳-۱۲ لیست ساده: این چیپ فقط در فیلتر پیشرفته)
+  if (!simple) {
   barChips.push({
     key: 'seller',
     active: f.sellerTypes.length > 0,
@@ -1361,6 +1417,7 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
       />
     ),
   });
+  }
 
   // قیمت — شیت بازه
   barChips.push({
@@ -1397,8 +1454,9 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
     ),
   });
 
-  // حجم خرید — فقط وقتی واحد دسته مشخص است (عین سایدبار/فرم)
-  if (unit) {
+  // حجم خرید — فقط وقتی واحد دسته مشخص است (عین سایدبار/فرم) —
+  // (۲۳-۱۲ لیست ساده: فقط در فیلتر پیشرفته)
+  if (!simple && unit) {
     barChips.push({
       key: 'moq',
       active: Boolean(f.moqMin || f.moqMax),
@@ -1508,6 +1566,9 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
         </div>
       ))}
 
+      {/* (۲۳-۱۲ لیست ساده) لینک فیلتر پیشرفته — آخر نوار، قبل از سورت */}
+      {simpleBarExtra}
+
       {/* سورت — «همیشه» آخرین دکمهٔ نوار (خواستهٔ مالک ۱۶-۱۲: وسط نروید) */}
       <button
         type="button"
@@ -1602,6 +1663,10 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
             </div>
           </SideFilterBox>
 
+          {/* (۲۳-۱۲ لیست ساده) فرم فقط دسته + مکان + قیمت + سورت؛ بقیه با
+              لینک «فیلتر پیشرفته» به /product-filter (حالت فعلی حمل می‌شود) */}
+          {!simple && (
+          <>
           {/* نوع فروشنده — گزینه‌های متناسب با شاخهٔ درفت */}
           <SideFilterBox title="نوع فروشنده" icon={Store} activeCount={draft.sellerTypes.length}>
             {draftSellerOptions.map((label) => (
@@ -1679,6 +1744,21 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
             )}
           </SideFilterBox>
 
+          </>
+          )}
+
+          {/* (۲۳-۱۲ لیست ساده) دعوت فیلتر پیشرفته داخل فرم — همان لینک سایدبار */}
+          {simple && (
+            <Link
+              href={pfCanonicalUrl({ ...f, q }, PF_BASE)}
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-primary/45 bg-primary/10 px-3 text-[12.5px] font-bold text-primary transition-colors hover:bg-primary/15"
+              onClick={() => setFormOpen(false)}
+            >
+              <SlidersHorizontal size={14} className="shrink-0" aria-hidden />
+              فیلتر پیشرفته: نوع فروشنده، شرایط پرداخت، حجم و ویژگی‌های کالا
+            </Link>
+          )}
+
           {/* قیمت */}
           <SideFilterBox
             title={`قیمت${uShort ? ` (هر ${uShort})` : ''}`}
@@ -1702,8 +1782,9 @@ export function ProductFilterClient({ ssr }: { ssr?: PfSsr }) {
               )}
           </SideFilterBox>
 
-          {/* حجم خرید — فقط وقتی واحد مشخص است */}
-          {unit && (
+          {/* حجم خرید — فقط وقتی واحد مشخص است — (۲۳-۱۲ لیست ساده: فقط در
+              فیلتر پیشرفته) */}
+          {!simple && unit && (
             <SideFilterBox
               title={`حجم خرید (حداقل سفارش — ${unitShort(unit)})`}
               icon={Package}
