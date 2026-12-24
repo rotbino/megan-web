@@ -8,8 +8,8 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Loader2, Settings, ShieldCheck } from 'lucide-react';
-import { adminChangePassword, fetchAdminMe } from '@/lib/admin/api';
+import { Check, KeyRound, Loader2, Palette, Settings, ShieldCheck } from 'lucide-react';
+import { adminChangePassword, fetchAdminMe, fetchBrandTheme, setBrandTheme } from '@/lib/admin/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -170,6 +170,88 @@ export default function AdminSettingsPage() {
           رمز در دست دیگران است غیرفعال‌سازی ادمین فوری‌تر است.
         </p>
       </div>
+
+      {/* برندبوک رنگ برند (۲۴-۱۲ — خواستهٔ مالک): «امکان تغییر رنگ برند بزاری
+          تا امتحان کنم و ببینم کدام رنگ بهتره — چند برندبوک یکی یکی تست کنم».
+          انتخاب = hex در SiteSetting.brandTheme؛ فرانت با اسکریپت بوت تم همان
+          hex را می‌ریزد. کش سرور ۳۰ ثانیه → رفرش صفحه = رنگ جدید. */}
+      <div className="rounded-lg border bg-card p-4 shadow-sm">
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-bold">
+          <Palette size={15} className="text-primary" />
+          رنگ برند سایت (برندبوک)
+        </h2>
+        <p className="mb-3 text-[11px] leading-5 text-muted-foreground">
+          برندبوک فعال برای «همهٔ» بازدیدکنندگان اعمال می‌شود؛ فیلدهای semantic (سبز موفقیت،
+          کهربایی نردبان) در همهٔ برندبوک‌ها یکسان می‌مانند. بعد از انتخاب، صفحه‌های عمومی را
+          رفرش کنید تا رنگ جدید دیده شود (کش تا ۳۰ ثانیه).
+        </p>
+        <BrandThemePicker />
+      </div>
+    </div>
+  );
+}
+
+/** انتخابگر برندبوک — کارت‌های رنگ با پیش‌نمایش، انتخاب با یک کلیک */
+function BrandThemePicker() {
+  const { toast } = useToast();
+  const { data, isLoading } = useQuery({
+    queryKey: ['brand-theme'],
+    queryFn: fetchBrandTheme,
+  });
+  const [pending, setPending] = useState<string | null>(null);
+
+  const select = (key: string) => {
+    setPending(key);
+    void setBrandTheme(key)
+      .then(() => {
+        toast({ description: 'برندبوک فعال شد — سایت بعد از رفرش (تا ۳۰ ثانیه) رنگ جدید را نشان می‌دهد.' });
+      })
+      .catch((err: Error) => toast({ description: err.message, variant: 'destructive' }))
+      .finally(() => setPending(null));
+  };
+
+  if (isLoading || !data) {
+    return (
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <Skeleton key={i} className="h-16 rounded-md" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {data.books.map((b) => {
+        const active = data.active === b.key;
+        const isPending = pending === b.key;
+        return (
+          <button
+            key={b.key}
+            type="button"
+            onClick={() => select(b.key)}
+            disabled={active || pending != null}
+            className={`group relative flex h-16 items-center justify-center rounded-md border transition-all ${
+              active
+                ? 'border-primary ring-2 ring-primary/30'
+                : 'border-border hover:border-primary/50'
+            }`}
+            style={{ background: `${b.primary}12` }}
+            aria-pressed={active}
+          >
+            <span className="flex flex-col items-center gap-1.5">
+              <span
+                className="grid size-7 place-items-center rounded-full text-[11px] font-extrabold text-white"
+                style={{ background: b.primary }}
+              >
+                {active ? <Check size={14} /> : b.label.slice(0, 1)}
+              </span>
+              <span className="text-[11px] font-bold leading-4">{b.label}</span>
+            </span>
+            {isPending && <Loader2 size={13} className="absolute left-2 top-2 animate-spin text-muted-foreground" />}
+          </button>
+        );
+      })}
     </div>
   );
 }

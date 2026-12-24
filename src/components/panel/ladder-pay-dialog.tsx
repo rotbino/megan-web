@@ -112,6 +112,13 @@ export function LadderPayDialog({
               برای نردبان {ladderMonthsLabel(ladderMonths)} حداقل {priceFa(ladderCost)} شارژ لازم است.
             </p>
 
+            {/* (۲۴-۱۲ — خواستهٔ مالک) یادآوری: آگهی با قیمت منقضی حتی با نردبان/ویژه
+                پایین می‌رود — آگهیِ اعتبار‌دار قیمت همیشه بالاتر از نردبانِ منقضی است */}
+            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800">
+              بعد از نردبان کردن هم قیمت‌هایتان را همیشه به‌روز نگه دارید — آگهی با قیمت منقضی حتی با نردبان
+              پایین‌تر از آگهی‌های با قیمت معتبر نمایش داده می‌شود.
+            </p>
+
             <div className="flex items-center justify-between rounded-md border p-3">
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Wallet size={14} /> موجودی کیف پول

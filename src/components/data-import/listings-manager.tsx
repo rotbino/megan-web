@@ -46,7 +46,7 @@ import {
   type ImportedListingRow,
   type ImportedListingsParams,
 } from '@/lib/importer/client';
-import { dateFa, priceFa, stalePriceFa, timeAgoFa, toFa } from '@/lib/format';
+import { dateFa, priceFa, priceFreshLabel, timeAgoFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { DateRangeFilter, type DateRangeField } from './date-range-filter';
 import { productViewUrl } from '@/lib/product-url';
@@ -388,7 +388,8 @@ function ListingsManagerInner() {
             </thead>
             <tbody>
               {rows.map((row) => {
-                const stale = stalePriceFa(row.priceUpdatedAt ?? row.updatedAt);
+                // (۲۴-۱۲) برچسب تازگی بر اساس اعتبار قیمت — نه شمارش ماه
+                const freshState = row.priceUpdatedAt ? priceFreshLabel(row.priceUpdatedAt ?? row.updatedAt) : null;
                 return (
                   <tr key={row.id} className="border-b transition-colors last:border-0 hover:bg-secondary/30">
                     <td className="p-2 align-middle">
@@ -460,12 +461,14 @@ function ListingsManagerInner() {
                       <p className="text-[10.5px] text-muted-foreground tabular-nums">
                         موجودی: {toFa(row.stock)} {row.unit}
                       </p>
-                      {stale ? <p className="text-[10px] font-bold text-red-600">{stale}</p> : null}
+                      {freshState ? (
+                        <p className="text-[10px] font-medium text-muted-foreground">{freshState}</p>
+                      ) : null}
                     </td>
                     <td className="hidden p-2 align-middle text-[10.5px] leading-5 text-muted-foreground tabular-nums xl:table-cell">
                       <p>ثبت: {dateFa(row.createdAt)}</p>
                       <p>آپدیت: {dateFa(row.updatedAt)}</p>
-                      <p className={cn(row.priceUpdatedAt && stale && 'font-bold text-red-600')}>
+                      <p className={cn(row.priceUpdatedAt && freshState === 'قیمت این محصول ممکن است به روز نباشد' && 'font-medium text-muted-foreground')}>
                         قیمت: {row.priceUpdatedAt ? dateFa(row.priceUpdatedAt) : '—'}
                       </p>
                     </td>

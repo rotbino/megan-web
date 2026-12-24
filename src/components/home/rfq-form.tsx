@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { CategoryPicker } from '@/components/shared/category-picker';
 import { UnitInput, unitBadgeText } from '@/components/shared/unit-input';
 import { useSubmitBuyRequest } from '@/lib/mock/hooks';
 import { useAuth } from '@/lib/mock/auth';
+import { getPublicStats, type PublicStats } from '@/lib/mock/api';
 import { savePendingRfq, PANEL_RFQ_DEST } from '@/lib/pending-rfq';
 import { toFa } from '@/lib/format';
 import type { Category } from '@/lib/types';
@@ -31,6 +32,20 @@ export function RfqForm() {
   const [error, setError] = useState('');
   const mutation = useSubmitBuyRequest();
   const { requireAuth } = useAuth();
+
+  // (۲۴-۱۲ — خواستهٔ مالک) آمار واقعی صفحهٔ اول — نه عدد هاردکد:
+  //   خریداران = کل کاربران | فروشندگان = کاربر با حداقل یک آگهی |
+  //   محصولات = تعداد آگهی‌ها (جای «صنف»). null → اسکلت «…» تا جواب بیاید.
+  const [stats, setStats] = useState<PublicStats | null>(null);
+  useEffect(() => {
+    let alive = true;
+    getPublicStats()
+      .then((s) => alive && setStats(s))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const unit = category?.unit ?? 'کیلوگرم';
 
@@ -87,19 +102,27 @@ export function RfqForm() {
             <p className="max-w-md text-sm leading-7 text-muted-foreground sm:text-base">
               در صورتی که خریدار عمده هستید ، با ثبت یک درخواست خرید، از چندین فروشنده قیمت دریافت کنید.
             </p>
-            {/* آمار (خواسته مالک ۴-۱۱) — فروشندگان/خریداران/اصناف */}
+            {/* آمار (۲۴-۱۲ — خواستهٔ مالک): واقعی از دیتابیس، نه هاردکد —
+                خریداران = کل کاربران؛ فروشندگان = کاربر با حداقل یک آگهی؛
+                به‌جای «صنف» تعداد محصولات (آگهی‌ها) */}
             <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
               <div className={"flex flex-col items-center justify-center"}>
-                <p className="text-xl font-bold text-primary">{toFa(54000)} +</p>
+                <p className="text-xl font-bold text-primary">
+                  {stats ? `${toFa(stats.sellers)} +` : '…'}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">فروشندگان فعال</p>
               </div>
               <div className={"flex flex-col items-center justify-center"}>
-                <p className="text-xl font-bold text-primary">{toFa(342000)} +</p>
+                <p className="text-xl font-bold text-primary">
+                  {stats ? `${toFa(stats.buyers)} +` : '…'}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">خریداران</p>
               </div>
               <div className={"flex flex-col items-center justify-center"}>
-                <p className="text-xl font-bold text-primary">{toFa(160)} +</p>
-                <p className="mt-1 text-xs text-muted-foreground">صنف</p>
+                <p className="text-xl font-bold text-primary">
+                  {stats ? `${toFa(stats.products)} +` : '…'}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">محصولات</p>
               </div>
             </div>
           </div>

@@ -2122,6 +2122,48 @@ export async function getBillingConfig(): Promise<BillingConfig> {
   return apiFetch<BillingConfig>('/site-settings/getBillingConfig', {}, { auth: false });
 }
 
+/** (۲۴-۱۲) آمار عمومی صفحهٔ اول — خریداران (کل کاربران) / فروشندگان (با آگهی) /
+ *  محصولات (تعداد آگهی) — واقعی و از دیتابیس؛ کش سرور ۱۵ دقیقه. */
+export interface PublicStats {
+  buyers: number;
+  sellers: number;
+  products: number;
+}
+export async function getPublicStats(): Promise<PublicStats> {
+  return apiFetch<PublicStats>('/site-settings/getPublicStats', {}, { auth: false });
+}
+
+/** (۲۴-۱۲) برندبوک فعال — عمومی؛ پالت رنگ برند سایت از ادمین انتخاب می‌شود */
+export interface BrandThemeInfo {
+  active: string;
+  books: { key: string; label: string; primary: string }[];
+  palette: {
+    key: string;
+    label: string;
+    primary: string;
+    deep: string;
+    foreground: string;
+    soft: string;
+    line: string;
+    ring: string;
+  };
+}
+export async function getBrandTheme(): Promise<BrandThemeInfo> {
+  return apiFetch<BrandThemeInfo>('/site-settings/getBrandTheme', {}, { auth: false });
+}
+
+/** برندبوک سمت سرور — hex فعال برای تزریق به اسکریپت بوت تم (root layout).
+ *  کش ۳۰ ثانیه‌ای: تغییر برند از پنل حداکثر نیم دقیقه بعد در رندر صفحات
+ *  جدید می‌نشیند؛ خطا → آبی آیمچ (پیش‌فرض) تا سایت بی‌رنگ نماند. */
+export async function getBrandHexSSR(revalidate = 30): Promise<string> {
+  try {
+    const raw = await serverPost<BrandThemeInfo>('/site-settings/getBrandTheme', {}, revalidate);
+    return raw?.palette?.primary ?? '#2563EB';
+  } catch {
+    return '#2563EB';
+  }
+}
+
 /** دفتر خرید من — دسته‌های برگ + حداقل سفارش + دوره */
 export async function getMyBuyerBook(): Promise<MyBuyerBook> {
   return apiFetch<MyBuyerBook>('/buyers/getMyBook', {});
@@ -2444,3 +2486,72 @@ export async function getMySavedBuyerBooks(): Promise<SavedBuyerBookRow[]> {
 }
 
 // ─── ایمپورت از وب (۱۸-۱۱) ─────────────────────────────────────────────────
+
+// ─── چت عمومی سایت (۲۴-۱۲) — ویجت شناور + کنسول اپراتور ────────────────────
+
+/** پیام چت عمومی — شکل واحد ویجت/کنسول */
+export interface SiteChatMessage {
+  id: string;
+  from: 'me' | 'support';
+  name?: string | null;
+  text: string;
+  at: string;
+}
+
+/** وضعیت چت عمومی — ادمین خاموشش کرده باشد ویجت مخفی می‌شود */
+export async function getSiteChatStatus(): Promise<{ enabled: boolean }> {
+  return apiFetch<{ enabled: boolean }>('/site-chat/status', {}, { auth: false });
+}
+
+/** گفتگوی من (کاربر واردشده) — markRead فقط وقتی پنل واقعاً مرئی است */
+export async function getMySiteChat(markRead = false): Promise<{ messages: SiteChatMessage[]; unread: number }> {
+  return apiFetch<{ messages: SiteChatMessage[]; unread: number }>('/site-chat/myConversation', { markRead });
+}
+
+/** ارسال پیام از ویجت (کاربر واردشده) */
+export async function sendSiteChat(text: string): Promise<SiteChatMessage> {
+  return apiFetch<SiteChatMessage>('/site-chat/send', { text });
+}
+
+/** مهمان: شروع گفتگو با شماره + نام + پیام اول (بدون ثبت‌نام) */
+export async function startGuestSiteChat(input: {
+  phone: string;
+  name?: string;
+  text: string;
+}): Promise<{ userId: string; message: SiteChatMessage }> {
+  return apiFetch<{ userId: string; message: SiteChatMessage }>('/site-chat/guestStart', input, { auth: false });
+}
+
+// ─── کنسول اپراتور (/site-chat) ─────────────────────────────────────────────
+
+export interface SiteChatThread {
+  userId: string;
+  phone: string;
+  name: string;
+  lastText: string;
+  lastAt: string;
+  lastFrom: 'user' | 'admin';
+  unread: number;
+}
+
+export async function getOperatorThreads(): Promise<SiteChatThread[]> {
+  return apiFetch<SiteChatThread[]>('/site-chat/operator/threads', {});
+}
+
+export async function getOperatorMessages(userId: string): Promise<SiteChatMessage[]> {
+  return apiFetch<SiteChatMessage[]>('/site-chat/operator/messages', { userId });
+}
+
+export async function operatorReply(userId: string, text: string): Promise<SiteChatMessage> {
+  return apiFetch<SiteChatMessage>('/site-chat/operator/reply', { userId, text });
+}
+
+/** بج اپراتور — شمار گفتگوهای منتظر پاسخ */
+export async function getOperatorBadge(): Promise<{ awaiting: number }> {
+  return apiFetch<{ awaiting: number }>('/site-chat/operator/badge', {});
+}
+
+/** نقش چت من — آیا اپراتورم؟ (بج/لینک کنسول در ویجت چت) */
+export async function getMyChatRole(): Promise<{ isOperator: boolean }> {
+  return apiFetch<{ isOperator: boolean }>('/site-chat/myRole', {});
+}

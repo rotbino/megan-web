@@ -4,7 +4,7 @@ import { History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RelativeTime } from '@/components/shared/relative-time';
 import { useAuth } from '@/lib/mock/auth';
-import { parseServerDate, priceFa, stalePriceFa } from '@/lib/format';
+import { parseServerDate, priceFa, priceFreshLabel, priceFreshnessFa } from '@/lib/format';
 import type { Product } from '@/lib/types';
 
 /**
@@ -15,9 +15,10 @@ import type { Product } from '@/lib/types';
  *   کارت لیست: زیر قیمت، ریزمتنِ زمان.
  * قیمت فقط برای اعضا: مهمان دکمهٔ «مشاهده قیمت» می‌بیند (مودال ورود نیات‌محور).
  *
- * «آخرین به‌روزرسانی» یعنی به‌روزرسانی قیمت: مهر تغییر قیمت (priceUpdatedAt —
- * برای آگهی پاسکالی همان last_price_update) اگر باشد، وگرنه آخرین آپدیت آگهی.
- * کهنگی قیمت (خواستهٔ مالک ۱۳-۱۱): بیش از یک ماه → متن قرمز زیر قیمت.
+ * برچسب تازگی قیمت (۲۴-۱۲ — خواستهٔ مالک): اعتبارِ قیمت (مهر + پنجرهٔ اعتبار)
+ *   • معتبر → «قیمت به روز» (سبز ملایم، مثبت)
+ *   • منقضی → «قیمت این محصول ممکن است به روز نباشد» (خنثی — بدون ذکر ماه/سال)
+ * جایگزین متن قرمز «بیش از X ماه آپدیت نشده» شد.
  */
 export function ProductPrice({
   product,
@@ -29,7 +30,26 @@ export function ProductPrice({
   const { user, requireAuth } = useAuth();
   // تاریخ بک‌اند «YYYY-MM-DD HH:mm:ss» بدون منطقهٔ زمانی است — UTC خوانده شود
   const updated = parseServerDate(product.priceUpdatedAt || product.updatedAt);
-  const stale = stalePriceFa(updated);
+  const freshness = priceFreshnessFa(updated, product.priceValidityDays);
+  const freshLabel = priceFreshLabel(updated, product.priceValidityDays);
+
+  /** برچسب تازگی — سبز برای معتبر، خنثی برای منقضی (۲۴-۱۲) */
+  const freshnessBadge = freshLabel ? (
+    <p
+      suppressHydrationWarning
+      role="status"
+      className={
+        freshness === 'fresh'
+          ? 'mt-2 flex items-center justify-center gap-1.5 text-xs font-bold leading-5 text-success'
+          : 'mt-2 text-center text-xs font-medium leading-5 text-muted-foreground'
+      }
+    >
+      {freshness === 'fresh' ? (
+        <span className="inline-grid size-3.5 place-items-center rounded-full bg-success/10 text-success">✓</span>
+      ) : null}
+      {freshLabel}
+    </p>
+  ) : null;
 
   if (variant === 'page') {
     if (!user) {
@@ -49,16 +69,7 @@ export function ProductPrice({
             آخرین به‌روزرسانی
             <RelativeTime date={updated} />
           </p>
-          {/* کهنگی قیمت — قرمز، برای مهمان هم (خواستهٔ مالک ۱۳-۱۱) */}
-          {stale && (
-            <p
-              suppressHydrationWarning
-              className="mt-1.5 text-center text-xs font-bold leading-5 text-red-600"
-              role="status"
-            >
-              {stale}
-            </p>
-          )}
+          {freshnessBadge}
         </div>
       );
     }
@@ -80,17 +91,7 @@ export function ProductPrice({
           </span>
           <RelativeTime date={updated} className="font-num text-[13px] font-bold text-foreground" />
         </div>
-        {/* کهنگی قیمت — زیر قیمت، قرمز (خواستهٔ مالک ۱۳-۱۱: «بیش از یک ماه است
-            آپدیت نشده» — تا یازده ماه، بعد یک سال/دو سال/…) */}
-        {stale && (
-          <p
-            suppressHydrationWarning
-            className="mt-2 text-center text-xs font-bold leading-5 text-red-600"
-            role="status"
-          >
-            {stale}
-          </p>
-        )}
+        {freshnessBadge}
       </div>
     );
   }
@@ -100,19 +101,36 @@ export function ProductPrice({
   // شکل دکمه ندارد — متن پررنگ ساده بدون قاب/بکگراند (کادر خاکستری قبلی
   // شبیه دکمه بود). ردیف زمان به‌روزرسانی هم از اینجا به خود کارت رفت
   // (زیر قیمت جای خوبی نبود — خواستهٔ مالک ۹-۱۱).
+  // (۲۴-۱۲) برچسب تازگی در کارت هم ریز و خوانا — «قیمت به روز»/«ممکن است به
+  // روز نباشد» زیر قیمت.
   return user ? (
-    product.minSalePrice ? (
-      <div className="font-num flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-        <span className="text-[15px] font-extrabold leading-6 text-primary md:text-base">
-          {priceFa(product.minSalePrice).replace(' تومان', '')}
-        </span>
-        <span className="text-[11px] font-medium text-muted-foreground">
-          تومان / {product.unit}
-        </span>
-      </div>
-    ) : (
-      <p className="text-sm font-extrabold leading-6 text-foreground">تماس بگیرید</p>
-    )
+    <div className="min-w-0">
+      {product.minSalePrice ? (
+        <div className="font-num flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+          <span className="text-[15px] font-extrabold leading-6 text-primary md:text-base">
+            {priceFa(product.minSalePrice).replace(' تومان', '')}
+          </span>
+          <span className="text-[11px] font-medium text-muted-foreground">
+            تومان / {product.unit}
+          </span>
+        </div>
+      ) : (
+        <p className="text-sm font-extrabold leading-6 text-foreground">تماس بگیرید</p>
+      )}
+      {freshLabel && (
+        <p
+          suppressHydrationWarning
+          role="status"
+          className={
+            freshness === 'fresh'
+              ? 'mt-0.5 text-[11px] font-bold leading-4 text-success'
+              : 'mt-0.5 text-[11px] font-medium leading-4 text-muted-foreground'
+          }
+        >
+          {freshness === 'fresh' ? '✓ قیمت به روز' : 'قیمت ممکن است به روز نباشد'}
+        </p>
+      )}
+    </div>
   ) : (
     <Button
       variant="outline"

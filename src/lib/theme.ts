@@ -240,8 +240,16 @@ const LEGACY_JS = JSON.stringify(LEGACY_ACCENTS);
  *    (globals.css) اعمال می‌شوند؛ بقیهٔ رنگ‌ها data-accent + توکن‌های خطی.
  *  - (۱۷-۱۲) ازکارافتادن انتخاب رنگ کاربر: اسکریپت بوت «a» ذخیره‌شده را
  *    نادیده می‌گیرد و همیشه DEF را اعمال می‌کند؛ حالت (m) محفوظ است.
+ *  - (۲۴-۱۲) برندبوک از ادمین: DEF دیگر ثابت نیست — root layout hex فعال
+ *    را از سرور (SiteSetting.brandTheme) می‌آورد و به makeBootScript پاس
+ *    می‌دهد؛ رنگ سایر کاربران همان DEF سروری است. DEFAULT_ACCENT_HEX
+ *    فقط fallback است.
  */
-export const THEME_BOOT_SCRIPT = `(function(){
+export const THEME_BOOT_SCRIPT = makeBootScript(DEFAULT_ACCENT_HEX);
+
+/** ساخت اسکریپت بوت با hex برندِ سرور (۲۴-۱۲) — پالت کامل از همان فرمول */
+export function makeBootScript(brandHex: string): string {
+  return `(function(){
 function hexRgb(h){var m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return null;var v=parseInt(m[1],16);return[(v>>16)&255,(v>>8)&255,v&255];}
 function toHex(r,g,b){return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);}
 function mix(a,b,t){var A=hexRgb(a),B=hexRgb(b);if(!A||!B)return a;return toHex(Math.round(A[0]+(B[0]-A[0])*t),Math.round(A[1]+(B[1]-A[1])*t),Math.round(A[2]+(B[2]-A[2])*t));}
@@ -271,7 +279,9 @@ return{
 var KEY='aimch:theme';
 var ACCENTS=${ACCENTS_JS};
 var LEGACY=${LEGACY_JS};
-var DEF=${JSON.stringify(DEFAULT_ACCENT)};
+/* (۲۴-۱۲) برندبوک سروری: DEF = hex برند انتخاب‌شده در پنل ادمین —
+   نه نام رنگ ثابت؛ کاربرِ عادی همان برند سایت را می‌بیند */
+var DEF=${JSON.stringify(brandHex || DEFAULT_ACCENT_HEX)};
 var VARS=['primary','primary-deep','primary-foreground','primary-soft','primary-line','ring','verified','sidebar-primary','sidebar-primary-foreground','sidebar-accent','sidebar-accent-foreground','sidebar-ring'];
 window.__aimchTheme={apply:function(t){
 var root=document.documentElement;
@@ -285,15 +295,15 @@ var mono=!!(t&&t.m==='mono');
 root.classList.toggle('mono',mono);
 var a=t?String(t.a||''):'';
 if(LEGACY[a])a=LEGACY[a];
-var hex=/^#[0-9a-fA-F]{6}$/.test(a)?a.toLowerCase():(ACCENTS[a]||ACCENTS[DEF]);
-if(!a||a===DEF){
-root.removeAttribute('data-accent');
-for(var i=0;i<VARS.length;i++)root.style.removeProperty('--'+VARS[i]);
-}else{
-root.setAttribute('data-accent',a);
+/* (۲۴-۱۲) «a» کاربر نادیده؛ برند سرور (DEF hex) همیشه اعمال می‌شود.
+   آبی آیمچ = همیشه توکن‌گذاری (مثل قبل)؛ بقیه رنگها data-accent + پالت */
+var hex=DEF;
+if(!a||a===DEF||true){
+root.setAttribute('data-accent',hex);
 var v=accentVars(hex,dark);
 for(var k in v)root.style.setProperty('--'+k,v[k]);
 }
 }};
-try{var s=localStorage.getItem(KEY);if(s){var t=JSON.parse(s);/* مهاجرت تاریخی: قالب قدیمیِ بدون v با «نقره‌ای» ← پیش‌فرض برند */if(t&&t.v!==2&&t.a==='نقره‌ای')t.a=DEF;/* (۱۷-۱۲) انتخاب رنگ کاربر موقتیاً از کار افتاده (خواستهٔ مالک: «رنگ سایتم همون رنگ پیش‌فرض کن حتی اگه کاربر قبلاً رنگش رو تغییر داده باشه») — «a» ذخیره‌شده نادیده گرفته می‌شود و همیشه رنگ پیش‌فرض برند (آبی آیمچ) اعمال می‌شود؛ حالت نمایش (m: روشن/تیره/تک‌رنگ) مثل قبل از localStorage می‌آید. برای فعال‌سازی دوبارهٔ انتخابگر: این «t.a=DEF» را حذف کنید. */t.a=DEF;window.__aimchTheme.apply(t);}}catch(e){}
+try{var s=localStorage.getItem(KEY);if(s){var t=JSON.parse(s);/* (۱۷-۱۲ + ۲۴-۱۲) انتخاب رنگ کاربر از کار افتاده — برند همیشه از سرور (پنل ادمین) می‌آید؛ حالت نمایش (m) از localStorage محفوظ است. */t.a=DEF;window.__aimchTheme.apply(t);}}catch(e){}
 })();`;
+}

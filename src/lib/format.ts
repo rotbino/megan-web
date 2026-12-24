@@ -65,10 +65,32 @@ export function relativeFa(days: number): string {
 const FA_COUNT_WORDS = ['یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه', 'ده', 'یازده'];
 
 /**
- * هشدار کهنگی قیمت (خواستهٔ مالک ۱۳-۱۱): اگر بیش از یک ماه از آخرین آپدیت
- * قیمت گذشته باشد «این قیمت بیش از یک ماه است که آپدیت نشده» می‌سازد —
- * دو ماه، سه ماه … تا یازده ماه، بعد «بیش از یک سال»، «دو سال» و …
- * کمتر از یک ماه → null (هیچی). ماه = ۳۰.۴۴ روز، سال = ۳۶۵.۲۵ روز.
+ * تازگی قیمت (۲۴-۱۲ — خواستهٔ مالک): اعتبار = مهر به‌روزرسانی + پنجرهٔ
+ * اعتبار (priceValidityDays؛ پیش‌فرض ۳). خروجی دو حالته:
+ *   'fresh' → برچسب «قیمت به روز» (مثبت)
+ *   'stale' → برچسب «قیمت این محصول ممکن است به روز نباشد» (بدون ذکر ماه/سال)
+ * آگهی بی‌مهر قیمت (تماس بگیرید) → null.
+ */
+export function priceFreshnessFa(
+  iso: string | null | undefined,
+  validityDays?: number | null,
+): 'fresh' | 'stale' | null {
+  if (!iso) return null;
+  const deadline = new Date(iso).getTime() + (validityDays ?? 3) * 86_400_000;
+  return Date.now() <= deadline ? 'fresh' : 'stale';
+}
+
+/** متن برچسب تازگی قیمت — «قیمت به روز» / «ممکن است به روز نباشد» */
+export function priceFreshLabel(iso: string | null | undefined, validityDays?: number | null): string | null {
+  const state = priceFreshnessFa(iso, validityDays);
+  if (state === 'fresh') return 'قیمت به روز';
+  if (state === 'stale') return 'قیمت این محصول ممکن است به روز نباشد';
+  return null;
+}
+
+/**
+ * @deprecated — نسخهٔ قدیمی «بیش از X ماه آپدیت نشده» (۱۳-۱۱)؛ با
+ * priceFreshLabel جایگزین شد (۲۴-۱۲). تا حذف کامل usageها نگه داشته می‌شود.
  */
 export function stalePriceFa(iso: string | null | undefined): string | null {
   if (!iso) return null;

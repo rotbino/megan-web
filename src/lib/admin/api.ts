@@ -1970,3 +1970,31 @@ export function resumeAtlasTransfer(jobId: string): Promise<{ resumed: boolean; 
 export function startDaymatTransfer(): Promise<{ jobId: string }> {
   return adminFetch<{ jobId: string }>('/admin/atlas-transfer/startDaymat', {});
 }
+
+// ─── برندبوک رنگ برند (۲۴-۱۲ — خواستهٔ مالک) ─────────────────────────────────
+
+/** برندبوک فعال + فهرست برندبوک‌ها — عمومی (فرانت سایت هم همین را می‌خواند) */
+export interface BrandThemeAdminInfo {
+  active: string;
+  books: { key: string; label: string; primary: string }[];
+  palette: {
+    key: string;
+    label: string;
+    primary: string;
+    deep: string;
+    foreground: string;
+    soft: string;
+    line: string;
+    ring: string;
+  };
+}
+
+/** وضعیت برندبوک — همان endpoint عمومی */
+export function fetchBrandTheme(): Promise<BrandThemeAdminInfo> {
+  return adminFetch<BrandThemeAdminInfo>('/site-settings/getBrandTheme', {}, { auth: false });
+}
+
+/** انتخاب برندبوک فعال — کل سایت بعد از رفرش صفحات تغییر رنگ می‌دهد */
+export function setBrandTheme(key: string): Promise<{ key: string }> {
+  return adminFetch<{ key: string }>('/admin/site-settings/setBrandTheme', { key });
+}
