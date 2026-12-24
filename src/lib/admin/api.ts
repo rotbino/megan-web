@@ -1882,6 +1882,8 @@ export interface AtlasTransferInfo {
     /** کاربرانی که اسنادشان آمده ولی تصویر ناکام/مرده دارند */
     partialImages: number;
     remaining: number;
+    /** (۲۴-۱۲) خودثبت‌نام‌های آیمچ در مبدأ — آخرین کاربرانِ فهرست؛ با جاب‌های بعدی می‌آیند */
+    selfRegistered?: number;
     /** (۲۱-۱۲) کل آگهی‌های مقصد — مهم‌ترین عدد گزارش؛ هم‌ارز چیزی که سایت نشان می‌دهد */
     products: number;
     imagesDone: number;
@@ -1892,6 +1894,15 @@ export interface AtlasTransferInfo {
   /** کاربران شکست‌خوردهٔ اخیر — با start بعدی دوباره تلاش می‌شوند */
   failedList?: { userId: string; userName: string; error: string }[];
   currentJobId: string | null;
+  /** (۲۴-۱۲) وضعیت مهاجرت دیمت — شمارش منبع/مقصد */
+  daymat?: {
+    ok: boolean;
+    error?: string | null;
+    users: number;
+    ads: number;
+    migratedUsers: number;
+    migratedProducts: number;
+  } | null;
 }
 
 export interface AtlasTransferJob {
@@ -1953,4 +1964,9 @@ export function pauseAtlasTransfer(jobId: string): Promise<{ paused: boolean; st
 /** ادامهٔ جاب بعد از توقف موقت */
 export function resumeAtlasTransfer(jobId: string): Promise<{ resumed: boolean; status: string }> {
   return adminFetch<{ resumed: boolean; status: string }>('/admin/atlas-transfer/resume', { jobId });
+}
+
+/** (۲۴-۱۲) مهاجرت دیمت — کاربران و آگهی‌هایشان «بدون تصویر» به مقصد (عکس‌های دیمت مرده‌اند) */
+export function startDaymatTransfer(): Promise<{ jobId: string }> {
+  return adminFetch<{ jobId: string }>('/admin/atlas-transfer/startDaymat', {});
 }

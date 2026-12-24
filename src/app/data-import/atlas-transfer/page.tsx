@@ -17,6 +17,7 @@ import {
   ArrowRightLeft,
   CheckCircle2,
   Cloud,
+  Database,
   HardDrive,
   Image as ImageIcon,
   Loader2,
@@ -38,6 +39,7 @@ import {
   pauseAtlasTransfer,
   resumeAtlasTransfer,
   startAtlasTransfer,
+  startDaymatTransfer,
   stopAtlasTransfer,
   type AtlasTransferInfo,
   type AtlasTransferJob,
@@ -73,7 +75,9 @@ export default function AtlasTransferPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [job, setJobState] = useState<AtlasTransferJob | null>(null);
   const [starting, setStarting] = useState(false);
-  const [limit, setLimit] = useState('10');
+  const [startingDaymat, setStartingDaymat] = useState(false);
+  // (۲۴-۱۲ — خواستهٔ مالک) پیش‌فرض جاب = ۱۵۰۰۰ — کل باقی‌مانده در یک جاب
+  const [limit, setLimit] = useState('15000');
   const [withImages, setWithImages] = useState(true);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const jobRef = useRef<AtlasTransferJob | null>(null);
@@ -145,7 +149,7 @@ export default function AtlasTransferPage() {
   }, []);
 
   const start = async () => {
-    const n = Math.max(1, Math.min(Number(limit) || 10, 100000));
+    const n = Math.max(1, Math.min(Number(limit) || 15000, 100000));
     try {
       setStarting(true);
       const { jobId } = await startAtlasTransfer({ limit: n, images: withImages });
@@ -155,6 +159,20 @@ export default function AtlasTransferPage() {
       setLoadError(e instanceof Error ? e.message : 'شروع انتقال ناموفق بود');
     } finally {
       setStarting(false);
+    }
+  };
+
+  // (۲۴-۱۲) مهاجرت دیمت — کاربران و آگهی‌هایشان بدون تصویر (سرچشمهٔ عکس مرده)
+  const startDaymat = async () => {
+    try {
+      setStartingDaymat(true);
+      const { jobId } = await startDaymatTransfer();
+      setJob(null);
+      pollJob(jobId);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'شروع مهاجرت دیمت ناموفق بود');
+    } finally {
+      setStartingDaymat(false);
     }
   };
 
@@ -303,6 +321,11 @@ export default function AtlasTransferPage() {
         <div className="rounded-md border bg-card p-3">
           <p className="text-[11px] text-muted-foreground">باقی‌مانده</p>
           <p className="mt-1 text-lg font-extrabold tabular-nums">{faNum(info?.progress.remaining)}</p>
+          {info?.progress.selfRegistered ? (
+            <p className="mt-0.5 text-[10px] text-amber-700">
+              شامل {faNum(info.progress.selfRegistered)} خودثبت‌نام آیمچ
+            </p>
+          ) : null}
         </div>
         <div className="rounded-md border bg-card p-3">
           <p className="text-[11px] text-muted-foreground">شکست</p>
@@ -397,9 +420,11 @@ export default function AtlasTransferPage() {
         )}
         <p className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
           هر بار «شروع» = ادامه از کاربر بعدیِ bookmark ذخیره‌شده. قطعی اینترنت وسط کار: جاب خودکار مکث
-          می‌کند و با وصل شدن، همان کاربر/تصویری که وسطش ماند ادامه می‌یابد — چیزی «شکست» ثبت نمی‌شود و
-          «شروع» دوباره لازم نیست. تعداد ورودی = فقط کاربران «جدید» — کاربران کامل‌شده رد می‌شوند و به
-          سهمیه نمی‌خورند؛ بازتلاش ناقص‌ها هم جدا از سهمیهٔ اصلی انجام می‌شود. تصویری که ۳ بار از
+          می‌کند و با وصل شدن، همان کاربر/تصویری که وسطش ماند ادامه می‌یابد. قطعی سرور/ری‌استارت وسط کار
+          هم: جاب متوقف‌شدهٔ پروسهٔ قبلی بعد از بالا آمدن سرور <b>خودکار از همان‌جا ادامه می‌یابد</b> —
+          پیشرفت جاب در مقصد ماندگار است. تعداد ورودی = فقط کاربران «جدید» — کاربران کامل‌شده رد می‌شوند و به
+          سهمیه نمی‌خورند؛ بازتلاش ناقص‌ها هم جدا از سهمیهٔ اصلی انجام می‌شود. خودثبت‌نام‌های آیمچ
+          (کاربرانی که مستقیم در سایت ثبت‌نام کردند) در انتهای فهرست مبدأند و با همین جاب‌ها می‌آیند. تصویری که ۳ بار از
           سرچشمه نیامده «مرده» اعلام می‌شود و آگهی‌اش در سایت بدون تصویر (کادر سادهٔ تمیز) نشان داده
           می‌شود. خطاهای گذرا (محدودیت نرخ/خطای سرور سرچشمه) به سهمیهٔ «مرگ» نمی‌خورند و با فاصلهٔ
           نمایی تلاش می‌شوند. اصلِ بدون واترمارکِ هر تصویر آگهی هم در پوشهٔ uploads-originals کنار uploads
@@ -414,6 +439,59 @@ export default function AtlasTransferPage() {
           </span>{' '}
           همین سرور بازنویسی می‌شود.
         </p>
+      </div>
+
+      {/* مهاجرت دیمت (۲۴-۱۲ — خواستهٔ مالک): کاربران و آگهی‌هایشان «بدون تصویر»
+          — سرچشمهٔ عکس دیمت/آروان برای همیشه مرده است؛ خودشان دوباره آپلود می‌کنند */}
+      <div className="rounded-md border border-violet-200 bg-violet-50/40 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 text-[13px] font-bold text-violet-900">
+              <Database className="size-4" />
+              مهاجرت دیمت — کاربران و آگهی‌ها بدون تصویر
+            </p>
+            <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">
+              کاربران دیمت با آگهی‌هایشان عیناً به آیمچ می‌آیند — بدون تصویر، چون سرچشمهٔ عکس‌های دیمت
+              برای همیشه از دست رفته؛ هر کاربر بعداً خودش تصاویرش را دوباره آپلود می‌کند. شمارهٔ تکراری =
+              آگهی‌ها به همان حساب موجود می‌چسبند. اجرای دوباره امن است (idempotent).
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5 rounded-md border-violet-300 bg-white text-violet-900"
+            onClick={() => void startDaymat()}
+            disabled={startingDaymat || jobRunning || !srcOk}
+          >
+            {startingDaymat ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+            شروع مهاجرت دیمت
+          </Button>
+        </div>
+        {info?.daymat && info.daymat.ok && (
+          <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+            <div className="rounded-md border border-violet-200 bg-white px-2 py-1.5">
+              <p className="text-[10px] text-muted-foreground">کاربر دیمت قابل انتقال</p>
+              <p className="text-sm font-extrabold tabular-nums">{faNum(info.daymat.users)}</p>
+            </div>
+            <div className="rounded-md border border-violet-200 bg-white px-2 py-1.5">
+              <p className="text-[10px] text-muted-foreground">آگهی فعال دیمت</p>
+              <p className="text-sm font-extrabold tabular-nums">{faNum(info.daymat.ads)}</p>
+            </div>
+            <div className="rounded-md border border-violet-200 bg-white px-2 py-1.5">
+              <p className="text-[10px] text-muted-foreground">کارجان دیمیتیِ منتقل‌شده</p>
+              <p className="text-sm font-extrabold tabular-nums">{faNum(info.daymat.migratedUsers)}</p>
+            </div>
+            <div className="rounded-md border border-violet-200 bg-white px-2 py-1.5">
+              <p className="text-[10px] text-muted-foreground">آگهی دیمیتیِ منتقل‌شده</p>
+              <p className="text-sm font-extrabold tabular-nums">{faNum(info.daymat.migratedProducts)}</p>
+            </div>
+          </div>
+        )}
+        {info?.daymat && !info.daymat.ok && (
+          <p className="mt-2 text-[11px] text-amber-700">
+            دیتابیس دیمت روی کلاستر مبدأ در دسترس نیست{info.daymat.error ? ` — ${info.daymat.error}` : ''}
+          </p>
+        )}
       </div>
 
       {/* جاب جاری */}
