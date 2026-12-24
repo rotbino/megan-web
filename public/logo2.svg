@@ -2,22 +2,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 44" fill="none">
     <defs>
         <linearGradient id="brandGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#cb7f99"/>
-            <stop offset="100%" stop-color="#a6234f"/>
+            <stop offset="0%" stop-color="#dc8686"/>
+            <stop offset="100%" stop-color="#c32e2e"/>
         </linearGradient>
         <radialGradient id="dotGradient" cx="35%" cy="30%" r="75%">
-            <stop offset="0%" stop-color="#e1b4c3"/>
-            <stop offset="60%" stop-color="#b64b6f"/>
-            <stop offset="100%" stop-color="#a6234f"/>
+            <stop offset="0%" stop-color="#ebb8b8"/>
+            <stop offset="60%" stop-color="#ce5454"/>
+            <stop offset="100%" stop-color="#c32e2e"/>
         </radialGradient>
         <radialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#b64b6f" stop-opacity="0.5"/>
-            <stop offset="100%" stop-color="#b64b6f" stop-opacity="0"/>
+            <stop offset="0%" stop-color="#ce5454" stop-opacity="0.5"/>
+            <stop offset="100%" stop-color="#ce5454" stop-opacity="0"/>
         </radialGradient>
     </defs>
 
     <!-- i -->
-    <text x="-2" y="37" font-family="Verdana, Geneva, sans-serif" font-size="32" font-weight="700" fill="#a6234f">i</text>
+    <text x="-2" y="37" font-family="Verdana, Geneva, sans-serif" font-size="32" font-weight="700" fill="#c32e2e">i</text>
 
     <!-- M گرافیکی -->
     <g transform="translate(10, 4)">
@@ -30,11 +30,11 @@
     </g>
 
     <!-- a -->
-    <text x="44" y="37" font-family="Verdana, Geneva, sans-serif" font-size="32" font-weight="700" fill="#a6234f">a</text>
+    <text x="44" y="37" font-family="Verdana, Geneva, sans-serif" font-size="32" font-weight="700" fill="#c32e2e">a</text>
 
     <!-- c -->
-    <text x="65" y="37" font-family="Verdana, Geneva, sans-serif" font-size="32" font-weight="700" fill="#a6234f">c</text>
+    <text x="65" y="37" font-family="Verdana, Geneva, sans-serif" font-size="32" font-weight="700" fill="#c32e2e">c</text>
 
     <!-- h -->
-    <text x="84" y="37" font-family="Verdana, Geneva, sans-serif" font-size="32" font-weight="700" fill="#a6234f">h</text>
+    <text x="84" y="37" font-family="Verdana, Geneva, sans-serif" font-size="32" font-weight="700" fill="#c32e2e">h</text>
 </svg>
