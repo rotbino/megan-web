@@ -240,7 +240,7 @@ function RequestHead({ item }: { item: FollowItem }) {
         <div className="flex flex-wrap items-center gap-2">
           <p className="flex items-center gap-1 text-sm font-extrabold">
             {r.firstName} {r.lastName}
-            {r.isVerified && <BadgeCheck size={15} className="text-sky-500" />}
+            {r.isVerified && <BadgeCheck size={15} className="text-verified" />}
           </p>
           <StatusChip status={item.status} />
         </div>

@@ -38,14 +38,14 @@ export function PushEnableBanner({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3',
+        'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3',
         className,
       )}
       role="region"
       aria-label="فعال‌سازی اعلان‌ها"
     >
-      <div className="flex items-center gap-2.5 text-xs leading-5 text-sky-900">
-        <BellRing size={17} className="shrink-0 text-sky-600" />
+      <div className="flex items-center gap-2.5 text-xs leading-5 text-amber-900">
+        <BellRing size={17} className="shrink-0 text-amber-600" />
         <p>
           با فعال‌سازی اعلان‌ها، <b>پیام‌های جدید</b> حتی وقتی آیمچ باز نیست به شما می‌رسد.
         </p>
@@ -59,7 +59,7 @@ export function PushEnableBanner({ className }: { className?: string }) {
           type="button"
           onClick={() => setDismissed(true)}
           aria-label="بستن"
-          className="grid size-7 place-items-center rounded-md text-sky-700 transition-colors hover:bg-sky-100"
+          className="grid size-7 place-items-center rounded-md text-amber-700 transition-colors hover:bg-amber-100"
         >
           <X size={15} />
         </button>

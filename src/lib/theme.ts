@@ -271,6 +271,9 @@ return{
 'primary':primary,'primary-deep':deep,'primary-foreground':fgOf(primary),
 'primary-soft':soft,'primary-line':line,
 'ring':primary,'verified':primary,
+/* (۲۴-۱۲ خواستهٔ مالک) emphasis = هم‌رنگ برند — CTAهای بازاریابی
+   (ثبت فروشگاه و…) و تصاویرشان با برند عوض می‌شوند */
+'emphasis':primary,'emphasis-deep':deep,'emphasis-foreground':fgOf(primary),'emphasis-soft':soft,
 'sidebar-primary':primary,'sidebar-primary-foreground':fgOf(primary),
 'sidebar-accent':soft,
 'sidebar-accent-foreground':dark?primary:mix(primary,'#000000',0.18),
@@ -282,7 +285,7 @@ var LEGACY=${LEGACY_JS};
 /* (۲۴-۱۲) برندبوک سروری: DEF = hex برند انتخاب‌شده در پنل ادمین —
    نه نام رنگ ثابت؛ کاربرِ عادی همان برند سایت را می‌بیند */
 var DEF=${JSON.stringify(brandHex || DEFAULT_ACCENT_HEX)};
-var VARS=['primary','primary-deep','primary-foreground','primary-soft','primary-line','ring','verified','sidebar-primary','sidebar-primary-foreground','sidebar-accent','sidebar-accent-foreground','sidebar-ring'];
+var VARS=['primary','primary-deep','primary-foreground','primary-soft','primary-line','ring','verified','emphasis','emphasis-deep','emphasis-foreground','emphasis-soft','sidebar-primary','sidebar-primary-foreground','sidebar-accent','sidebar-accent-foreground','sidebar-ring'];
 window.__aimchTheme={apply:function(t){
 var root=document.documentElement;
 var dark=!!(t&&t.m==='dark');

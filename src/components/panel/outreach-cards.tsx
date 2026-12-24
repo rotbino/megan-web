@@ -179,7 +179,7 @@ export function UrgentChatCard({ chat }: { chat: UrgentChat }) {
           {chat.buyerName}
           {chat.buyerVerified && <BadgeCheck size={15} className="text-primary" />}
         </span>
-        <span className="flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-600">
+        <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-600">
           <ClipboardList size={12} className="shrink-0" /> خرید فوری
         </span>
         <span className="ms-auto shrink-0 text-[11px] text-muted-foreground">

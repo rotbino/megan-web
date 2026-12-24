@@ -114,7 +114,7 @@
   --color-primary-deep: var(--primary-deep);
   --color-primary-soft: var(--primary-soft);
   --color-primary-line: var(--primary-line);
-  /* آبی زندهٔ تمایز — فقط CTAهای بازاریابی (فروشنده شوید…)؛ مستقل از رنگ برند کاربر */
+  /* CTAهای بازاریابی (فروشنده شوید…) — (۲۴-۱۲) هم‌رنگ برند فعال */
   --color-emphasis: var(--emphasis);
   --color-emphasis-deep: var(--emphasis-deep);
   --color-emphasis-foreground: var(--emphasis-foreground);
@@ -173,13 +173,14 @@
   --input: #e2e5ea; /* خط اینپوت‌ها کمی پررنگ‌تر */
   --ring: #2563eb;
   --verified: #2563eb; /* رنگ نشان احراز هویت — هم‌رنگ برند */
-  /* آبی آیمچ (#2563EB) — توکن emphasis هم‌خانوادهٔ برند شد (انتخاب
-     مالک ۱۷-۱۲): لوگو آبی است، پس CTAهای بازاریابی (فروشنده شوید،
-     ثبت فروشگاه، تبلیغ رایگان) هم آبی برند‌اند — برند یکدست مثل دیوار/باسلام. */
-  --emphasis: #2563eb;
-  --emphasis-deep: #1f54c8;
-  --emphasis-foreground: #ffffff;
-  --emphasis-soft: #eef3fd;
+  /* توکن emphasis — CTAهای بازاریابی (فروشنده شوید، ثبت فروشگاه، تبلیغ
+     رایگان). (۲۴-۱۲ خواستهٔ مالک: تصاویر و آیکون‌های این بخش‌ها هم
+     هم‌رنگ برند باشند) emphasis از همان primary ساخته می‌شود؛ با تغییر
+     برندبوک در پنل ادمین، اسکریپت بوت تم هر دو را با هم عوض می‌کند. */
+  --emphasis: var(--primary);
+  --emphasis-deep: var(--primary-deep);
+  --emphasis-foreground: var(--primary-foreground);
+  --emphasis-soft: var(--primary-soft);
   /* سبز مکمل — رنگ سنجیدهٔ موفقیت/تأیید (معنایی، مستقل از رنگ برند) */
   --success: #0e9f6e;
   --success-deep: #0b8a5f;
@@ -223,11 +224,12 @@
   --input: #3a3e45;
   --ring: #5585ef;
   --verified: #5585ef;
-  /* آبی آیمچ در تیره — هم‌خانوادهٔ برند (لوگو آبی) */
-  --emphasis: #5585ef;
-  --emphasis-deep: #4b75d2;
-  --emphasis-foreground: #ffffff;
-  --emphasis-soft: #272e3b;
+  /* آبی آیمچ در تیره — هم‌خانوادهٔ برند؛ emphasis همان primary تیره
+     (۲۴-۱۲: CTAهای بازاریابی هم‌رنگ برند فعال می‌مانند) */
+  --emphasis: var(--primary);
+  --emphasis-deep: var(--primary-deep);
+  --emphasis-foreground: var(--primary-foreground);
+  --emphasis-soft: var(--primary-soft);
   --success: #2fb98a;
   --success-deep: #26a37a;
   --success-soft: #17332a;

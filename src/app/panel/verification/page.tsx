@@ -264,7 +264,7 @@ export default function VerificationPage() {
     <div className="mx-auto max-w-xl space-y-4">
       <PanelCard>
         <div className="flex items-start justify-between gap-3">
-          <span className="grid size-12 shrink-0 place-items-center rounded-md border border-sky-200 bg-sky-50 text-sky-600">
+          <span className="grid size-12 shrink-0 place-items-center rounded-md border border-amber-200 bg-amber-50 text-amber-600">
             <ShieldCheck size={22} />
           </span>
           <Link

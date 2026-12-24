@@ -80,7 +80,7 @@ export function BuyerCard({
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex items-center gap-1 text-sm font-extrabold">
           {request.firstName} {request.lastName}
-          {request.isVerified && <BadgeCheck size={15} className="text-sky-500" />}
+          {request.isVerified && <BadgeCheck size={15} className="text-verified" />}
         </span>
         <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-600">
           <Star size={11} className="fill-amber-400 text-amber-400" />
@@ -91,7 +91,7 @@ export function BuyerCard({
           <span
             className={cn(
               'rounded-full px-2 py-0.5 text-[11px] font-bold',
-              matchBadge.score >= 70 ? 'bg-emerald-50 text-emerald-600' : 'bg-sky-50 text-sky-600',
+              matchBadge.score >= 70 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600',
             )}
           >
             دقت تطابق ٪{toFa(matchBadge.score)} — {matchBadge.label}

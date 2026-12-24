@@ -45,13 +45,13 @@ type TaskIcon = typeof Bell;
  *  دور ۶ (خواستهٔ مالک): موتور «دیتای کامل» — پاسخ به مشتری/قیمت منقضی/
  *  قیمت هرگز-آپدیت‌نشده/تکمیل ویژگی‌ها + پروفایل/سرنخ/احراز */
 const TASK_META: Record<string, { icon: TaskIcon; tone: string }> = {
-  reply_customers: { icon: MessageSquareReply, tone: 'bg-sky-100 text-sky-600' },
+  reply_customers: { icon: MessageSquareReply, tone: 'bg-amber-100 text-amber-600' },
   price_expired: { icon: RefreshCw, tone: 'bg-amber-100 text-amber-600' },
   price_stale: { icon: RefreshCw, tone: 'bg-amber-100 text-amber-600' },
   attrs_missing: { icon: Tags, tone: 'bg-violet-100 text-violet-600' },
   follow_due_buy: { icon: BellRing, tone: 'bg-amber-100 text-amber-600' },
   follow_due_sell: { icon: BellRing, tone: 'bg-amber-100 text-amber-600' },
-  verify: { icon: ShieldCheck, tone: 'bg-sky-100 text-sky-600' },
+  verify: { icon: ShieldCheck, tone: 'bg-amber-100 text-amber-600' },
   profile: { icon: UserRoundPen, tone: 'bg-violet-100 text-violet-600' },
   first_product: { icon: PackagePlus, tone: 'bg-emerald-100 text-emerald-600' },
   first_request: { icon: FilePlus2, tone: 'bg-emerald-100 text-emerald-600' },

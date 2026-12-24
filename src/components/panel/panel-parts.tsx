@@ -160,7 +160,7 @@ function PromoCard({
 }) {
   const tones = {
     amber: 'bg-amber-50 text-amber-600 border-amber-200/70',
-    sky: 'bg-sky-50 text-sky-600 border-sky-200/70',
+    sky: 'bg-amber-50 text-amber-600 border-amber-200/70',
     emerald: 'bg-emerald-50 text-emerald-600 border-emerald-200/70',
   } as const;
 

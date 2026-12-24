@@ -178,7 +178,7 @@ function RequestRowHead({ item }: { item: FollowItem }) {
           <span className="truncate">
             {r.firstName} {r.lastName}
           </span>
-          {r.isVerified && <BadgeCheck size={14} className="shrink-0 text-sky-500" />}
+          {r.isVerified && <BadgeCheck size={14} className="shrink-0 text-verified" />}
         </p>
         <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
           {toFa(r.requirementAmount.toLocaleString('en-US'))} {r.unit} {r.subcategoryName}

@@ -139,8 +139,8 @@ const SERVICES: ServiceDef[] = [
     description:
       'این سرویس خریداران و حتی مصرف‌کنندگان را مستقیماً به تولیدکنندگان و واردکنندگان کالاهای خاص وصل می‌کند تا بتوانند کالا را به قیمت خرید اما به‌صورت تکی یا در حجم کم خریداری کنند.',
     icon: Factory,
-    tile: 'bg-sky-50 text-sky-600',
-    badge: 'bg-sky-50 text-sky-700',
+    tile: 'bg-amber-50 text-amber-600',
+    badge: 'bg-amber-50 text-amber-700',
     points: [
       'خرید مستقیم از تولیدکننده و واردکنندهٔ کالاهای خاص، بدون واسطه',
       'قیمت تولید برای خرید تکی یا حجم کم',
@@ -515,7 +515,7 @@ export function ServicesView() {
                     'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold',
                     activeRole === 'buyer'
                       ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-sky-50 text-sky-700',
+                      : 'bg-amber-50 text-amber-700',
                   )}
                 >
                   {activeRole === 'buyer' ? <ShoppingBasket size={13} /> : <Store size={13} />}

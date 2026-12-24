@@ -49,7 +49,7 @@ import type { FeedbackCategory } from '@/lib/types';
 const CATEGORIES: { key: FeedbackCategory; label: string; icon: LucideIcon; chip: string; active: string }[] = [
   { key: 'bug', label: 'خطا و مشکل', icon: Bug, chip: 'border-red-200 bg-red-50 text-red-700', active: 'border-red-400 bg-red-50 text-red-700' },
   { key: 'critique', label: 'انتقاد', icon: MessageSquareWarning, chip: 'border-amber-200 bg-amber-50 text-amber-700', active: 'border-amber-400 bg-amber-50 text-amber-700' },
-  { key: 'improvement', label: 'پیشنهاد بهبود', icon: Lightbulb, chip: 'border-sky-200 bg-sky-50 text-sky-700', active: 'border-sky-400 bg-sky-50 text-sky-700' },
+  { key: 'improvement', label: 'پیشنهاد بهبود', icon: Lightbulb, chip: 'border-amber-200 bg-amber-50 text-amber-700', active: 'border-amber-400 bg-amber-50 text-amber-700' },
   { key: 'feature', label: 'نیاز جدید', icon: PackagePlus, chip: 'border-emerald-200 bg-emerald-50 text-emerald-700', active: 'border-emerald-400 bg-emerald-50 text-emerald-700' },
 ];
 

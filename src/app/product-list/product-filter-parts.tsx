@@ -1420,7 +1420,7 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
           {row.seller.is_verified && (
             <BadgeCheck
               size={13}
-              className="ms-auto shrink-0 text-sky-600"
+              className="ms-auto shrink-0 text-verified"
               aria-label="فروشندهٔ احراز هویت‌شده"
             />
           )}

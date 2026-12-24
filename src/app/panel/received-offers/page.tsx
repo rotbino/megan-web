@@ -42,7 +42,7 @@ const PER_PAGE = 10;
 /** چیپ شرایط ساختاریافته — رنگ ثابت برای مقایسهٔ سریع بین کارت‌ها */
 function Chip({ tone, children }: { tone: 'sky' | 'amber' | 'emerald'; children: React.ReactNode }) {
   const tones = {
-    sky: 'border-sky-200/70 bg-sky-50 text-sky-700',
+    sky: 'border-amber-200/70 bg-amber-50 text-amber-700',
     amber: 'border-amber-200/70 bg-amber-50 text-amber-700',
     emerald: 'border-emerald-200/70 bg-emerald-50 text-emerald-700',
   } as const;
