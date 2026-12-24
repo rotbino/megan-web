@@ -56,8 +56,8 @@ export function QuickPriceModal({
     if (product) {
       setPrice(product.minSalePrice ? product.minSalePrice.toLocaleString('en-US') : '');
       const stored =
-        product.priceValidityDays && product.priceValidityDays >= 1 ? product.priceValidityDays : 3;
-      setValidity(Math.min(stored, 30));
+        product.priceValidityDays && product.priceValidityDays >= 1 ? Math.min(product.priceValidityDays, 15) : 15;
+      setValidity(Math.min(stored, 15));
     }
   }
 

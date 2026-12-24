@@ -9,10 +9,10 @@ import { toFa } from '@/lib/format';
  * گزینهٔ «سایر» با اینپوت عددی آزاد برای بیش از ۵ روز؛ پیش‌فرض ۳ روز.
  * مشترک: فرم ویرایش آگهی و مدال سریع آپدیت قیمت.
  * معنا: بعد از این پنجره، اگر قیمت تازه نشود آگهی بج «قیمت منقضی شده» می‌گیرد.
- * سقف انتخاب ۳۰ روز = حداکثر یک ماه است (خواسته مالک ۱۹-۱۱ عصر — ولیدیشن
- * بک‌اند Max 30)؛ مقدار خارج از سقف (ایمپورتی‌های ۱۰ ساله = ۳۶۵۰) در
+ * سقف انتخاب ۱۵ روز است (خواستهٔ مالک ۲۴-۱۲: بدون تعیین اعتبار حداکثر ۱۵ روز — ولیدیشن
+ * بک‌اند Max 15)؛ مقدار خارج از سقف (ایمپورتی‌های ۱۰ ساله = ۳۶۵۰) در
  * پیش‌پرِ فراخوان‌ها از قبل به ۳۰ بریده می‌شود و اینجا هم ورودی بزرگ‌تر
- * از ۳۰ همان لحظه به ۳۰ محدود می‌شود.
+ * از ۳۰ همان لحظه به ۱۵ محدود می‌شود.
  */
 export function PriceValidityPicker({
   value,
@@ -24,10 +24,10 @@ export function PriceValidityPicker({
   ariaLabel?: string;
 }) {
   // حالت «سایر» — با کلیک روی چیپ سایر یا مقدار اولیهٔ بزرگ‌تر از ۵ روشن می‌شود؛
-  // مقدار اولیهٔ خارج از سقف (مثل ۳۶۵۰) به ۳۰ بریده می‌شود
+  // مقدار اولیهٔ خارج از سقف (مثل ۳۶۵۰) به ۱۵ بریده می‌شود
   const [customMode, setCustomMode] = useState(value !== null && value > 5);
   const [customDraft, setCustomDraft] = useState(
-    value !== null && value > 5 ? String(Math.min(value, 30)) : '',
+    value !== null && value > 5 ? String(Math.min(value, 15)) : '',
   );
 
   const pickPreset = (d: number) => {
@@ -39,7 +39,7 @@ export function PriceValidityPicker({
   const pickOther = () => {
     setCustomMode(true);
     // مقدار اولیهٔ معقول برای شروع تایپ؛ سقف ۳۰ روز (ولیدیشن سرور)
-    const d = Math.min(Math.max(1, Number(customDraft.replace(/\D/g, '')) || 6), 30);
+    const d = Math.min(Math.max(1, Number(customDraft.replace(/\D/g, '')) || 6), 15);
     if (!customDraft) setCustomDraft(String(d));
     onChange(d);
   };
@@ -47,10 +47,10 @@ export function PriceValidityPicker({
   const onCustomType = (raw: string) => {
     const digits = raw.replace(/\D/g, '').slice(0, 3);
     const d = Number(digits);
-    // سقف ۳۰ روز: ورودی بزرگ‌تر همان لحظه به ۳۰ بریده می‌شود (خواسته مالک ۱۹-۱۱ عصر)
-    if (d > 30) {
-      setCustomDraft('30');
-      onChange(30);
+    // سقف ۱۵ روز: ورودی بزرگ‌تر همان لحظه به ۱۵ بریده می‌شود (خواسته مالک ۱۹-۱۱ عصر)
+    if (d > 15) {
+      setCustomDraft('15');
+      onChange(15);
       return;
     }
     setCustomDraft(digits);
@@ -106,9 +106,9 @@ export function PriceValidityPicker({
               if (!customDraft || d < 1) {
                 setCustomDraft('6');
                 onChange(6);
-              } else if (d > 30) {
-                setCustomDraft('30');
-                onChange(30);
+              } else if (d > 15) {
+                setCustomDraft('15');
+                onChange(15);
               }
             }}
             inputMode="numeric"
@@ -118,7 +118,7 @@ export function PriceValidityPicker({
           />
           <span className="text-xs text-muted-foreground">روز</span>
           <span className="text-[11px] leading-5 text-muted-foreground">
-            اعتبار دلخواه شما — بیشتر از ۵ روز، حداکثر ۳۰ روز
+            اعتبار دلخواه شما — بیشتر از ۵ روز، حداکثر ۱۵ روز
           </span>
         </div>
       )}

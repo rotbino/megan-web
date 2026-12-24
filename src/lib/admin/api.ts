@@ -1994,7 +1994,9 @@ export function fetchBrandTheme(): Promise<BrandThemeAdminInfo> {
   return adminFetch<BrandThemeAdminInfo>('/site-settings/getBrandTheme', {}, { auth: false });
 }
 
-/** انتخاب برندبوک فعال — کل سایت بعد از رفرش صفحات تغییر رنگ می‌دهد */
+/** انتخاب برندبوک فعال — کل سایت بعد از رفرش صفحات تغییر رنگ می‌دهد
+ *  (۲۴-۱۲) key شامل «custom:#RRGGBB» برای رنگ دلخواه هم می‌شود */
 export function setBrandTheme(key: string): Promise<{ key: string }> {
-  return adminFetch<{ key: string }>('/admin/site-settings/setBrandTheme', { key });
+  const body = key.startsWith('custom:') ? { custom: key } : { key };
+  return adminFetch<{ key: string }>('/admin/site-settings/setBrandTheme', body);
 }

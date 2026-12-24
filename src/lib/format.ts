@@ -76,7 +76,7 @@ export function priceFreshnessFa(
   validityDays?: number | null,
 ): 'fresh' | 'stale' | null {
   if (!iso) return null;
-  const deadline = new Date(iso).getTime() + (validityDays ?? 3) * 86_400_000;
+  const deadline = new Date(iso).getTime() + (validityDays ?? 15) * 86_400_000;
   return Date.now() <= deadline ? 'fresh' : 'stale';
 }
 
