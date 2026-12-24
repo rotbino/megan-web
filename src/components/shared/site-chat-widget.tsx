@@ -170,24 +170,25 @@ export function SiteChatWidget({ hidden = false }: { hidden?: boolean }) {
 
   return (
     <>
-      {/* دکمهٔ شناور — گوشهٔ پایین، چپِ دید RTL، بالاتر از bottom-nav موبایل */}
+      {/* دکمهٔ شناور — گوشهٔ پایین سمت راستِ دید (خواستهٔ مالک)، بالاتر از
+          bottom-nav موبایل؛ در RTL همین right-4 است */}
       <button
         type="button"
         onClick={toggle}
         aria-label={isOperator ? 'کنسول چت پشتیبانی' : 'چت با پشتیبانی آیمچ'}
-        className="fixed bottom-20 left-4 z-40 grid size-13 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95 md:bottom-6 md:size-14"
+        className="fixed bottom-20 right-4 z-40 grid size-13 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95 md:bottom-6 md:size-14"
       >
         <MessageCircle size={22} />
         {opBadge > 0 && (
-          <span className="absolute -top-1 -left-1 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-extrabold tabular-nums text-white">
+          <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-extrabold tabular-nums text-white">
             {opBadge > 99 ? '۹۹+' : opBadge.toLocaleString('fa-IR')}
           </span>
         )}
       </button>
 
-      {/* پنجرهٔ گفتگو — مینیمال: سربرگ + پیام‌ها + ورودی */}
+      {/* پنجرهٔ گفتگو — مینیمال: سربرگ + پیام‌ها + ورودی؛ زیر دکمه سمت راست */}
       {open && !isOperator && (
-        <div className="fixed bottom-36 left-4 z-40 flex h-[26rem] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-card shadow-2xl md:bottom-24">
+        <div className="fixed bottom-36 right-4 z-40 flex h-[26rem] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-card shadow-2xl md:bottom-24">
           <div className="flex items-center justify-between border-b bg-primary px-3 py-2.5 text-primary-foreground">
             <div className="min-w-0">
               <p className="text-[13px] font-extrabold">پشتیبانی آیمچ</p>
