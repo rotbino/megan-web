@@ -160,7 +160,9 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
       .then(async (me) => {
         if (!alive) return;
         if (!me) {
-          router.replace('/admin/login');
+          // ۲۵-۱۲: مسیر فعلی را به ورود بفرست تا بعد از لاگین به همین صفحه برگردد
+          const next = window.location.pathname + window.location.search;
+          router.replace(`/admin/login?next=${encodeURIComponent(next)}`);
           return;
         }
         setAdmin(me);

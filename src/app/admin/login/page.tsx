@@ -11,7 +11,22 @@ import { getAdminToken, adminLogin, fetchAdminMe } from '@/lib/admin/api';
 /**
  * ورود پنل مدیریت — نام کاربری + رمز عبور (اکانت ادمین، جدای کاربران عادی).
  * موفق → /admin (داشبورد). اگر از قبل توکن زنده هست مستقیم داخل پنل می‌رود.
+ * ۲۵-۱۲: ?next= — اگر کاربر از صفحه‌ای (مثل /data-import/atlas-transfer)
+ * به ورود افتاده باشد، بعد از ورود به همان صفحه برمی‌گردد، نه داشبورد.
  */
+
+/** مقصد بازگشت بعد از ورود — فقط مسیر داخلی امن؛ وگرنه پیش‌فرض */
+function safeNext(): string {
+  try {
+    const n = new URLSearchParams(window.location.search).get('next');
+    if (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/admin/login')) {
+      return n;
+    }
+  } catch {
+    /* مرورگر قدیمی — پیش‌فرض */
+  }
+  return '';
+}
 export default function AdminLoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState('');
@@ -20,12 +35,13 @@ export default function AdminLoginPage() {
   const [pending, setPending] = useState(false);
   const [booting, setBooting] = useState(true);
 
-  // نشست زنده؟ مستقیم به داشبورد — بعد از مونت (الگوی هیدریشن).
+  // نشست زنده؟ مستقیم به مقصد — بعد از مونت (الگوی هیدریشن).
   // پشتیبان CRM به پنل دعوتش می‌رود (نقشش از توکن خوانده می‌شود)
   useEffect(() => {
     if (getAdminToken()) {
       void fetchAdminMe().then((me) => {
-        router.replace(me?.role === 'SUPPORTER' ? '/marketing' : '/admin');
+        const next = safeNext();
+        router.replace(next || (me?.role === 'SUPPORTER' ? '/marketing' : '/admin'));
       });
       return;
     }
@@ -47,8 +63,9 @@ export default function AdminLoginPage() {
     setPending(true);
     try {
       const profile = await adminLogin(username.trim(), password);
-      // کارشناسان فروشی CRM بعد از ورود مستقیم به پنل دعوت می‌روند (۳۰-۱۱)
-      router.replace(profile.role === 'SUPPORTER' ? '/marketing' : '/admin');
+      // ۲۵-۱۲: بازگشت به صفحهٔ درخواستی (?next=) — وگرنه پنل نقش
+      const next = safeNext();
+      router.replace(next || (profile.role === 'SUPPORTER' ? '/marketing' : '/admin'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ورود ناموفق بود — دوباره تلاش کنید.');
       setPending(false);

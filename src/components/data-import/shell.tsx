@@ -17,6 +17,7 @@ import {
   ArrowRightLeft,
   BarChart3,
   Boxes,
+  CloudOff,
   DatabaseBackup,
   DatabaseZap,
   Images,
@@ -82,7 +83,7 @@ const LS_SIDEBAR_KEY = 'di:sidebar-collapsed';
 export function DataImportShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [admin, setAdmin] = useState<AdminProfile | null>(null);
-  const [state, setState] = useState<'checking' | 'ready' | 'denied' | 'forbidden'>('checking');
+  const [state, setState] = useState<'checking' | 'ready' | 'denied' | 'forbidden' | 'error'>('checking');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // ── سایدبارِ قابل جمع‌شدن (خواستهٔ مالک ۲۱-۱۱): بستنش کل عرض صفحه را آزاد
@@ -110,26 +111,43 @@ export function DataImportShell({ children }: { children: React.ReactNode }) {
 
   const deny = useCallback(() => {
     setState('denied');
-    router.replace('/admin/login');
+    // ۲۵-۱۲: مسیر فعلی را به ورود بفرست تا بعد از لاگین به همین صفحه برگردد
+    const next = window.location.pathname + window.location.search;
+    router.replace(`/admin/login?next=${encodeURIComponent(next)}`);
   }, [router]);
 
   useEffect(() => {
     let alive = true;
-    void fetchAdminMe()
-      .then((me) => {
-        if (!alive) return;
-        if (!me) {
-          deny();
-          return;
-        }
-        setAdmin(me);
-        setState(me.role === 'SUPER_ADMIN' ? 'ready' : 'forbidden');
-      })
-      .catch(() => {
-        if (alive) deny();
-      });
+    let attempt = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const run = () => {
+      void fetchAdminMe()
+        .then((me) => {
+          if (!alive) return;
+          if (!me) {
+            deny();
+            return;
+          }
+          setAdmin(me);
+          setState(me.role === 'SUPER_ADMIN' ? 'ready' : 'forbidden');
+        })
+        .catch(() => {
+          if (!alive) return;
+          // ۲۵-۱۲: خطای گذرا (ری‌استارت دیپلوی/لرزش شبکه) ≠ بیرون‌رفتن از حساب —
+          // فقط 401/403 واقعی (null) به ورود می‌رود؛ باقی با فاصله دوباره تلاش می‌شود
+          if (attempt < 3) {
+            attempt += 1;
+            timer = setTimeout(run, attempt * 1500);
+          } else {
+            setState('error');
+          }
+        });
+    };
+    run();
     return () => {
       alive = false;
+      if (timer) clearTimeout(timer);
     };
   }, [deny]);
 
@@ -162,6 +180,14 @@ export function DataImportShell({ children }: { children: React.ReactNode }) {
               </p>
               <Button asChild size="sm" variant="outline" className="mt-1 rounded-md">
                 <Link href="/admin">بازگشت به پنل مدیریت</Link>
+              </Button>
+            </>
+          ) : state === 'error' ? (
+            <>
+              <CloudOff className="size-8" />
+              <p className="text-xs">اتصال به سرور برقرار نشد</p>
+              <Button size="sm" variant="outline" className="rounded-md" onClick={() => window.location.reload()}>
+                تلاش دوباره
               </Button>
             </>
           ) : (
