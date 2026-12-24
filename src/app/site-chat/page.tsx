@@ -29,7 +29,7 @@ const POLL_THREADS_MS = 8_000;
 const POLL_MESSAGES_MS = 4_000;
 
 export default function SiteChatConsolePage() {
-  const { user, loading } = useAuth();
+  const { user } = useAuth();
   const [isOperator, setIsOperator] = useState<boolean | null>(null);
   const [threads, setThreads] = useState<SiteChatThread[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -41,7 +41,6 @@ export default function SiteChatConsolePage() {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (loading) return;
     if (!user) {
       setIsOperator(false);
       return;
@@ -49,7 +48,7 @@ export default function SiteChatConsolePage() {
     getMyChatRole()
       .then((r) => setIsOperator(r.isOperator))
       .catch(() => setIsOperator(false));
-  }, [user, loading]);
+  }, [user]);
 
   const refreshThreads = useCallback(() => {
     getOperatorThreads()
@@ -109,7 +108,7 @@ export default function SiteChatConsolePage() {
       .finally(() => setSending(false));
   };
 
-  if (loading || isOperator === null) {
+  if (isOperator === null) {
     return (
       <div className="grid min-h-screen place-items-center">
         <Loader2 className="size-6 animate-spin text-primary" />
