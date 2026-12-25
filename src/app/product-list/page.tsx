@@ -11,6 +11,7 @@ import { serverPost } from '@/lib/api/client';
 import { getProvincesSSR } from '@/lib/mock/api';
 import { canonicalNodeKey, chainOf } from '@/lib/catalog-v2';
 import type { CatalogV2List, CatalogV2Tree } from '@/lib/catalog-v2';
+import { NodeSeoLinks } from '@/components/seo/node-seo-links';
 
 /**
  * صفحهٔ بازار عمده — /product-list (۲۳-۱۲ بازگشت معماری دو-صفحه‌ای،
@@ -179,6 +180,9 @@ export default async function ProductListPage({
         >
           <ProductFilterClient ssr={ssr} simple />
         </Suspense>
+        {/* (۲۵-۱۲ خواستهٔ مالک) جستجوهای تخصصی همین بازار — ترکیب کالا × رقم
+            واقعی × شهر با «عمده»؛ سرور-رندر تا گوگل بدون JS شبکهٔ فاست‌ها را ببیند */}
+        <NodeSeoLinks nodeKey={state.nodeKey} cityId={state.cityId} tree={tree} />
       </main>
       <Footer />
     </>

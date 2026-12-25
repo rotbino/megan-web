@@ -76,7 +76,7 @@ export const SEED_CITIES: readonly string[] = [
  * قواعد cleanVariety پاکسازی می‌شوند.
  */
 const EXTRA_VARIETIES: Record<string, readonly string[]> = {
-  برنج: ['طارم', 'هاشمی', 'فجر', 'شلیل'],
+  برنج: ['طارم', 'هاشمی', 'فجر', 'شلیل', 'هندی', 'صدری'],
   خرما: ['مضافتی', 'کبکاب', 'زاهدی', 'پیارم'],
   پسته: ['فندقی', 'اکبری', 'کله‌قوچی', 'احمدآقایی'],
   سیب: ['قرمز', 'سبز', 'گلاب'],
@@ -145,6 +145,9 @@ export interface LeafCategory {
   score: number;
   /** نام دستهٔ ریشه */
   root: string;
+  /** (۲۵-۱۲) انواع واقعی همان برگ از درخت v2 (گزینه‌های ctype) — عین
+   *  برچسب‌ها با پرانتز راهنما؛ cleanVariety موقع ساخت عبارت پاکشان می‌کند */
+  varieties?: string[];
 }
 
 /** فیلترهای صفحه /searches — همه اختیاری */
@@ -165,7 +168,7 @@ export interface UniverseFilters {
 const SCORE_REF = 18_000;
 
 /** هش FNV-1a ۳۲ بیتی — پایدار بین پروسه‌ها (بر خلاف Math.random) */
-function fnv1a(str: string): number {
+export function fnv1a(str: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {
     h ^= str.charCodeAt(i);
@@ -207,11 +210,24 @@ export function baseCountFor(
  * بیش از یک حرف باشد. اگر مثال خودش نام کالا را دربردارد («کشک گاوی» برای
  * کشک) همان جایگزین نام کالا می‌شود تا «کشک کشک گاوی» ساخته نشود.
  */
-function cleanVariety(leafName: string, example?: string): { variety: string; core: string } | null {
-  if (!example) return null;
-  // نیم‌فاصله → فاصله (مثل stripSearchNoise) تا مقایسه برابر باشد
-  const norm = example.replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
-  if (norm.length < 2 || norm === leafName) return null;
+/** جای‌نگهدارهای غیرسئوییِ گزینه‌های ctype — هیچ‌وقت عبارت نمی‌شوند */
+const VARIETY_DENY = new Set(['رقم عمومی', 'سایر', 'نامشخص', 'متفرقه', 'دلخواه']);
+
+/**
+ * پرانتزِ راهنمای گزینه حذف می‌شود — کاربر گوگل «سیب قرمز» را سرچ می‌کند نه
+ * «سیب قرمز (رد دلیشز)»؛ برچسب کامل فقط در مقدار فیلتر (a=ctype:) می‌ماند.
+ * (۲۵-۱۲) گزینه‌های ctype درخت v2 همین قالب پرانتزی را دارند (گلابی:
+ * «ویلیامز (دوشس)»، انار: «ملس یزدی») و عبارت‌ها باید پاک بیرون بیایند.
+ */
+function stripGuideParens(raw: string): string {
+  return raw.replace(/\([^)]*\)/g, ' ').replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function cleanVariety(leafName: string, raw?: string): { variety: string; core: string } | null {
+  if (!raw) return null;
+  // نیم‌فاصله/پرانتز → عبارت تمیز جستجوی گوگل
+  const norm = stripGuideParens(raw);
+  if (norm.length < 2 || norm === leafName || VARIETY_DENY.has(norm)) return null;
   const stripped = stripSearchNoise(norm);
   // واژه‌های تجاری/مکانی در مثال بود → نوع کالای معتبری برای سئو نیست
   if (!stripped || stripped !== norm) return null;
@@ -221,7 +237,7 @@ function cleanVariety(leafName: string, example?: string): { variety: string; co
 }
 
 /** ترکیب متن عبارت: {نیت} عمده {کالا/نوع} [در {شهر}] — «عمده» همیشه هست (خواستهٔ مالک) */
-function composePhrase(
+export function composePhrase(
   intent: SearchIntent,
   productName: string,
   city: string | null,
@@ -245,15 +261,24 @@ export function buildSearchUniverse(leaves: LeafCategory[]): SearchPhrase[] {
     const varietySources = new Set<string>();
     if (leaf.example) varietySources.add(leaf.example);
     for (const v of EXTRA_VARIETIES[leaf.name] ?? []) varietySources.add(v);
+    // (۲۵-۱۲ خواستهٔ مالک) ارقام واقعی درخت v2 — همان لیست‌های فرم فروشنده
+    for (const v of leaf.varieties ?? []) varietySources.add(v);
     const varieties = [...varietySources]
       .map((v) => cleanVariety(leaf.name, v))
       .filter((v): v is { variety: string; core: string } => v !== null);
+    // تکرار «سیب قرمز» از دو منبع («قرمز» شاخص + «قرمز (رد دلیشز)» درخت)
+    const seenCore = new Set<string>();
+    const uniqueVarieties = varieties.filter((v) => {
+      if (seenCore.has(v.core)) return false;
+      seenCore.add(v.core);
+      return true;
+    });
 
     // «نام‌های محصول»: تنها (برنج) + هر نوع (برنج هاشمی / کشک گاوی)
     const productNames: Array<{ name: string; variety: string | null; core: string }> = [
       { name: leaf.name, variety: null, core: leaf.name },
     ];
-    for (const v of varieties) productNames.push({ name: v.core, variety: v.variety, core: v.core });
+    for (const v of uniqueVarieties) productNames.push({ name: v.core, variety: v.variety, core: v.core });
 
     for (const p of productNames) {
       for (const intent of ['خرید', 'فروش'] as const) {
@@ -317,15 +342,103 @@ interface RawCategoryNode {
 }
 
 /** برگ‌های درخت دسته‌ها از بک‌اند (زنده) — با نام دستهٔ ریشه */
-export async function getCategoryLeaves(): Promise<LeafCategory[]> {
+// ─── انواع واقعی برگ‌ها از درخت v2 (خواستهٔ مالک ۲۵-۱۲) ──────────────────────
+
+interface RawTreeAttr {
+  key: string;
+  options?: Array<{ label: string }>;
+}
+interface RawTreeNode {
+  key: string;
+  name: string;
+  attrs?: RawTreeAttr[];
+  children?: RawTreeNode[];
+}
+
+/** کلید تطبیق نام برگ بین دو API (درخت v2 و getAllCategories) */
+function leafNameKey(name: string): string {
+  return name.replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * نقشهٔ «نام برگ → برچسب‌های ctype» از درخت v2 — همان ارقامی که برای فرم
+ * فروشنده تکمیل می‌شوند (سیب: فوجی/گالا/…؛ انار: ملس یزدی/رباب/…؛ خرما:
+ * ۹ رقم). کش دادهٔ نکست ۱ ساعته؛ خرابی بک‌اند = نقشهٔ خالی و فالبک به
+ * لیست‌های شاخص EXTRA_VARIETIES.
+ */
+export async function getTreeVarieties(): Promise<Map<string, string[]>> {
   try {
-    const res = await fetch(joinUrl(apiBase(), '/categories/getAllCategories'), {
+    const res = await fetch(joinUrl(apiBase(), '/catalog/v2/getTree'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
       next: { revalidate: 3600 },
     });
-    const json = (await res.json()) as { status: boolean; data?: RawCategoryNode[] };
+    const json = (await res.json()) as { status: boolean; data?: { roots?: RawTreeNode[] } };
+    if (!json?.status || !Array.isArray(json.data?.roots)) return new Map();
+    const map = new Map<string, string[]>();
+    const walk = (nodes: RawTreeNode[]) => {
+      for (const n of nodes) {
+        if (n.children?.length) {
+          walk(n.children);
+          continue;
+        }
+        const ct = (n.attrs ?? []).find((a) => a.key === 'ctype');
+        const labels = (ct?.options ?? []).map((o) => o.label).filter(Boolean);
+        if (!labels.length) continue;
+        const k = leafNameKey(n.name);
+        map.set(k, [...(map.get(k) ?? []), ...labels]);
+      }
+    };
+    walk(json.data.roots);
+    return map;
+  } catch {
+    return new Map(); // درخت در دسترس نیست — فالبک لیست‌های شاخص
+  }
+}
+
+/**
+ * انواع یک گره برای بخش سئوی صفحات بازار — ctype واقعی درخت + لیست شاخص
+ * بازار برای کالاهایی که هنوز رقم‌هایشان وارد نشده (برنج: طارم/هاشمی/…).
+ *  • product — عبارت پاک‌شدهٔ «کالا + نوع» برای ساخت جمله (سیب فوجی؛ «کشک گاوی» خودش می‌ماند)
+ *  • raw — عین برچسب گزینه برای مقدار فیلتر a=ctype: (فیلتر با همان مچ می‌شود)
+ */
+export interface NodeSeoVariety {
+  product: string;
+  raw: string;
+}
+
+export function nodeVarieties(
+  nodeName: string,
+  attrs?: Array<{ key: string; options?: Array<{ label: string }> }>,
+): NodeSeoVariety[] {
+  const sources: string[] = [];
+  const ct = attrs?.find((a) => a.key === 'ctype');
+  for (const o of ct?.options ?? []) if (o.label) sources.push(o.label);
+  for (const v of EXTRA_VARIETIES[nodeName] ?? []) sources.push(v);
+  const out: NodeSeoVariety[] = [];
+  const seen = new Set<string>();
+  for (const raw of sources) {
+    const c = cleanVariety(nodeName, raw);
+    if (!c || seen.has(c.core)) continue;
+    seen.add(c.core);
+    out.push({ product: c.core, raw });
+  }
+  return out;
+}
+
+export async function getCategoryLeaves(): Promise<LeafCategory[]> {
+  try {
+    // دو API موازی — دسته‌ها (id/example/score) و درخت v2 (ctype واقعی هر برگ)
+    const [json, treeVarieties] = await Promise.all([
+      fetch(joinUrl(apiBase(), '/categories/getAllCategories'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+        next: { revalidate: 3600 },
+      }).then((r) => r.json() as Promise<{ status: boolean; data?: RawCategoryNode[] }>),
+      getTreeVarieties(),
+    ]);
     if (!json?.status || !Array.isArray(json.data)) return [];
 
     const leaves: LeafCategory[] = [];
@@ -346,19 +459,26 @@ export async function getCategoryLeaves(): Promise<LeafCategory[]> {
     for (const root of json.data) {
       walk([root], root.category_name.replace(/\s+/g, ' ').trim());
     }
-    return leaves.filter((l) => l.name.length > 0 && l.root.length > 0);
+    const out = leaves.filter((l) => l.name.length > 0 && l.root.length > 0);
+    // (۲۵-۱۲) الصاق ارقام واقعی درخت v2 — جهان/سایت‌مپ/جستجوهای مرتبط
+    // همان ارقام فرم فروشنده را می‌سازند؛ کالای بی‌رقم دست‌نخورده می‌ماند
+    for (const l of out) {
+      const v = treeVarieties.get(leafNameKey(l.name));
+      if (v?.length) l.varieties = v;
+    }
+    return out;
   } catch {
     return []; // بک‌اند در دسترس نیست — صفحه با لیست خالی رندر می‌شود
   }
 }
 
-/** Universe cache per process: کلید = تعداد برگ‌ها + جمع idها (تغییر دیتا → بازسازی) */
+/** Universe cache per process: کلید = برگ‌ها + جمع idها + شمار انواع (تغییر دیتا → بازسازی) */
 let universeCache: { key: string; universe: SearchPhrase[] } | null = null;
 
 /** جهان جستجو — fetch زنده + ساخت یک‌بار در هر پروسه (سریع برای هر ریکوئست) */
 export async function getSearchUniverse(): Promise<SearchPhrase[]> {
   const leaves = await getCategoryLeaves();
-  const key = `${leaves.length}:${leaves.reduce((a, l) => a + l.id, 0)}`;
+  const key = `${leaves.length}:${leaves.reduce((a, l) => a + l.id, 0)}:${leaves.reduce((a, l) => a + (l.varieties?.length ?? 0), 0)}`;
   if (universeCache?.key === key) return universeCache.universe;
   const universe = buildSearchUniverse(leaves);
   universeCache = { key, universe };

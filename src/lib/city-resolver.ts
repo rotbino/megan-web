@@ -87,3 +87,23 @@ export async function listCitiesOfProvince(provinceId: number): Promise<Resolved
     .filter((c) => c.province_id === provinceId)
     .map((c) => ({ id: c.id, name: c.city_name, provinceId: c.province_id! }));
 }
+
+/** ایندکس id → شهر — معکوس resolveCityByName، همان کش پروسه‌ای */
+let cityById: Map<number, ResolvedCity> | null = null;
+
+/**
+ * یافتن شهر با id — بخش سئوی صفحات بازار (۲۵-۱۲) فیلتر شهرِ فعال صفحه را
+ * به نام تبدیل می‌کند تا ترکیب‌های «فروش عمده برنج هاشمی در همدان» ساخته
+ * شوند؛ همان لیست memo-شده، بدون فراخوانی اضافه.
+ */
+export async function resolveCityById(id: number): Promise<ResolvedCity | null> {
+  if (!cityById) {
+    const list = await getAllCities();
+    cityById = new Map();
+    for (const c of list) {
+      if (c.province_id == null || cityById.has(c.id)) continue;
+      cityById.set(c.id, { id: c.id, name: c.city_name, provinceId: c.province_id });
+    }
+  }
+  return cityById.get(id) ?? null;
+}
