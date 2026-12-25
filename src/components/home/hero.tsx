@@ -7,7 +7,7 @@ export function Hero() {
             {/* ---------- موبایل: تصویر در جریان عادی، بدون کراپ، با نسبت حفظ‌شده ---------- */}
             <div className="relative nav-desktop:hidden">
                 <img
-                    src="/images/hero-mobile.jpg"
+                    src="/images/hero-mobile.webp"
                     alt=""
                     fetchPriority="high"
                     className="block h-auto w-full"
