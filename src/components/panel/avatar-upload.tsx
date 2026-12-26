@@ -4,14 +4,18 @@
  * آواتار قابل تعویض — کامپوننت مشترک ویو و ویرایش پروفایل (خواسته مالک
  * ۲-۱۱ دور ۱۶: «کاری کن کاربر توی همون ویوی پروفایل بتونه تصویر پروفایلش
  * رو ست کنه یا عوض کنه؛ در صفحه ویرایش هم همینطور»):
- * کلیک روی آواتار = انتخاب فایل → آپلود واقعی (uploads/uploadImage با
- * key=avatar و replace) → updateProfile(avatar_url) → refreshUser (هدر همان
- * لحظه به‌روز شود). اورلی دوربین + اسپینر آپلود.
+ * کلیک روی آواتار = انتخاب فایل → بهینه‌سازی خودکار سمت کلاینت (هر نوع
+ * تصویری — خواستهٔ مالک ۲۷-۱۲: هیچ‌وقت به فرمت/حجم/ابعاد گیر نده؛ عکس
+ * موبایل ۱۰MB خودش به JPEG ≤۷۰۰KB و ضلع ≤۱۰۲۴ می‌رسد) → آپلود واقعی
+ * (uploads/uploadImage با key=avatar و replace) با درصد واقعی روی خود
+ * آواتار → updateProfile(avatar_url) → refreshUser (هدر همان لحظه به‌روز).
  */
 
 import { useRef, useState } from 'react';
 import { Camera, Loader2 } from 'lucide-react';
-import { uploadImage } from '@/lib/api/client';
+import { uploadImageWithProgress } from '@/lib/api/client';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
+import { toFa } from '@/lib/format';
 import { useUpdatePanelProfile } from '@/lib/mock/hooks';
 import { useAuth } from '@/lib/mock/auth';
 import { useToast } from '@/hooks/use-toast';
@@ -39,27 +43,35 @@ export function AvatarUpload({
   const { refreshUser } = useAuth();
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'preparing' | 'uploading'>('idle');
+  const [percent, setPercent] = useState(0);
+  const busy = phase !== 'idle';
 
   const pick = async (file: File) => {
-    if (!/^image\/(jpeg|jpg|png|webp)$/.test(file.type)) {
-      toast({ description: 'تصویر از نوع jpeg، jpg، png یا webp باشد.' });
+    if (busy) return; // تا تعیین تکلیف، انتخاب جدید نه (درس باگ «چند بار کلیک»)
+    if (!isLikelyImageFile(file)) {
+      toast({ description: 'فایل انتخاب‌شده تصویر نیست.' });
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ description: 'حجم تصویر باید کمتر از ۵ مگابایت باشد.' });
-      return;
-    }
-    setUploading(true);
+    setPhase('preparing');
+    setPercent(0);
     try {
-      const uploaded = await uploadImage(file, { model: 'User', modelId: userId, key: 'avatar', replace: true });
+      // کاهش حجم خودکار — کاربر هیچ‌وقت خودش را درگیر حجم/ابعاد نمی‌کند
+      const optimized = await optimizeImage(file, { maxEdge: 1024, maxBytes: 700 * 1024, minEdge: 64 });
+      setPhase('uploading');
+      const uploaded = await uploadImageWithProgress(
+        optimized,
+        { model: 'User', modelId: userId, key: 'avatar', replace: true },
+        { onUploadProgress: (p) => setPercent(p.percent) },
+      );
       await save.mutateAsync({ avatar_url: uploaded.url });
       await refreshUser(); // آواتار هدر همان لحظه به‌روز شود
       toast({ description: 'تصویر پروفایل به‌روزرسانی شد.' });
     } catch (err) {
       toast({ description: err instanceof Error ? err.message : 'آپلود تصویر ناموفق بود.' });
     } finally {
-      setUploading(false);
+      setPhase('idle');
+      setPercent(0);
     }
   };
 
@@ -67,7 +79,7 @@ export function AvatarUpload({
     <>
       <button
         type="button"
-        onClick={() => fileRef.current?.click()}
+        onClick={() => !busy && fileRef.current?.click()}
         aria-label={title}
         title={title}
         className={cn('group relative grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full', className)}
@@ -81,18 +93,22 @@ export function AvatarUpload({
         )}
         {/* اورلی دوربین — همیشه کمی پیدا تا «قابل کلیک» بودن معلوم باشد */}
         <span className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100">
-          {uploading ? <Loader2 size={20} className="animate-spin" /> : <Camera size={20} />}
+          {busy ? <Loader2 size={20} className="animate-spin" /> : <Camera size={20} />}
         </span>
-        {uploading && (
-          <span className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white">
-            <Loader2 size={20} className="animate-spin" />
+        {/* بازخورد زندهٔ بهینه‌سازی/آپلود — درصد واقعی روی خود آواتار */}
+        {busy && (
+          <span className="absolute inset-0 grid place-items-center gap-0.5 rounded-full bg-black/45 text-white">
+            <Loader2 size={18} className="animate-spin" />
+            {phase === 'uploading' && percent > 0 && (
+              <span className="font-num text-[10px] font-bold leading-none">{toFa(Math.round(percent))}٪</span>
+            )}
           </span>
         )}
       </button>
       <input
         ref={fileRef}
         type="file"
-        accept="image/jpeg,image/jpg,image/png,image/webp"
+        accept="image/*"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];

@@ -47,7 +47,7 @@ import { useMyBuyerBookSettings, usePanelProfile, useUpdateBuyerBookSettings } f
 import { resolveBuyerBookPublicId } from '@/lib/mock/api';
 import { useToast } from '@/hooks/use-toast';
 import { uploadImage } from '@/lib/api/client';
-import { compressImage } from '@/lib/image-compress';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { useOrigin } from '@/lib/use-origin';
 import { CATALOG_COLORS, catalogIdError, isValidBrandColor } from '@/lib/catalog-brand';
 import { toFa } from '@/lib/format';
@@ -119,7 +119,7 @@ function LogoBox({
       <input
         ref={fileRef}
         type="file"
-        accept="image/png,image/jpeg,image/jpg,image/webp"
+        accept="image/*"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -245,19 +245,16 @@ export function BookSettingsButton({ className }: { className?: string }) {
     }
   };
 
-  /** آپلود لوگو — فشرده‌سازی کوچک (۵۱۲px) + uploads/uploadImage واقعی */
+  /** آپلود لوگو — بهینه‌سازی خودکار (۵۱۲px/≤۲۰۰KB؛ خواستهٔ مالک ۲۷-۱۲: به
+   *  فرمت/حجم گیر نده) + uploads/uploadImage واقعی */
   const pickLogo = async (file: File) => {
-    if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
-      toast({ description: 'تصویر لوگو باید png، jpg یا webp باشد.' });
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ description: 'حجم لوگو باید کمتر از ۵ مگابایت باشد.' });
+    if (!isLikelyImageFile(file)) {
+      toast({ description: 'فایل انتخاب‌شده تصویر نیست.' });
       return;
     }
     setLogoUploading(true);
     try {
-      const optimized = await compressImage(file, { maxEdge: 512, quality: 0.9, skipBelow: 200_000 });
+      const optimized = await optimizeImage(file, { maxEdge: 512, maxBytes: 200 * 1024, minEdge: 64 });
       const uploaded = await uploadImage(optimized, {
         model: 'User',
         modelId: profile?.userInfo.id ?? userName,

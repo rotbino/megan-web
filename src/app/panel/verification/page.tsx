@@ -30,18 +30,21 @@ import { Button } from '@/components/ui/button';
 import { PanelCard } from '@/components/panel/panel-parts';
 import { useMyVerification, usePanelProfile, useSubmitVerification } from '@/lib/mock/hooks';
 import type { VerificationDocKey } from '@/lib/mock/api';
-import { compressImage } from '@/lib/image-compress';
+import { isBackendFriendlyImage, isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-/** قواعد تصویر احراز: jpeg/jpg، ۴KB تا ۵MB (کفِ پایین‌تر با بهینه‌سازی کلاینت هماهنگ) */
-const MAX_BYTES = 5 * 1024 * 1024;
-const MIN_BYTES = 4 * 1024;
-
-function validateImage(file: File): string | null {
-  if (!/^image\/(jpeg|jpg)$/i.test(file.type)) return 'فرمت تصویر باید jpeg یا jpg باشد.';
-  if (file.size > MAX_BYTES) return 'حجم تصویر نباید از ۵ مگابایت بیشتر باشد.';
-  if (file.size < MIN_BYTES) return 'حجم تصویر بسیار کم است — تصویر واضح‌تری انتخاب کنید.';
+/**
+ * قواعد تصویر احراز (خواستهٔ مالک ۲۷-۱۲: به فرمت/حجم/ابعاد گیر نده) — هر
+ * نوع تصویری انتخاب می‌شود، همان لحظه سمت کلاینت به JPEG ≤۱MB (ضلع ≤۱۸۰۰ —
+ * متن کارت خوانا) بهینه می‌شود و فقط نتیجهٔ بهینه چکِ فرستنی بودن می‌گیرد.
+ */
+function checkOptimizedDoc(file: File): string | null {
+  if (!isLikelyImageFile(file)) return 'فایل انتخاب‌شده تصویر نیست.';
+  if (!isBackendFriendlyImage(file)) {
+    return 'این تصویر روی مرورگر شما باز نمی‌شود — عکس را از داخل مرورگر (نه فایل‌منیجر) یا با فرمت JPEG دوباره انتخاب کنید.';
+  }
+  if (file.size < 4 * 1024) return 'تصویر بسیار کم‌جزئیات است — عکس واضح‌تری انتخاب کنید.';
   return null;
 }
 /** برچسب فارسی اسلات‌های مدرک — مشترک با نمای وضعیت */
@@ -52,12 +55,13 @@ const DOC_SLOTS: Array<{ key: VerificationDocKey; label: string }> = [
   { key: 'registrationNotice', label: 'جواز کسب / آگهی ثبت' },
 ];
 
-/** جعبه بارگذاری با پیش‌نمایش واقعی (objectURL) */
+/** جعبه بارگذاری با پیش‌نمایش واقعی (objectURL) — busy = آماده‌سازی تصویر */
 function UploadBox({
   label,
   hint,
   file,
   previewUrl,
+  busy = false,
   onPick,
   onClear,
 }: {
@@ -65,6 +69,8 @@ function UploadBox({
   hint: string;
   file: File | null;
   previewUrl: string | null;
+  /** در حال بهینه‌سازی سمت کلاینت — اسپینر روی خود جعبه */
+  busy?: boolean;
   onPick: (file: File) => void;
   onClear: () => void;
 }) {
@@ -73,8 +79,8 @@ function UploadBox({
     <div
       role="button"
       tabIndex={0}
-      onClick={() => !previewUrl && ref.current?.click()}
-      onKeyDown={(e) => e.key === 'Enter' && !previewUrl && ref.current?.click()}
+      onClick={() => !previewUrl && !busy && ref.current?.click()}
+      onKeyDown={(e) => e.key === 'Enter' && !previewUrl && !busy && ref.current?.click()}
       className={cn(
         'relative grid w-full place-items-center overflow-hidden rounded-lg border-2 border-dashed p-3 text-center transition-colors',
         previewUrl
@@ -102,16 +108,18 @@ function UploadBox({
       ) : (
         <>
           <span className="grid size-11 place-items-center rounded-full bg-card text-primary shadow-sm">
-            <FileImage size={20} />
+            {busy ? <Loader2 size={20} className="animate-spin" /> : <FileImage size={20} />}
           </span>
           <span className="mt-2 text-sm font-bold">{label}</span>
-          <span className="mt-1 text-[11px] leading-5 text-muted-foreground">{hint}</span>
+          <span className="mt-1 text-[11px] leading-5 text-muted-foreground">
+            {busy ? 'در حال آماده‌سازی تصویر…' : hint}
+          </span>
         </>
       )}
       <input
         ref={ref}
         type="file"
-        accept="image/jpeg,image/jpg"
+        accept="image/*"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -192,6 +200,7 @@ export default function VerificationPage() {
   const [files, setFiles] = useState<Partial<Record<VerificationDocKey, File>>>({});
   const [urls, setUrls] = useState<Partial<Record<VerificationDocKey, string>>>({});
   const [error, setError] = useState<string | null>(null);
+  const [busyKeys, setBusyKeys] = useState<Partial<Record<VerificationDocKey, boolean>>>({});
 
   // پیش‌نمایش موقت — cleanup بعد از unmount/تعویض
   useEffect(
@@ -202,20 +211,30 @@ export default function VerificationPage() {
   );
 
   const pick = async (key: VerificationDocKey, file: File) => {
-    const problem = validateImage(file);
-    if (problem) {
-      setError(problem);
+    if (!isLikelyImageFile(file)) {
+      setError('فایل انتخاب‌شده تصویر نیست.');
       return;
     }
     setError(null);
-    // بازفشرده‌سازی سمت کلاینت (رفع باگ ۱۰-۱۱: آپلود ناقص/MULTIPART_TRUNCATED —
-    // عکس‌های ۵-۸MB موبایل به ~۱MB می‌رسند؛ متن کارت با ۱۸۰۰px/کیفیت ۰.۸۵ خواناست)
-    const optimized = await compressImage(file);
-    setUrls((prev) => {
-      if (prev[key]) URL.revokeObjectURL(prev[key]!);
-      return { ...prev, [key]: URL.createObjectURL(optimized) };
-    });
-    setFiles((prev) => ({ ...prev, [key]: optimized }));
+    setBusyKeys((p) => ({ ...p, [key]: true }));
+    try {
+      // بهینه‌سازی خودکار سمت کلاینت (خواستهٔ مالک ۲۷-۱۲: هیچ گیر فرمت/حجم؛
+      // عکس موبایل ۵-۸MB به JPEG ≤۱MB می‌رسد و متن کارت با ۱۸۰۰px/کیفیت
+      // پله‌ای خوانا می‌ماند — ریشهٔ MULTIPART_TRUNCATED دور ۱۰-۱۱ هم همین است)
+      const optimized = await optimizeImage(file, { maxEdge: 1800, maxBytes: 1024 * 1024 });
+      const problem = checkOptimizedDoc(optimized);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+      setUrls((prev) => {
+        if (prev[key]) URL.revokeObjectURL(prev[key]!);
+        return { ...prev, [key]: URL.createObjectURL(optimized) };
+      });
+      setFiles((prev) => ({ ...prev, [key]: optimized }));
+    } finally {
+      setBusyKeys((p) => ({ ...p, [key]: false }));
+    }
   };
 
   const clear = (key: VerificationDocKey) => {
@@ -396,17 +415,19 @@ export default function VerificationPage() {
               </p>
               <UploadBox
                 label="تصویر روی کارت ملی"
-                hint="سمتِ عکس‌دار کارت — کامل، واضح و بدون انعکاس (فرمت jpeg یا jpg)"
+                hint="سمتِ عکس‌دار کارت — کامل، واضح و بدون انعکاس"
                 file={files.nationalCardFront ?? null}
                 previewUrl={urls.nationalCardFront ?? null}
+                busy={busyKeys.nationalCardFront === true}
                 onPick={(f) => pick('nationalCardFront', f)}
                 onClear={() => clear('nationalCardFront')}
               />
               <UploadBox
                 label="تصویر پشت کارت ملی"
-                hint="سمت بدون عکس کارت — کامل و بدون بریدگی (فرمت jpeg یا jpg)"
+                hint="سمت بدون عکس کارت — کامل و بدون بریدگی"
                 file={files.nationalCardBack ?? null}
                 previewUrl={urls.nationalCardBack ?? null}
+                busy={busyKeys.nationalCardBack === true}
                 onPick={(f) => pick('nationalCardBack', f)}
                 onClear={() => clear('nationalCardBack')}
               />
@@ -430,9 +451,10 @@ export default function VerificationPage() {
               />
               <UploadBox
                 label="سلفی با کارت ملی و گواهی"
-                hint="خودتان همراه کارت ملی و کاغذ گواهی — واضح و بدون تاری (فرمت jpeg یا jpg)"
+                hint="خودتان همراه کارت ملی و کاغذ گواهی — واضح و بدون تاری"
                 file={files.selfieWithCard ?? null}
                 previewUrl={urls.selfieWithCard ?? null}
+                busy={busyKeys.selfieWithCard === true}
                 onPick={(f) => pick('selfieWithCard', f)}
                 onClear={() => clear('selfieWithCard')}
               />
@@ -442,6 +464,7 @@ export default function VerificationPage() {
                 hint="کسب‌وکارها و شرکت‌ها برای اعتبار بیشتر در نزد خریداران می‌توانند تصویر جواز کسب یا آگهی ثبت شرکت (روزنامه رسمی) را نیز بارگذاری کنند"
                 file={files.registrationNotice ?? null}
                 previewUrl={urls.registrationNotice ?? null}
+                busy={busyKeys.registrationNotice === true}
                 onPick={(f) => pick('registrationNotice', f)}
                 onClear={() => clear('registrationNotice')}
               />

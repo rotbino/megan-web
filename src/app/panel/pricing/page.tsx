@@ -55,6 +55,7 @@ import {
 } from '@/lib/mock/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { Button } from '@/components/ui/button';
 import { PanelCard } from '@/components/panel/panel-parts';
 import { VipDonut } from '@/components/panel/vip-donut';
@@ -651,20 +652,19 @@ export default function PricingPage() {
     }
   };
 
-  const pickReceipt = (files: FileList | null) => {
+  const pickReceipt = async (files: FileList | null) => {
     const file = files?.[0];
     if (!file) return;
-    if (!/image\/(jpeg|jpg|png|webp)/.test(file.type)) {
-      toast({ description: 'فیش باید تصویر (jpeg، jpg، png یا webp) باشد.' });
+    if (!isLikelyImageFile(file)) {
+      toast({ description: 'فیش باید تصویر باشد.' });
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ description: 'حجم فیش باید کمتر از ۵ مگابایت باشد.' });
-      return;
-    }
+    // کاهش حجم خودکار سمت کلاینت (خواستهٔ مالک ۲۷-۱۲: به فرمت/حجم/ابعاد گیر نده؛
+    // عکس موبایل چند-مگابایتی همان لحظه JPEG ≤۱MB می‌شود)
+    const optimized = await optimizeImage(file, { maxEdge: 1800, maxBytes: 1024 * 1024 });
     const reader = new FileReader();
-    reader.onload = () => setReceipt({ url: String(reader.result), name: file.name });
-    reader.readAsDataURL(file);
+    reader.onload = () => setReceipt({ url: String(reader.result), name: optimized.name });
+    reader.readAsDataURL(optimized);
   };
 
   const sendReceipt = async () => {
@@ -946,17 +946,17 @@ export default function PricingPage() {
                         <ImagePlus size={18} />
                       </span>
                       <span className="mt-1.5 text-xs font-bold">انتخاب تصویر فیش</span>
-                      <span className="text-[10px] text-muted-foreground">jpeg/jpg/png/webp — حداکثر ۵ مگابایت</span>
+                      <span className="text-[10px] text-muted-foreground">هر تصویری — بهینه‌سازی خودکار انجام می‌شود</span>
                     </>
                   )}
                 </button>
                 <input
                   ref={fileRef}
                   type="file"
-                  accept="image/jpeg,image/jpg,image/png,image/webp"
+                  accept="image/*"
                   className="hidden"
                   onChange={(e) => {
-                    pickReceipt(e.target.files);
+                    void pickReceipt(e.target.files);
                     e.target.value = '';
                   }}
                 />

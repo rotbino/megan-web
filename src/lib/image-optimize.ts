@@ -1,29 +1,39 @@
 /**
  * بهینه‌سازی تصویر سمت کلاینت — «کاربر هرگز نباید خطای حجم/اندازه/فرمت ببیند»
- * (گزارش مالک ۲۷-۱۲: «به حجم یا اندازهٔ تصویر گیر می‌دهد»).
+ * (گزارش مالک ۲۷-۱۲: «به حجم یا اندازهٔ تصویر گیر می‌دهد»؛ تعمیم ۲۷-۱۲ شب:
+ * همان قاعده برای آواتار، مدارک احراز، گالری پروفایل، فیش و پیوست چت).
  *
  * واقعیت موبایل: ۹۰٪ عکس‌ها با موبایل گرفته می‌شوند — ۴ تا ۱۵ مگابایت، گاهی
  * PNG اسکرین‌شات یا HEIC آیفون. هیچ‌کدام نباید رد شود؛ به‌جای گیر دادن به
  * کاربر، خودمان تبدیل می‌کنیم:
  *  • هر نوع تصویری (jpeg/png/webp/gif/bmp/avif/heic-قابل-decode) پذیرفته می‌شود.
  *  • decode با createImageBitmap (جهت‌دار EXIF با from-image) — fallback به <img>.
- *  • ضلع به حداکثر ۱۲۰۰px کوچک می‌شود؛ تصویر خیلی ریز به ≥۲۲۰px بزرگ می‌شود
- *    (بک‌اند عکس با عرض <۲۰۰px را رد می‌کند — uploads.service).
- *  • خروجی JPEG؛ کیفیت پله‌ای کم می‌شود تا زیر ۵۰۰KB بیاید؛ اگر از ۴.۵KB
+ *  • ضلع به حداکثر maxEdge (پیش‌فرض ۱۲۰۰px) کوچک می‌شود؛ تصویر خیلی ریز به
+ *    ≥minEdge بزرگ می‌شود (بک‌اند عکس با عرض کم را رد می‌کند — uploads.service).
+ *  • خروجی JPEG؛ کیفیت پله‌ای کم می‌شود تا زیر maxBytes بیاید؛ اگر از ۴.۵KB
  *    هم کم شد (بک حداقل ۴KB می‌خواهد) با کیفیت بالاتر دوباره کد می‌شود.
- *  • فایلِ کوچک و سالمِ فرمت‌مجاز (jpeg/png/webp، ≤۵۰۰KB، ابعاد در بازه) دست‌نخورده
- *    می‌ماند تا کیفیت فدای فشرده‌سازی نشود.
+ *  • فایلِ کوچک و سالمِ فرمت‌مجاز (jpeg/png/webp، ≤maxBytes، ابعاد در بازه)
+ *    دست‌نخورده می‌ماند تا کیفیت فدای فشرده‌سازی نشود.
  *
  * چرا کلاینت؟ عکس چند-مگابایتی روی شبکهٔ ضعیف موبایل دقیقه‌ها معلق می‌شود و
- * «آگهی ثبت نمی‌شود» حس می‌شود. بک‌اند هم همین منطق را با sharp به‌عنوان
- * شبکهٔ ایمنی اجرا می‌کند — این‌جا فقط مسیر را کوتاه و نرم می‌کنیم.
+ * «ثبت نمی‌شود» حس می‌شود. بک‌اند هم همین منطق را با sharp به‌عنوان شبکهٔ
+ * ایمنی اجرا می‌کند — این‌جا فقط مسیر را کوتاه و نرم می‌کنیم.
  */
 
 export const IMAGE_MAX_EDGE = 1200;
 export const IMAGE_MAX_BYTES = 500 * 1024; // ۵۰۰KB — همان سقف MAIN_MAX_BYTES بک
 /** بک عکس کوچک‌تر از ۲۰۰px عرض / ۴KB را رد می‌کند — با حاشیهٔ امنیت */
-const MIN_EDGE_TARGET = 220;
+const DEFAULT_MIN_EDGE = 220;
 const MIN_BYTES_TARGET = 4.5 * 1024;
+
+export interface OptimizeImageOptions {
+  /** حداکثر ضلع خروجی — پیش‌فرض ۱۲۰۰ (عکس آگهی)؛ آواتار ۱۰۲۴ / مدارک ۱۸۰۰ */
+  maxEdge?: number;
+  /** سقف حجم خروجی — پیش‌فرض ۵۰۰KB (عکس آگهی)؛ مدارک/گالری ۱MB */
+  maxBytes?: number;
+  /** کف عرض خروجی (قاعدهٔ بک: ۲۰۰px؛ آواتار ۳۲px) — با حاشیهٔ امنیت */
+  minEdge?: number;
+}
 
 /** آیا اصلاً تصویر است؟ — MIME یا پسوند (بعضی انتخاب‌گرهای اندروید MIME خالی می‌دهند) */
 export function isLikelyImageFile(file: File): boolean {
@@ -33,7 +43,7 @@ export function isLikelyImageFile(file: File): boolean {
 
 /**
  * آیا بدون تغییر قابل ارسال به بک‌اند است؟ (فرمت‌های مجاز بک: jpeg/jpg/png/webp
- * و سقف ۵MB) — برای وقتی که مرورگر نتوانست decode کند (مثلاً HEIC روی کروم)
+ * و سقف ۵MB) — برای وقتی که مرورگر نتوانست decode کرد (مثلاً HEIC روی کروم)
  * و باید تصمیم بگیریم فایل را همان‌طور بفرستیم یا به کاربر پیام بدهیم.
  */
 export function isBackendFriendlyImage(file: File): boolean {
@@ -109,10 +119,14 @@ function encodeJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob | 
 }
 
 /**
- * بهینه‌سازی عکس آگهی — همیشه فایلی برمی‌گردد؛ اگر decode ممکن نشد فایل اصلی
- * fail-open برمی‌گردد (فرم با isBackendFriendlyImage تصمیم می‌گیرد چه پیامی بدهد).
+ * بهینه‌سازی تصویر — همیشه فایلی برمی‌گردد؛ اگر decode ممکن نشد فایل اصلی
+ * fail-open برمی‌گردد (فرم‌ها با isBackendFriendlyImage تصمیم می‌گیرند چه
+ * پیامی بدهند). از هر نوع تصویری خروجی JPEG سالم و سبک می‌سازد.
  */
-export async function optimizeProductImage(file: File): Promise<File> {
+export async function optimizeImage(file: File, opts: OptimizeImageOptions = {}): Promise<File> {
+  const maxEdge = Math.max(64, opts.maxEdge ?? IMAGE_MAX_EDGE);
+  const maxBytes = Math.max(8 * 1024, opts.maxBytes ?? IMAGE_MAX_BYTES);
+  const minEdge = Math.max(1, opts.minEdge ?? DEFAULT_MIN_EDGE);
   if (!isLikelyImageFile(file) || file.size === 0) return file;
 
   let src: DecodedImage;
@@ -128,12 +142,12 @@ export async function optimizeProductImage(file: File): Promise<File> {
 
     // آیا از قبل بی‌نیاز از دست‌کاری است؟ (فرمت مجاز بک + حجم + ابعاد در بازه)
     const backendOk = /image\/(jpe?g|png|webp)/i.test(file.type || '');
-    if (backendOk && file.size <= IMAGE_MAX_BYTES && w >= MIN_EDGE_TARGET && Math.max(w, h) <= IMAGE_MAX_EDGE) {
+    if (backendOk && file.size <= maxBytes && w >= minEdge && Math.max(w, h) <= maxEdge) {
       return file;
     }
 
-    // کوچک‌سازی به ضلع ≤۱۲۰۰ و بزرگ‌نمایی عکس خیلی ریز به عرض ≥۲۲۰ (قاعدهٔ بک)
-    const scale = Math.min(IMAGE_MAX_EDGE / Math.max(w, h), Math.max(1, MIN_EDGE_TARGET / w));
+    // کوچک‌سازی به ضلع ≤maxEdge و بزرگ‌نمایی عکس خیلی ریز به عرض ≥minEdge (قاعدهٔ بک)
+    const scale = Math.min(maxEdge / Math.max(w, h), Math.max(1, minEdge / w));
     const tw = Math.max(1, Math.round(w * scale));
     const th = Math.max(1, Math.round(h * scale));
     const canvas = drawScaled(src, tw, th);
@@ -143,14 +157,15 @@ export async function optimizeProductImage(file: File): Promise<File> {
     let best: Blob | null = null;
     for (const q of qualityLadder) {
       best = await encodeJpeg(canvas, q);
-      if (best && best.size <= IMAGE_MAX_BYTES) break;
+      if (best && best.size <= maxBytes) break;
     }
     // باز هم بزرگ؟ عرض را هم پله‌ای کم کن (آخرین راه)
-    if (!best || best.size > IMAGE_MAX_BYTES) {
-      for (const width of [1000, 850, 700, 560]) {
+    if (!best || best.size > maxBytes) {
+      for (const frac of [0.83, 0.7, 0.58, 0.47]) {
+        const width = Math.max(minEdge, Math.round(canvas.width * frac));
         const small = drawScaled(src, width, Math.max(1, Math.round((h * width) / w)));
         best = await encodeJpeg(small, 0.6);
-        if (best && best.size <= IMAGE_MAX_BYTES) break;
+        if (best && best.size <= maxBytes) break;
       }
     }
     // خیلی کوچک شد (بک حداقل ۴KB می‌خواهد)؟ با کیفیت بالا دوباره کد کن
@@ -172,6 +187,11 @@ export async function optimizeProductImage(file: File): Promise<File> {
   } finally {
     src.release();
   }
+}
+
+/** بهینه‌سازی عکس آگهی — قرارداد قبلی فرم ثبت/ویرایش (پیش‌فرض ۱۲۰۰px/۵۰۰KB) */
+export async function optimizeProductImage(file: File): Promise<File> {
+  return optimizeImage(file);
 }
 
 /** حجم خوانا — «۸۱۲ کیلوبایت» / «۱٫۲ مگابایت» */

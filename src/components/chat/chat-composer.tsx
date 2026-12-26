@@ -24,14 +24,20 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import type { ChatFileMeta, ChatMessage } from '@/lib/mock/api';
 
 /** سقف حجم پیوست چت — ۵MB (سمت سرور هم همین سقف چک می‌شود) */
 export const CHAT_MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-/** لیست سفید پیش‌فیلتر فرانت — قرینهٔ قواعد سرور؛ سرور منبع نهایی حکم است */
+/** لیست سفید پیش‌فیلتر فرانت — قرینهٔ قواعد سرور؛ سرور منبع نهایی حکم است.
+ *  تصویرها پیش از ارسال سمت کلاینت بهینه می‌شوند (خواستهٔ مالک ۲۷-۱۲: به
+ *  فرمت/حجم تصویر گیر نده؛ عکس موبایل چند-مگابایتی → JPEG ≤۱MB) — پس
+ *  از سقف حجم می‌گذرند؛ فرمت‌های موبایل (bmp/avif/heic) هم بعد از بهینه‌سازی
+ *  به JPEG می‌رسند و قابل ارسال می‌شوند. */
+const IMAGE_EXT = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif', 'heic', 'heif']);
 const ALLOWED_EXT = new Set([
-  'jpg', 'jpeg', 'png', 'gif', 'webp', // تصویر
+  'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif', 'heic', 'heif', // تصویر
   'mp4', 'webm', 'mov', // ویدئو
   'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', // سند
 ]);
@@ -41,6 +47,7 @@ export function fileRejectReason(file: File): string | null {
   if (!ALLOWED_EXT.has(ext)) {
     return 'این نوع فایل مجاز نیست. تصویر، ویدئو (mp4/webm/mov) یا سند (pdf، آفیس، متن) بفرستید.';
   }
+  if (IMAGE_EXT.has(ext)) return null; // تصویر — بهینه‌سازی خودکار، سقف حجم رد نمی‌کند
   if (file.size > CHAT_MAX_FILE_BYTES) {
     return 'حجم فایل نباید بیشتر از ۵ مگابایت باشد.';
   }
@@ -94,16 +101,21 @@ export function ChatComposer({
     setText('');
   };
 
-  const handleFile = (f: File | undefined | null) => {
-    if (!f) return;
-    const reason = fileRejectReason(f);
+  const handleFile = async (f: File | undefined | null) => {
+    if (!f || busy) return;
+    // تصویر؟ — کاهش حجم خودکار سمت کلاینت (خواستهٔ مالک ۲۷-۱۲) بعد همان مسیر پیوست
+    let file = f;
+    if (isLikelyImageFile(f)) {
+      file = await optimizeImage(f, { maxEdge: 1400, maxBytes: 1024 * 1024 });
+    }
+    const reason = fileRejectReason(file);
     if (reason) {
       toast({ description: reason, variant: 'destructive' });
       return;
     }
     // آپلود در پس‌زمینه شروع می‌شود؛ مودال پیش‌نمایش + کپشن باز می‌شود
-    onPickFile(f);
-    setPending({ file: f, url: URL.createObjectURL(f) });
+    onPickFile(file);
+    setPending({ file, url: URL.createObjectURL(file) });
     setCaption('');
   };
 
@@ -160,9 +172,9 @@ export function ChatComposer({
           ref={fileRef}
           type="file"
           hidden
-          accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.mov,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
+          accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.heic,.heif,.mp4,.webm,.mov,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
           onChange={(e) => {
-            handleFile(e.target.files?.[0]);
+            void handleFile(e.target.files?.[0]);
             e.target.value = '';
           }}
         />
@@ -181,7 +193,7 @@ export function ChatComposer({
           <button
             type="button"
             aria-label="پیوست فایل"
-            title="ارسال تصویر، ویدئو یا فایل (حداکثر ۵ مگابایت)"
+            title="ارسال تصویر، ویدئو یا سند — تصویرها خودکار بهینه می‌شوند"
             disabled={busy || !!editing}
             onClick={() => fileRef.current?.click()}
             className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"

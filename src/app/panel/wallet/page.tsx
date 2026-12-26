@@ -41,6 +41,7 @@ import {
   useWalletTransactions,
 } from '@/lib/mock/hooks';
 import { useToast } from '@/hooks/use-toast';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -136,20 +137,19 @@ export default function WalletPage() {
     }
   };
 
-  const pickReceipt = (files: FileList | null) => {
+  const pickReceipt = async (files: FileList | null) => {
     const file = files?.[0];
     if (!file) return;
-    if (!/image\/(jpeg|jpg|png|webp)/.test(file.type)) {
-      toast({ description: 'فیش باید تصویر (jpeg، jpg، png یا webp) باشد.' });
+    if (!isLikelyImageFile(file)) {
+      toast({ description: 'فیش باید تصویر باشد.' });
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ description: 'حجم فیش باید کمتر از ۵ مگابایت باشد.' });
-      return;
-    }
+    // کاهش حجم خودکار سمت کلاینت (خواستهٔ مالک ۲۷-۱۲: به فرمت/حجم/ابعاد گیر نده؛
+    // عکس موبایل چند-مگابایتی همان لحظه JPEG ≤۱MB می‌شود)
+    const optimized = await optimizeImage(file, { maxEdge: 1800, maxBytes: 1024 * 1024 });
     const reader = new FileReader();
-    reader.onload = () => setReceipt({ url: String(reader.result), name: file.name });
-    reader.readAsDataURL(file);
+    reader.onload = () => setReceipt({ url: String(reader.result), name: optimized.name });
+    reader.readAsDataURL(optimized);
   };
 
   /** پرداخت آنلاین (زیبال) — روش اصلی؛ ریدایرکت به درگاه و بازگشت به نتیجه */
@@ -489,17 +489,17 @@ export default function WalletPage() {
                           <span className="mt-2 flex items-center gap-1.5 text-xs font-bold">
                             <ReceiptText size={14} /> انتخاب تصویر فیش
                           </span>
-                          <span className="mt-0.5 text-[11px] text-muted-foreground">یا کلیک کنید — jpeg/jpg/png/webp، حداکثر ۵ مگابایت</span>
+                          <span className="mt-0.5 text-[11px] text-muted-foreground">یا کلیک کنید — هر تصویری؛ بهینه‌سازی خودکار انجام می‌شود</span>
                         </>
                       )}
                     </button>
                     <input
                       ref={fileRef}
                       type="file"
-                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      accept="image/*"
                       className="hidden"
                       onChange={(e) => {
-                        pickReceipt(e.target.files);
+                        void pickReceipt(e.target.files);
                         e.target.value = '';
                       }}
                     />

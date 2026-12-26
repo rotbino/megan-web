@@ -45,7 +45,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ChatDialog } from '@/components/products/chat-dialog';
 import { PhoneReveal } from '@/components/shared/phone-reveal';
-import { dateFa, dateShortFa, dateTimeFa, monthFa, monthYearFa, toFa } from '@/lib/format';
+import { dateFa, dateShortFa, dateTimeFa, monthFa, monthYearFa, parseServerDate, priceFreshnessFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { StatsIdentity } from '@/lib/mock/api';
 
@@ -63,9 +63,6 @@ const RANGE_OPTIONS: { days: number; label: string }[] = [
   { days: 1095, label: '۳ سال' },
   { days: 0, label: 'کل دوره' },
 ];
-
-/** قیمتِ «به‌روز» — اگر در این چند روز ویرایش شده باشد تیک می‌خورد */
-const PRICE_FRESH_DAYS = 7;
 
 /** یک سطل نمودار — روز، هفته یا ماه بسته به بلندی بازه */
 interface ChartBucket {
@@ -288,9 +285,13 @@ export default function ProductStatsPage({ params }: { params: Promise<{ id: str
   const labelStep = Math.max(1, Math.ceil(buckets.length / 6));
   const showBarValues = buckets.length <= 18;
 
-  // قیمت به‌روز؟ — برای تیک ردیف «بروز رسانی قیمت»
+  // قیمت به‌روز؟ — برای تیک ردیف «بروز رسانی قیمت» (۲۷-۱۲: همان قاعدهٔ بج
+  // عمومی — مهر تغییر قیمت + پنجرهٔ اعتبار سقف‌دار؛ نه مهر ویرایش ردیف)
   const priceFresh =
-    Date.now() - new Date(product.updatedAt).getTime() < PRICE_FRESH_DAYS * 86_400_000;
+    priceFreshnessFa(
+      parseServerDate(product.priceUpdatedAt || product.updatedAt),
+      product.priceValidityDays,
+    ) === 'fresh';
   const balance = profile?.userInfo.walletBalance ?? 0;
   const ladderAllowed = product.status === 'confirmed';
 
@@ -480,7 +481,7 @@ export default function ProductStatsPage({ params }: { params: Promise<{ id: str
           <TipRow
             icon={RefreshCw}
             title="بروز رسانی قیمت"
-            desc={`آگهی‌هایی که قیمتشان به‌روز است در جستجو و لیست‌ها جای بهتری می‌گیرند — آخرین بروز رسانی: ${dateFa(product.updatedAt)}.`}
+            desc={`آگهی‌هایی که قیمتشان به‌روز است در جستجو و لیست‌ها جای بهتری می‌گیرند — آخرین بروز رسانی: ${dateFa(parseServerDate(product.priceUpdatedAt || product.updatedAt))}.`}
             done={priceFresh}
             doneLabel="قیمت به‌روز است"
           >

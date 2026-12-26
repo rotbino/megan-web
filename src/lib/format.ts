@@ -65,18 +65,25 @@ export function relativeFa(days: number): string {
 const FA_COUNT_WORDS = ['یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه', 'ده', 'یازده'];
 
 /**
- * تازگی قیمت (۲۴-۱۲ — خواستهٔ مالک): اعتبار = مهر به‌روزرسانی + پنجرهٔ
- * اعتبار (priceValidityDays؛ پیش‌فرض ۳). خروجی دو حالته:
+ * تازگی قیمت (۲۴-۱۲ — خواستهٔ مالک): اعتبار = مهر به‌روزرسانی + پنجرهٔ اعتبار
+ * (priceValidityDays؛ پیش‌فرض و «سقف» ۱۵ روز). خروجی دو حالته:
  *   'fresh' → برچسب «قیمت به روز» (مثبت)
  *   'stale' → برچسب «قیمت این محصول ممکن است به روز نباشد» (بدون ذکر ماه/سال)
  * آگهی بی‌مهر قیمت (تماس بگیرید) → null.
+ *
+ * سقف ۱۵ (باگ ۲۷-۱۲): بک‌اند مقدارهای زبالهٔ ایمپورتی (۳۶۵۰ روز = ۱۰ سال)
+ * را در لحظهٔ خواندن نرمال می‌کند، ولی این‌جا هم دفاعی بریده می‌شود تا هیچ
+ * مسیری (کش، پاسخ قدیمی، باگ آینده) نتواند «قیمت ۱۴۰۱» را به‌روز جا بزند.
  */
+const PRICE_VALIDITY_MAX_DAYS = 15;
+
 export function priceFreshnessFa(
   iso: string | null | undefined,
   validityDays?: number | null,
 ): 'fresh' | 'stale' | null {
   if (!iso) return null;
-  const deadline = new Date(iso).getTime() + (validityDays ?? 15) * 86_400_000;
+  const days = Math.min(validityDays ?? PRICE_VALIDITY_MAX_DAYS, PRICE_VALIDITY_MAX_DAYS);
+  const deadline = new Date(iso).getTime() + days * 86_400_000;
   return Date.now() <= deadline ? 'fresh' : 'stale';
 }
 

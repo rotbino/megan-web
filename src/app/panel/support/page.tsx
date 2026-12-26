@@ -36,6 +36,7 @@ import {
 } from '@/lib/mock/api';
 import type { ChatFileMeta, ChatMessage } from '@/lib/mock/api';
 import { fileRejectReason } from '@/components/chat/chat-composer';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { MessageBubble } from '@/components/chat/message-bubble';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -326,14 +327,19 @@ function SupportChatSection({ onOpenFaq }: { onOpenFaq: () => void }) {
   const busy = sendMutation.isPending || uploadMutation.isPending;
   const canSend = !busy && (attachment ? true : message.trim().length >= 5);
 
-  const pickFile = (f: File | undefined | null) => {
-    if (!f) return;
-    const reason = fileRejectReason(f);
+  const pickFile = async (f: File | undefined | null) => {
+    if (!f || busy) return;
+    // تصویر؟ — کاهش حجم خودکار سمت کلاینت (خواستهٔ مالک ۲۷-۱۲) بعد همان مسیر آپلود
+    let file = f;
+    if (isLikelyImageFile(f)) {
+      file = await optimizeImage(f, { maxEdge: 1400, maxBytes: 1024 * 1024 });
+    }
+    const reason = fileRejectReason(file);
     if (reason) {
       toast({ description: reason, variant: 'destructive' });
       return;
     }
-    uploadMutation.mutate(f);
+    uploadMutation.mutate(file);
   };
 
   const send = () => {
@@ -431,9 +437,9 @@ function SupportChatSection({ onOpenFaq }: { onOpenFaq: () => void }) {
             ref={fileRef}
             type="file"
             hidden
-            accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.mov,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
+            accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.heic,.heif,.mp4,.webm,.mov,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
             onChange={(e) => {
-              pickFile(e.target.files?.[0]);
+              void pickFile(e.target.files?.[0]);
               e.target.value = '';
             }}
           />
@@ -442,7 +448,7 @@ function SupportChatSection({ onOpenFaq }: { onOpenFaq: () => void }) {
             variant="outline"
             size="sm"
             aria-label="پیوست فایل"
-            title="ارسال تصویر، ویدئو یا فایل (حداکثر ۵ مگابایت)"
+            title="ارسال تصویر، ویدئو یا سند — تصویرها خودکار بهینه می‌شوند"
             disabled={busy}
             onClick={() => fileRef.current?.click()}
             className="rounded-md gap-1.5"

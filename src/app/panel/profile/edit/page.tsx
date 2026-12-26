@@ -27,6 +27,7 @@ import {
   FileCheck2,
   ImageIcon,
   Info,
+  Loader2,
   Pencil,
   PhoneOff,
   Save,
@@ -41,7 +42,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { uploadImage, deleteImage } from '@/lib/api/client';
+import { deleteImage, uploadImageWithProgress } from '@/lib/api/client';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { usePanelProfile, useUpdatePanelProfile, useProvinces, useCities } from '@/lib/mock/hooks';
 import { updatePanelProfile } from '@/lib/mock/api';
 import { useAuth } from '@/lib/mock/auth';
@@ -116,20 +118,27 @@ function CardFooter({
   onClick,
   savingCard,
   errorMsg,
+  progressPct,
 }: {
   card: SaveCard;
   label: string;
   onClick: () => void;
   savingCard: SaveCard | null;
   errorMsg?: string;
+  /** درصد واقعی بارگذاری تصاویر (XHR) — فقط کارت‌های تصویری */
+  progressPct?: number;
 }) {
   return (
     <>
       {errorMsg && <p className="text-xs text-destructive">{errorMsg}</p>}
       <div className="flex justify-end">
         <Button className="h-12 rounded-md px-6 md:h-13" onClick={onClick} disabled={savingCard !== null}>
-          <Save size={15} />
-          {savingCard === card ? 'در حال ذخیره…' : label}
+          <Save size={15} className={savingCard === card ? 'animate-pulse' : undefined} />
+          {savingCard === card
+            ? progressPct != null
+              ? `بارگذاری — ${toFa(Math.round(progressPct))}٪`
+              : 'در حال ذخیره…'
+            : label}
         </Button>
       </div>
     </>
@@ -145,6 +154,8 @@ export default function EditProfilePage() {
   const { refreshUser } = useAuth();
   const [form, setForm] = useState<FormState | null>(null);
   const [savingCard, setSavingCard] = useState<SaveCard | null>(null);
+  const [preparingCard, setPreparingCard] = useState<SaveCard | null>(null);
+  const [uploadPct, setUploadPct] = useState<Partial<Record<SaveCard, number>>>({});
   /** خطای مختص همان کارت — زیر دکمه‌اش نمایش داده می‌شود */
   const [cardError, setCardError] = useState<{ card: SaveCard; msg: string } | null>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -243,28 +254,42 @@ export default function EditProfilePage() {
   /** خطای مختص کارت — فقط زیر همان کارت دیده می‌شود */
   const errOf = (card: SaveCard) => (cardError?.card === card ? cardError.msg : undefined);
 
-  const addImages = (files: FileList | null, key: 'gallery' | 'certificates') => {
+  /** افزودن تصاویر — هر نوع تصویری؛ بهینه‌سازی خودکار سمت کلاینت (خواستهٔ
+   *  مالک ۲۷-۱۲: به فرمت/حجم گیر نده؛ عکس موبایل چند-مگابایتی همان لحظه
+   *  JPEG ≤۱MB می‌شود)؛ پیش‌نمایش از همان نسخهٔ بهینه */
+  const addImages = async (files: FileList | null, key: 'gallery' | 'certificates') => {
     if (!files) return;
     const max = key === 'gallery' ? 8 : 4;
     const slots = max - form[key].length;
-    Array.from(files)
-      .slice(0, Math.max(0, slots))
-      .forEach((file) => {
-        if (!/image\/(jpeg|jpg|png|webp)/.test(file.type)) {
-          toast({ description: 'تصویر از نوع jpeg، jpg، png یا webp باشد.' });
-          return;
-        }
-        if (file.size > 5 * 1024 * 1024) {
-          toast({ description: 'حجم تصویر باید کمتر از ۵ مگابایت باشد.' });
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = () =>
-          patch({ [key]: [...form[key], { url: String(reader.result), file }] } as Partial<FormState>);
-        reader.readAsDataURL(file);
-      });
+    const picked = Array.from(files).slice(0, Math.max(0, slots));
     if (Array.from(files).length > Math.max(0, slots)) {
       toast({ description: `حداکثر ${toFa(max)} تصویر — بقیه نادیده گرفته شد.` });
+    }
+    if (picked.length === 0) return;
+    setPreparingCard(key);
+    try {
+      const fresh: Array<{ url: string; file: File }> = [];
+      for (const file of picked) {
+        if (!isLikelyImageFile(file)) {
+          toast({ description: 'فایل انتخاب‌شده تصویر نیست.' });
+          continue;
+        }
+        const optimized = await optimizeImage(file, { maxEdge: 1800, maxBytes: 1024 * 1024 });
+        const url = await new Promise<string>((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result));
+          r.onerror = () => reject(r.error);
+          r.readAsDataURL(optimized);
+        });
+        fresh.push({ url, file: optimized });
+      }
+      if (fresh.length > 0) {
+        patch({ [key]: [...form[key], ...fresh] } as Partial<FormState>);
+      }
+    } catch {
+      toast({ description: 'آماده‌سازی تصاویر ناموفق بود — دوباره تلاش کنید.' });
+    } finally {
+      setPreparingCard(null);
     }
   };
 
@@ -282,7 +307,8 @@ export default function EditProfilePage() {
     }
   };
 
-  /** ثبت تصاویر تازهٔ یک کارت — آپلود واقعی، بعد نشانه‌گذاری به‌عنوان ذخیره‌شده */
+  /** ثبت تصاویر تازهٔ یک کارت — آپلود موازی با درصد تجمعی وزن‌دار (خواستهٔ
+   *  مالک ۲۷-۱۲: حین بارگذاری پیشرفت دیده شود؛ دکمه تا تعیین تکلیف قفل است) */
   const saveImages = async (key: 'gallery' | 'certificates') => {
     const pending = form[key].filter((i) => i.file);
     if (pending.length === 0) {
@@ -291,16 +317,33 @@ export default function EditProfilePage() {
     }
     setCardError(null);
     setSavingCard(key);
+    setUploadPct((p) => ({ ...p, [key]: 0 }));
     try {
-      for (const img of pending) {
-        if (!img.file) continue;
-        await uploadImage(img.file, {
-          model: 'User',
-          modelId: u.id,
-          key: key === 'gallery' ? 'gallery' : 'certificate',
-          replace: false, // چند‌تایی — اسلات‌ها انباشته می‌شوند
-        });
-      }
+      const totalBytes = pending.reduce((s, i) => s + (i.file?.size ?? 0), 0) || 1;
+      let sent = 0;
+      await Promise.all(
+        pending.map((img) => {
+          const size = img.file?.size ?? 0;
+          return uploadImageWithProgress(
+            img.file!,
+            {
+              model: 'User',
+              modelId: u.id,
+              key: key === 'gallery' ? 'gallery' : 'certificate',
+              replace: false, // چند‌تایی — اسلات‌ها انباشته می‌شوند
+            },
+            {
+              onUploadProgress: (p) => {
+                // درصد تجمعی وزن‌دار به بایت — تا ۹۹ تا رسیدن پاسخ همه
+                const done = sent + size * (p.percent / 100);
+                setUploadPct((prev) => ({ ...prev, [key]: Math.min(99, (done / totalBytes) * 100) }));
+              },
+            },
+          ).then(() => {
+            sent += size;
+          });
+        }),
+      );
       await queryClient.invalidateQueries({ queryKey: ['panel-profile'] });
       // تصاویر آپلودشده تازه → فرم با نسخهٔ سروری (id دار) دوباره پر شود
       setForm((f) =>
@@ -319,6 +362,7 @@ export default function EditProfilePage() {
       });
     } finally {
       setSavingCard(null);
+      setUploadPct((p) => ({ ...p, [key]: undefined }));
     }
   };
 
@@ -626,21 +670,28 @@ export default function EditProfilePage() {
         <button
           type="button"
           onClick={() => galleryRef.current?.click()}
-          className="mt-3 grid w-full cursor-pointer place-items-center rounded-lg border-2 border-dashed border-border bg-secondary/40 p-6 text-center transition-colors hover:border-primary/50 hover:bg-secondary/70"
+          disabled={preparingCard === 'gallery'}
+          className="mt-3 grid w-full cursor-pointer place-items-center rounded-lg border-2 border-dashed border-border bg-secondary/40 p-6 text-center transition-colors hover:border-primary/50 hover:bg-secondary/70 disabled:cursor-wait disabled:opacity-70"
           aria-label="افزودن تصویر مربطه"
         >
-          <ImageIcon size={22} className="text-muted-foreground" />
-          <span className="mt-2 text-xs font-bold">انتخاب تصویر</span>
-          <span className="mt-0.5 text-[11px] text-muted-foreground">یا کلیک کنید — jpeg/jpg/png/webp، حداکثر ۵ مگابایت</span>
+          {preparingCard === 'gallery' ? (
+            <Loader2 size={22} className="animate-spin text-primary" />
+          ) : (
+            <ImageIcon size={22} className="text-muted-foreground" />
+          )}
+          <span className="mt-2 text-xs font-bold">
+            {preparingCard === 'gallery' ? 'در حال آماده‌سازی تصاویر…' : 'انتخاب تصویر'}
+          </span>
+          <span className="mt-0.5 text-[11px] text-muted-foreground">یا کلیک کنید — هر تصویری؛ بهینه‌سازی خودکار انجام می‌شود</span>
         </button>
         <input
           ref={galleryRef}
           type="file"
-          accept="image/jpeg,image/jpg,image/png,image/webp"
+          accept="image/*"
           multiple
           className="hidden"
           onChange={(e) => {
-            addImages(e.target.files, 'gallery');
+            void addImages(e.target.files, 'gallery');
             e.target.value = '';
           }}
         />
@@ -677,6 +728,7 @@ export default function EditProfilePage() {
             onClick={() => void saveImages('gallery')}
             savingCard={savingCard}
             errorMsg={errOf('gallery')}
+            progressPct={uploadPct.gallery}
           />
         </div>
       </PanelCard>
@@ -690,21 +742,28 @@ export default function EditProfilePage() {
         <button
           type="button"
           onClick={() => certRef.current?.click()}
-          className="mt-3 grid w-full cursor-pointer place-items-center rounded-lg border-2 border-dashed border-border bg-secondary/40 p-6 text-center transition-colors hover:border-primary/50 hover:bg-secondary/70"
+          disabled={preparingCard === 'certificates'}
+          className="mt-3 grid w-full cursor-pointer place-items-center rounded-lg border-2 border-dashed border-border bg-secondary/40 p-6 text-center transition-colors hover:border-primary/50 hover:bg-secondary/70 disabled:cursor-wait disabled:opacity-70"
           aria-label="افزودن گواهی"
         >
-          <FileCheck2 size={22} className="text-muted-foreground" />
-          <span className="mt-2 text-xs font-bold">انتخاب تصویر</span>
-          <span className="mt-0.5 text-[11px] text-muted-foreground">یا کلیک کنید — jpeg/jpg/png/webp، حداکثر ۵ مگابایت</span>
+          {preparingCard === 'certificates' ? (
+            <Loader2 size={22} className="animate-spin text-primary" />
+          ) : (
+            <FileCheck2 size={22} className="text-muted-foreground" />
+          )}
+          <span className="mt-2 text-xs font-bold">
+            {preparingCard === 'certificates' ? 'در حال آماده‌سازی تصاویر…' : 'انتخاب تصویر'}
+          </span>
+          <span className="mt-0.5 text-[11px] text-muted-foreground">یا کلیک کنید — هر تصویری؛ بهینه‌سازی خودکار انجام می‌شود</span>
         </button>
         <input
           ref={certRef}
           type="file"
-          accept="image/jpeg,image/jpg,image/png,image/webp"
+          accept="image/*"
           multiple
           className="hidden"
           onChange={(e) => {
-            addImages(e.target.files, 'certificates');
+            void addImages(e.target.files, 'certificates');
             e.target.value = '';
           }}
         />
@@ -741,6 +800,7 @@ export default function EditProfilePage() {
             onClick={() => void saveImages('certificates')}
             savingCard={savingCard}
             errorMsg={errOf('certificates')}
+            progressPct={uploadPct.certificates}
           />
         </div>
       </PanelCard>

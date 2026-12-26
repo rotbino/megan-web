@@ -38,6 +38,7 @@ import {
   type AdminSupportThreadRow,
 } from '@/lib/admin/api';
 import { fileRejectReason } from '@/components/chat/chat-composer';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -361,14 +362,19 @@ function SupportThreadPane({ userId, onBack }: { userId: string; onBack: () => v
   const busy = sendMutation.isPending || uploadMutation.isPending;
   const canSend = !busy && (attachment ? true : reply.trim().length >= 1);
 
-  const pickFile = (f: File | undefined | null) => {
-    if (!f) return;
-    const reason = fileRejectReason(f);
+  const pickFile = async (f: File | undefined | null) => {
+    if (!f || busy) return;
+    // تصویر؟ — کاهش حجم خودکار سمت کلاینت (خواستهٔ مالک ۲۷-۱۲) بعد همان مسیر آپلود
+    let file = f;
+    if (isLikelyImageFile(f)) {
+      file = await optimizeImage(f, { maxEdge: 1400, maxBytes: 1024 * 1024 });
+    }
+    const reason = fileRejectReason(file);
     if (reason) {
       toast({ description: reason, variant: 'destructive' });
       return;
     }
-    uploadMutation.mutate(f);
+    uploadMutation.mutate(file);
   };
 
   const send = () => {
@@ -480,7 +486,7 @@ function SupportThreadPane({ userId, onBack }: { userId: string; onBack: () => v
               hidden
               accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.mov,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
               onChange={(e) => {
-                pickFile(e.target.files?.[0]);
+                void pickFile(e.target.files?.[0]);
                 e.target.value = '';
               }}
             />
