@@ -10,6 +10,8 @@ import { ServicesView } from '@/components/services/services-view';
  * فروشندگان علاقه‌مندی خود را با دو دکمهٔ هر طرح اعلام می‌کنند و
  * نتیجه در پنل ادمین (service-signups) دیده می‌شود.
  */
+export const revalidate = 60; // (۲۸-۱۲) رنگ برند از ادمین — صفحهٔ ایستا هر ۶۰ث خودتازه شود تا رنگ جدید در همهٔ صفحات بنشیند
+
 export const metadata: Metadata = {
   title: 'سرویس‌های تخصصی آیمچ برای فروش عمده',
   description:

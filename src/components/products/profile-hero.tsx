@@ -61,14 +61,25 @@ function membershipLabel(days: number): string {
 export function ProfileHero({
   user,
   callEnabled = true,
+  showBack = true,
+  headingPrefix,
 }: {
   user: ProfileHeroUser;
   /** دکمهٔ تماس (خواستهٔ مالک ۱۱-۱۱) — دو کلید کنار هم: سوییچ مخصوص
    *  کاتالوگ (تنظیمات کاتالوگ) و سوییچ سراسری «امکان تماس» پروفایل؛
    *  هر کدام خاموش باشد دکمهٔ شماره تماس حذف می‌شود و فقط چت می‌ماند */
   callEnabled?: boolean;
+  /** (۲۸-۱۲ خواستهٔ مالک) دکمهٔ بازگشتِ گوشهٔ بالای بنر فقط برای پروفایلِ
+   *  مستقیم معنا دارد؛ در کاتالوگ عمومی حذف می‌شود — هدر کاتالوگ خودش
+   *  لوگوی آیمچ → خانه را دارد و دکمهٔ بازگشت مرورگر کافی است */
+  showBack?: boolean;
+  /** (۲۸-۱۲ خواستهٔ مالک) h1 زیر بنر به‌جای فقط نام، عنوان کامل بازارگونه:
+   *  «کاتالوگ محصولات مجید جوکار» — نام خوانا و هم‌زمان سئو؛ نام خالی
+   *  → همان نام کاربر می‌ماند (پروفایل مستقیم بدون پیشوند) */
+  headingPrefix?: string;
 }) {
   const name = `${user.firstName} ${user.lastName}`.trim() || 'فروشنده';
+  const heading = headingPrefix ? `${headingPrefix} ${name}` : name;
   const location = [user.provinceName, user.cityName].filter(Boolean).join('، ');
   const special = user.activePakageType > 0;
   const router = useRouter();
@@ -99,15 +110,19 @@ export function ProfileHero({
         {/* دکمه‌های گوشه بالای بنر — فقط دسکتاپ (موبایل پاسکال مخفی):
             بازگشت راست + اشتراک‌گذاری چپ؛ توکنی تا تم تاریک خوانا بماند */}
         <div className="absolute inset-x-0 top-0 hidden items-center justify-between px-6 py-5 lg:flex">
-          <button
-            type="button"
-            onClick={goBack}
-            title="بازگشت"
-            aria-label="بازگشت"
-            className="grid size-10 place-items-center rounded-full bg-card text-card-foreground shadow-[0_2px_8px_rgba(0,0,0,0.14)] transition hover:brightness-95"
-          >
-            <ArrowRightIcon size={20} />
-          </button>
+          {showBack ? (
+            <button
+              type="button"
+              onClick={goBack}
+              title="بازگشت"
+              aria-label="بازگشت"
+              className="grid size-10 place-items-center rounded-full bg-card text-card-foreground shadow-[0_2px_8px_rgba(0,0,0,0.14)] transition hover:brightness-95"
+            >
+              <ArrowRightIcon size={20} />
+            </button>
+          ) : (
+            <span aria-hidden className="size-10" />
+          )}
           {/* دکمهٔ بنر = ذخیرهٔ کاتالوگ (خواستهٔ مالک ۱۰-۱۱ دور ۵) —
               اشتراک‌گذاری به هدر کاتالوگ منتقل شد؛ خودِ فروشنده دکمه ندارد */}
           <CatalogSaveButton sellerUserName={user.userName} variant="banner" />
@@ -153,7 +168,7 @@ export function ProfileHero({
           <div className="min-w-0 flex-1 space-y-1.5 pt-4 lg:pt-0 lg:pb-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h1 className="truncate text-xl font-extrabold leading-8 lg:text-[32px] lg:leading-10">
-                {name}
+                {heading}
               </h1>
               {/* نشان گواهی اعتماد آیمچ (خواستهٔ مالک ۱۰-۱۱ دور ۵) — تایید
                   هویت و مدارک در آیمچ؛ بهانهٔ برند شدن آیمچ به‌عنوان ثبت‌کنندهٔ

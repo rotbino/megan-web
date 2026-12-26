@@ -231,6 +231,8 @@ export default async function CatalogPage({ params }: Props) {
             <ProfileHero
               user={user as unknown as Parameters<typeof ProfileHero>[0]['user']}
               callEnabled={callEnabled}
+              showBack={false}
+              headingPrefix="کاتالوگ محصولات"
             />
           </div>
         </div>

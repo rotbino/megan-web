@@ -32,8 +32,13 @@ export function ShareBox({ path, url, hint, title }: { path?: string; url?: stri
         {hint ?? 'برای ارتباط با من روی دکمه ی ارسال پیام بزنید. خوشحال می شوم کاتالوگ من را با همکارانتان به اشتراک بگذارید.'}
       </p>
       {/* ارسال به مخاطبین (خواسته مالک ۴-۱۱) — اولین دکمه؛ فقط موبایل.
-          (۲۸-۱۲) sharePath پاس می‌شود تا پیامِ مخاطبین لینکِ همین کاتالوگ را ببرد */}
-      <SendToContactsButton className="mt-3" shareUrl={path} />
+          (۲۸-۱۲) sharePath پاس می‌شود تا پیامِ مخاطبین لینکِ همین کاتالوگ را ببرد؛
+          shareText عنوان بافت‌دار همان صفحه را هم می‌رساند (کاتالوگ/آگهیِ دقیق) */}
+      <SendToContactsButton
+        className="mt-3"
+        shareUrl={path}
+        shareText={path ? `${shareTitle}\n${fullUrl}` : undefined}
+      />
       {/* (۲۸-۱۲) دکمه‌های واقعی به‌جای «به‌زودی» — اشتراک‌گذاری با وب‌ویو
           تلگرام/واتس‌اپ/ایمیل: بازکردن لینک استاندارد هر شبکه با متن+URL */}
       <div className="mt-2 flex items-center gap-2">

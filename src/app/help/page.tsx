@@ -22,6 +22,8 @@ import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import { HelpAccordion } from './help-accordion';
 
+export const revalidate = 60; // (۲۸-۱۲) رنگ برند از ادمین — صفحهٔ ایستا هر ۶۰ث خودتازه شود تا رنگ جدید در همهٔ صفحات بنشیند
+
 export const metadata: Metadata = {
   title: 'راهنما | آیمچ چگونه کار می کند؟',
   description:
