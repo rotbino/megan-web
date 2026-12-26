@@ -870,6 +870,9 @@ export interface CatalogSettings {
   brandColor: string | null;
   /** کلید آیکون برند از فهرست رسمی (lib/catalog-brand) — پیش‌فرض 'store' */
   brandIcon: string;
+  /** (۲۸-۱۲) لوگوی دلخواه کاتالوگ — URL فایل آپلودی (key=catalog_logo)؛
+   *  null = بدون لوگو (آیکون برند یا لوگوی آیمچ نمایش می‌یابد) */
+  brandLogo?: string | null;
   /** دکمهٔ تماس در کاتالوگ (خواستهٔ مالک ۱۱-۱۱) — هر صفحه کلید خودش را دارد؛
    *  undefined = روشن (بک‌اندی که فیلد را هنوز نمی‌فرستد، عقب‌سازگار می‌ماند) */
   allowCalls?: boolean;

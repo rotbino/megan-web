@@ -39,8 +39,10 @@ export async function revalidateHandler(req: Request) {
 
   const id = Number(body.productId);
   if (Number.isInteger(id) && id > 0) {
-    // تگ فچِ /products/getProductById در صفحهٔ آگهی — دقیقاً همان صفحه
-    revalidateTag(`product-view:${id}`);
+    // تگ فچِ /products/getProductById در صفحهٔ آگهی — دقیقاً همان صفحه.
+    // (۲۸-۱۲) امضای revalidateTag در Next 16 دو آرگومان شد؛ profile فوری:
+    // 'max' = ابطالِ همان لحظه (بدون انتظار دورهٔ انقضا) — معادل رفتار قبلی.
+    revalidateTag(`product-view:${id}`, 'max');
   }
   // سایت‌مپ آگهی‌ها را از getProductList می‌سازد — بیات تا URL حذف‌شده بیرون بیفتد
   try {

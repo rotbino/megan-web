@@ -2421,7 +2421,7 @@ export async function getMyCatalogSettings(): Promise<CatalogSettings | null> {
  *  ۴۰۴ِ بک‌اندِ بدون اندپوینت را به پیام روشن فارسی ترجمه می‌کند
  *  (گزارش مالک ۱۰-۱۱ دور ۴: قبلاً «Cannot POST /api/v1/…» خام می‌آمد). */
 export async function updateMyCatalogSettings(
-  patch: Partial<Pick<CatalogSettings, 'catalogId' | 'brandName' | 'brandColor' | 'brandIcon' | 'allowCalls'>>,
+  patch: Partial<Pick<CatalogSettings, 'catalogId' | 'brandName' | 'brandColor' | 'brandIcon' | 'brandLogo' | 'allowCalls'>>,
 ): Promise<CatalogSettings> {
   let d: { settings: CatalogSettings } | null;
   try {

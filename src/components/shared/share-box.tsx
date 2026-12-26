@@ -11,12 +11,14 @@ import { useToast } from '@/hooks/use-toast';
 import { SendToContactsButton } from '@/components/shared/send-to-contacts';
 import { useOrigin } from '@/lib/use-origin';
 
-export function ShareBox({ path, url, hint }: { path?: string; url?: string; hint?: string }) {
+export function ShareBox({ path, url, hint, title }: { path?: string; url?: string; hint?: string; title?: string }) {
   const { toast } = useToast();
   // لینک کامل از location صفحهٔ فعلی ساخته می‌شود (خواستهٔ مالک ۱۰-۱۱ دور ۴)
   // — path نسبی مثل /c/{id}؛ url مطلق (سازگاری با مصرف‌کننده‌های قدیمی)
   const origin = useOrigin();
   const fullUrl = url ?? (path ? `${origin}${path}` : '');
+  // عنوان اشتراک — شبکه‌های اجتماعی متن پیام را از همین می‌سازند (۲۸-۱۲)
+  const shareTitle = title ?? 'کاتالوگ محصولات در آیمچ — بازار خرید و فروش عمده';
 
   const btn = 'h-8 flex-1 rounded-md text-[11px]';
 
@@ -29,17 +31,66 @@ export function ShareBox({ path, url, hint }: { path?: string; url?: string; hin
       <p className="mt-1.5 text-xs leading-6 text-muted-foreground">
         {hint ?? 'برای ارتباط با من روی دکمه ی ارسال پیام بزنید. خوشحال می شوم کاتالوگ من را با همکارانتان به اشتراک بگذارید.'}
       </p>
-      {/* ارسال به مخاطبین (خواسته مالک ۴-۱۱) — اولین دکمه؛ فقط موبایل */}
-      <SendToContactsButton className="mt-3" />
+      {/* ارسال به مخاطبین (خواسته مالک ۴-۱۱) — اولین دکمه؛ فقط موبایل.
+          (۲۸-۱۲) sharePath پاس می‌شود تا پیامِ مخاطبین لینکِ همین کاتالوگ را ببرد */}
+      <SendToContactsButton className="mt-3" shareUrl={path} />
+      {/* (۲۸-۱۲) دکمه‌های واقعی به‌جای «به‌زودی» — اشتراک‌گذاری با وب‌ویو
+          تلگرام/واتس‌اپ/ایمیل: بازکردن لینک استاندارد هر شبکه با متن+URL */}
       <div className="mt-2 flex items-center gap-2">
-        <Button size="sm" variant="outline" className={btn} onClick={() => toast({ description: 'به‌زودی: اشتراک‌گذاری در تلگرام' })}>
-          تلگرام
+        <Button
+          size="sm"
+          variant="outline"
+          className={btn}
+          asChild={!!fullUrl}
+          onClick={fullUrl ? undefined : undefined}
+        >
+          {fullUrl ? (
+            <a
+              href={`https://t.me/share/url?url=${encodeURIComponent(fullUrl)}&text=${encodeURIComponent(shareTitle)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              تلگرام
+            </a>
+          ) : (
+            <span>تلگرام</span>
+          )}
         </Button>
-        <Button size="sm" variant="outline" className={btn} onClick={() => toast({ description: 'به‌زودی: اشتراک‌گذاری در واتس آپ' })}>
-          واتس آپ
+        <Button
+          size="sm"
+          variant="outline"
+          className={btn}
+          asChild={!!fullUrl}
+        >
+          {fullUrl ? (
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`${shareTitle} ${fullUrl}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              واتس آپ
+            </a>
+          ) : (
+            <span>واتس آپ</span>
+          )}
         </Button>
-        <Button size="sm" variant="outline" className={btn} onClick={() => toast({ description: 'به‌زودی: اشتراک‌گذاری با ایمیل' })}>
-          <Mail size={13} /> ایمیل
+        <Button
+          size="sm"
+          variant="outline"
+          className={btn}
+          asChild={!!fullUrl}
+        >
+          {fullUrl ? (
+            <a
+              href={`mailto:?subject=${encodeURIComponent(shareTitle)}&body=${encodeURIComponent(fullUrl)}`}
+            >
+              <Mail size={13} /> ایمیل
+            </a>
+          ) : (
+            <span>
+              <Mail size={13} /> ایمیل
+            </span>
+          )}
         </Button>
       </div>
       <button

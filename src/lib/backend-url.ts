@@ -21,8 +21,12 @@
  * src/lib/api/client.ts (SSR) و src/lib/admin/api.ts (SSR پنل ادمین).
  */
 
-/** بک‌اند پروداکشن (سرور اختصاصی پارس‌پک — از ۰۸-۱۲) — در ورسل همیشه همین */
-export const PRODUCTION_BACKEND_URL = 'http://45.159.150.182';
+/** بک‌اند پروداکشن (سرور اختصاصی پارس‌پک — از ۰۸-۱۲) — در ورسل همیشه همین.
+ *  (۲۸-۱۲) https شد: POSTهای فرانت روی http زده می‌شدند → nginx ریدایرکت 301
+ *  می‌داد و بدنهٔ POST در مسیر گم می‌شد → بک‌اند «Body cannot be empty»
+ *  می‌گرفت و کاتالوگ‌ها ۵۰۰/۴۰۴ می‌شدند. با https مستقیم به nginx بدون
+ *  ریدایرکت می‌رسیم. */
+export const PRODUCTION_BACKEND_URL = 'https://imach.ir';
 
 /** بک‌اند لوکال — پیش‌فرض محیط توسعهٔ خودتان */
 export const LOCAL_BACKEND_URL = 'http://127.0.0.1:4000';
@@ -40,6 +44,9 @@ export function resolveBackendUrl(): string {
     // تنظیمات پروژهٔ ورسل — بدون آن همیشه بک اصلی
     return clean(process.env.VERCEL_BACKEND_URL ?? PRODUCTION_BACKEND_URL);
   }
-  // در سرور خودتان (پروداکشن) و لوکال، از BACKEND_URL استفاده می‌شود
-  return clean(process.env.BACKEND_URL ?? process.env.BACKEND_ORIGIN ?? LOCAL_BACKEND_URL);
+  // در سرور خودتان (پروداکشن) و لوکال، از BACKEND_URL استفاده می‌شود؛
+  // مقدار http://45.159.150.182 خطاست (ریدایرکتِ بدنه‌خوار) — هر بار
+  // به https نرمال می‌شود تا حتی .env قدیمی هم امن باشد (۲۸-۱۲)
+  const raw = process.env.BACKEND_URL ?? process.env.BACKEND_ORIGIN ?? LOCAL_BACKEND_URL;
+  return clean(raw.startsWith('http://45.159.150.182') ? 'https://imach.ir' : raw);
 }

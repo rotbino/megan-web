@@ -24,9 +24,27 @@ import type { PhoneContact } from '@/lib/mock/api';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
+/** props دکمهٔ «ارسال به مخاطبین» (۲۸-۱۲ — لینک/متن قابل‌گذاشتنی) */
+export interface SendToContactsProps {
+  /** لینک قابل‌اشتراک (مثل /c/{id} یا آدرس آگهی) — خالی = صفحهٔ اول (دعوت) */
+  shareUrl?: string;
+  /** متن پیام — پیش‌فرض دعوت عمومی؛ با shareUrl متنِ بافت همان صفحه */
+  shareText?: string;
+  className?: string;
+}
+
 /** لینک دعوت — هم‌شکل SHARE_LINK جعبه‌های اشتراک */
 const INVITE_URL = 'https://imach.ir';
-const INVITE_TEXT = `سلام، شما را به آیمچ دعوت می‌کنم — بازار خرید و فروش عمده. عضو شوید: ${INVITE_URL}`;
+
+/** متن پیام به یک مخاطب — با shareUrl لینک همان صفحه می‌آید، بدون آن دعوت عمومی */
+function shareMessage(shareUrl?: string, shareText?: string): string {
+  if (shareText) return shareText;
+  if (shareUrl) {
+    const url = shareUrl.startsWith('http') ? shareUrl : `https://imach.ir${shareUrl}`;
+    return `سلام، این را در آیمچ ببین — بازار خرید و فروش عمده: ${url}`;
+  }
+  return `سلام، شما را به آیمچ دعوت می‌کنم — بازار خرید و فروش عمده. عضو شوید: ${INVITE_URL}`;
+}
 
 /** شکل خروجی Contact Picker مرورگر */
 interface PickedContact {
@@ -54,16 +72,36 @@ async function pickPhoneContacts(): Promise<{ name?: string; phone: string }[] |
   }
 }
 
-/** لینک پیامک دعوت — iOS جداکنندهٔ & می‌خواهد، بقیهٔ موبایل‌ها ? */
-function smsInviteHref(phone: string): string {
+/** لینک پیامک — iOS جداکنندهٔ & می‌خواهد، بقیهٔ موبایل‌ها ? */
+function smsInviteHref(phone: string, msg: string): string {
   const isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
-  const body = encodeURIComponent(INVITE_TEXT);
+  const body = encodeURIComponent(msg);
   return isIOS ? `sms:${phone}&body=${body}` : `sms:${phone}?body=${body}`;
 }
 
-/** نمایش یک مخاطب — عضو: بج سبز؛ غیرعضو: دکمهٔ «دعوت به آیمچ» (پیامک) */
-function ContactRow({ c }: { c: PhoneContact }) {
+/** نمایش یک مخاطب — عضو: دکمهٔ «ارسال» (هم‌پیام/کپی لینک)؛ غیرعضو: پیامک دعوت.
+ *  (۲۸-۱۲ خواستهٔ مالک) عضو آیمچ هم حالا اقدام دارد: کلیک «ارسال» متن+لینکِ
+ *  همین صفحه را با navigator.share (تلگرام/واتس‌اپ/… خود گوشی) می‌فرستد و
+ *  اگر پشتیبانی نشد لینک را کپی می‌کند — مخاطب عضو راحت‌تر از همه می‌رسد. */
+function ContactRow({ c, msg }: { c: PhoneContact; msg: string }) {
+  const { toast } = useToast();
   const title = c.name?.trim() || c.phone;
+  const sendToMember = async () => {
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ text: msg });
+        return;
+      } catch {
+        return; // کاربر بست
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(msg);
+      toast({ description: 'پیام کپی شد؛ در چت خود بچسبانید.' });
+    } catch {
+      toast({ description: 'ارسال ممکن نشد.', variant: 'destructive' });
+    }
+  };
   return (
     <li className="flex items-center gap-2.5 px-3 py-2.5">
       <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-sm font-extrabold text-primary">
@@ -80,13 +118,24 @@ function ContactRow({ c }: { c: PhoneContact }) {
         </span>
       </span>
       {c.isMember ? (
-        <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-600">
-          <CheckCircle2 size={13} />
-          عضو آیمچ
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="hidden items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-600 sm:inline-flex">
+            <CheckCircle2 size={13} />
+            عضو آیمچ
+          </span>
+          <button
+            type="button"
+            onClick={() => void sendToMember()}
+            title="ارسال پیام به این مخاطب"
+            className="flex shrink-0 items-center gap-1 rounded-md border border-input bg-card px-2.5 py-1.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+          >
+            <Send size={12} />
+            ارسال
+          </button>
+        </div>
       ) : (
         <a
-          href={smsInviteHref(c.phone)}
+          href={smsInviteHref(c.phone, msg)}
           className="flex shrink-0 items-center gap-1 rounded-md border border-input bg-card px-2.5 py-1.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
         >
           <Send size={12} />
@@ -98,7 +147,7 @@ function ContactRow({ c }: { c: PhoneContact }) {
 }
 
 /** بات‌شیت مخاطبین — لیست + جستجو + همگام‌سازی مجدد از گوشی */
-function ContactsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ContactsSheet({ open, onClose, msg }: { open: boolean; onClose: () => void; msg: string }) {
   const { toast } = useToast();
   const { data, isLoading } = useMyPhoneContacts();
   const importContacts = useImportPhoneContacts();
@@ -183,7 +232,7 @@ function ContactsSheet({ open, onClose }: { open: boolean; onClose: () => void }
         ) : (
           <ul className="divide-y divide-border/60">
             {visible.map((c) => (
-              <ContactRow key={c.id} c={c} />
+              <ContactRow key={c.id} c={c} msg={msg} />
             ))}
           </ul>
         )}
@@ -204,11 +253,12 @@ function ContactsSheet({ open, onClose }: { open: boolean; onClose: () => void }
  * کلیک: لیست خالی است → مستقیم پیکر مخاطبین گوشی باز می‌شود (لود یک‌باره)؛
  * در غیر این صورت بات‌شیت مخاطبین باز می‌شود.
  */
-export function SendToContactsButton({ className }: { className?: string }) {
+export function SendToContactsButton({ className, shareUrl, shareText }: SendToContactsProps) {
   const { user } = useAuth();
   const { data } = useMyPhoneContacts();
   const [open, setOpen] = useState(false);
   const hasContacts = (data?.items?.length ?? 0) > 0;
+  const msg = shareMessage(shareUrl, shareText);
 
   const onClick = async () => {
     if (!user) return; // فقط کاربر واردشده — رندر هم گیت شده
@@ -244,7 +294,7 @@ export function SendToContactsButton({ className }: { className?: string }) {
         <Users size={14} />
         ارسال به مخاطبین
       </button>
-      {open && <ContactsSheet open={open} onClose={() => setOpen(false)} />}
+      {open && <ContactsSheet open={open} onClose={() => setOpen(false)} msg={msg} />}
     </>
   );
 }

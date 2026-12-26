@@ -17,7 +17,7 @@
  * حرکت نمی‌کنند؛ بدون اسکرول افقی.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -28,6 +28,7 @@ import {
   Loader2,
   Palette,
   PhoneOff,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -44,6 +45,8 @@ import {
 import { useAuth } from '@/lib/mock/auth';
 import { useCatalogSavers, useMyCatalogSettings, useUpdateCatalogSettings } from '@/lib/mock/hooks';
 import { resolveCatalogPublicId } from '@/lib/mock/api';
+import { uploadImageWithProgress } from '@/lib/api/client';
+import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { useToast } from '@/hooks/use-toast';
 import { useOrigin } from '@/lib/use-origin';
 import { toFa } from '@/lib/format';
@@ -86,6 +89,42 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
   const [callsDraft, setCallsDraft] = useState(true);
   const [seeded, setSeeded] = useState(false);
 
+  // ── لوگوی کاتالوگ (خواستهٔ مالک ۲۸-۱۲) — آپلود مستقل با درصد پیشرفت ──
+  // همان الگوی آواتار: بهینه‌سازی سمت کلاینت → uploadImage با key='catalog_logo'
+  // و replace؛ URL برگشتی هم‌زمان در draft می‌نشیند و با «ذخیره» ثبت می‌شود.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [logoPhase, setLogoPhase] = useState<'idle' | 'preparing' | 'uploading'>('idle');
+  const [logoPercent, setLogoPercent] = useState(0);
+  const [logoDraft, setLogoDraft] = useState<string | null>(null);
+  const logoBusy = logoPhase !== 'idle';
+
+  const pickLogo = async (file: File) => {
+    if (logoBusy) return;
+    if (!isLikelyImageFile(file)) {
+      toast({ description: 'فایل انتخاب‌شده تصویر نیست.' });
+      return;
+    }
+    setLogoPhase('preparing');
+    setLogoPercent(0);
+    try {
+      const optimized = await optimizeImage(file, { maxEdge: 512, maxBytes: 400 * 1024, minEdge: 64 });
+      setLogoPhase('uploading');
+      const uploaded = await uploadImageWithProgress(
+        optimized,
+        // modelId لازم نیست — key=catalog_logo یونیک است و replace=true
+        { model: 'User', key: 'catalog_logo', replace: true },
+        { onUploadProgress: (p) => setLogoPercent(p.percent) },
+      );
+      setLogoDraft(uploaded.url);
+      toast({ description: 'لوگو آپلود شد؛ برای اعمال، ذخیره کنید.' });
+    } catch (err) {
+      toast({ description: err instanceof Error ? err.message : 'آپلود لوگو ناموفق بود.' });
+    } finally {
+      setLogoPhase('idle');
+      setLogoPercent(0);
+    }
+  };
+
   // seed — اولین دیتای غیرتهی (سرور یا پیش‌فرض محلی پس از تسویهٔ فچ)
   useEffect(() => {
     if (!settings || seeded) return;
@@ -93,6 +132,7 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
     setNameDraft(settings.brandName ?? '');
     setColorDraft(settings.brandColor ?? '');
     setIconDraft(settings.brandIcon || 'store');
+    setLogoDraft(settings.brandLogo ?? null);
     // دکمهٔ تماس — undefined (بک‌اند قدیمی) = روشن
     setCallsDraft(settings.allowCalls !== false);
     setSeeded(true);
@@ -147,6 +187,7 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
       (nameDraft || null) !== (settings.brandName ?? null) ||
       (colorDraft || null) !== (settings.brandColor ?? null) ||
       iconDraft !== (settings.brandIcon || 'store') ||
+      (logoDraft ?? null) !== (settings.brandLogo ?? null) ||
       callsDraft !== (settings.allowCalls !== false));
 
   const idBlocked = !!formatError || idStatus.kind === 'taken' || idStatus.kind === 'checking';
@@ -175,6 +216,7 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
         brandName: nameDraft.trim(),
         brandColor: colorDraft,
         brandIcon: iconDraft,
+        ...(logoDraft !== (settings?.brandLogo ?? null) ? { brandLogo: logoDraft } : {}),
         ...(callsDraft !== (settings.allowCalls !== false) ? { allowCalls: callsDraft } : {}),
       });
       toast({ description: 'تنظیمات کاتالوگ ذخیره شد.' });
@@ -307,6 +349,54 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
 
               {/* ── برند و ظاهر ── */}
               <div className="space-y-3 py-3.5">
+                {/* لوگوی کاتالوگ (خواستهٔ مالک ۲۸-۱۲) — آپلود تصویر دلخواه */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold">لوگوی کاتالوگ</p>
+                    <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                      در صفحهٔ کاتالوگ کنار نام برند نمایش داده می‌شود.
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {logoDraft ? (
+                      <span className="grid size-11 place-items-center overflow-hidden rounded-lg border bg-card">
+                        <img src={logoDraft} alt="لوگوی کاتالوگ" className="size-full object-contain" />
+                      </span>
+                    ) : null}
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="size-11 rounded-lg"
+                      disabled={logoBusy}
+                      onClick={() => !logoBusy && fileRef.current?.click()}
+                      aria-label="آپلود لوگو"
+                      title="آپلود لوگو"
+                    >
+                      {logoBusy ? (
+                        <span className="grid place-items-center gap-0.5">
+                          <Loader2 size={16} className="animate-spin" />
+                          {logoPhase === 'uploading' && logoPercent > 0 && (
+                            <span className="font-num text-[9px] font-bold leading-none">{toFa(Math.round(logoPercent))}٪</span>
+                          )}
+                        </span>
+                      ) : (
+                        <Upload size={16} />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void pickLogo(file);
+                    e.target.value = '';
+                  }}
+                />
+
                 {/* نام برند */}
                 <div className="space-y-1.5">
                   <label htmlFor="catalog-brand-name" className="text-xs font-bold">

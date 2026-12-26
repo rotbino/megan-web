@@ -153,9 +153,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const brandName = settings.brandName?.trim() || sellerName;
   const location = [seller.user.provinceName, seller.user.cityName].filter(Boolean).join('، ');
   return {
-    // کاتالوگ کاربر — سند بازاریابی فروشنده برای مشتری‌های خودش؛ عنوان
-    // برند او (خواستهٔ ۱۰-۱۱ دور ۳) بدون پسوند «| آیمچ»
-    title: { absolute: `کاتالوگ محصولات ${brandName}` },
+    // (۲۸-۱۲ خواستهٔ مالک) عنوان کامل: «کاتالوگ محصولات مجید جوکار در آیمچ» —
+    // «در آیمچ» صریح بیاید تا در نتایج جستجو و تب مرورگر میزبانِ کاتالوگ دیده شود
+    title: { absolute: `کاتالوگ محصولات ${brandName} در آیمچ` },
     description:
       `${brandName}${location ? ` — ${location}` : ''} — کاتالوگ آنلاین محصولات، قیمت و موجودی روز؛ تماس مستقیم و گفتگو با فروشنده.`,
     alternates: { canonical: `/c/${settings.catalogId}` },
@@ -216,6 +216,7 @@ export default async function CatalogPage({ params }: Props) {
         brandName={brandName}
         brandIcon={settings.brandIcon}
         brandColor={settings.brandColor}
+        brandLogo={settings.brandLogo}
         sharePath={sharePath}
       />
       {/* ردپای بازدید کاتالوگ — برای فید «فروشندگان» و شخصی‌سازی (۱۸-۱۱) */}
@@ -389,7 +390,7 @@ export default async function CatalogPage({ params }: Props) {
             <div className="rounded-md border bg-card p-5">
               <h2 className="flex items-center gap-2 text-sm font-bold">
                 <Store size={15} className="text-(--catalog-accent)" />
-                فروشنده {sellerName}
+                کاتالوگ محصولات {sellerName}
               </h2>
               {user.reviewSummary && user.reviewSummary.count > 0 && (
                 <div className="mt-3 border-b pb-3">
@@ -410,7 +411,7 @@ export default async function CatalogPage({ params }: Props) {
               </p>
             </div>
 
-            <ShareBox path={sharePath} />
+            <ShareBox path={sharePath} title={`کاتالوگ محصولات ${brandName} در آیمچ`} />
 
             <div className="space-y-2 rounded-md border bg-secondary/50 p-5">
               <p className="flex items-center gap-2 text-sm font-bold">
