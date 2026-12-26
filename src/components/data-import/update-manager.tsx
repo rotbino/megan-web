@@ -379,6 +379,19 @@ export function UpdateManager() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ── تازه‌سازی خاموش لیست کوکی قبل از هر گوشی‌گیری (۲۶-۱۲): صفحهٔ بازِ
+  // قدیمی دیگر کوکی سوخته/جایگزین‌شدهٔ خودش را نمی‌فرستد — هر «گرفتن
+  // موبایل» اول لیست تازهٔ فایلِ سرور را می‌گیرد؛ بی‌صدا (بدون UI) ──
+  const refreshCookieList = useCallback(async () => {
+    const { cookies } = await fetchBascolCookies();
+    if (!cookies.length) return; // نشست منقضی/شبکه — همان لیست فعلی می‌ماند
+    cookieListRef.current = cookies;
+    setCookieList(cookies);
+    const idx = Math.min(Math.max(0, activeCookieIdxRef.current), cookies.length - 1);
+    activeCookieIdxRef.current = idx;
+    setActiveCookieIdx(idx);
+  }, []);
+
   // ── لیست «در انتظار ایمپورت» — با فیلتر روز و صفحهٔ جاری (۲۳-۱۱) ──
   const loadPending = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -674,6 +687,7 @@ export function UpdateManager() {
   );
 
   const runBulkPhones = useCallback(async () => {
+    await refreshCookieList();
     const cookies = cookieListRef.current;
     if (!cookies.length) {
       toast({
@@ -812,7 +826,7 @@ export function UpdateManager() {
         variant: 'destructive',
       });
     }
-  }, [armPhoneGate, ensureCurrentIp, loadPending, patchPendingPhone, pendingUsers, rotateToNextCookie, toast]);
+  }, [armPhoneGate, ensureCurrentIp, loadPending, patchPendingPhone, pendingUsers, refreshCookieList, rotateToNextCookie, toast]);
 
   const stopBulkPhones = () => {
     bulkStopRef.current = true;
@@ -839,6 +853,7 @@ export function UpdateManager() {
     async (u: PendingImportUser) => {
       setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'phone' } }));
       armPhoneGate();
+      await refreshCookieList();
       try {
         const res = await updateApi.fetchPhone({
           adminPhone: ADMIN_PHONE,
@@ -863,7 +878,7 @@ export function UpdateManager() {
         setManualPhone({ open: true, mode: 'phone', user: u, reason: msg });
       }
     },
-    [armPhoneGate, patchPendingPhone, toast],
+    [armPhoneGate, patchPendingPhone, refreshCookieList, toast],
   );
 
   // ── دکمهٔ «ایمپورت»: موبایل داشت → مستقیم؛ نداشت → موبایل + بلافاصله ایمپورت ──
@@ -875,6 +890,7 @@ export function UpdateManager() {
         if (!phone) {
           setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'phone' } }));
           armPhoneGate();
+          await refreshCookieList();
           try {
             const res = await updateApi.fetchPhone({
               adminPhone: ADMIN_PHONE,
@@ -907,7 +923,7 @@ export function UpdateManager() {
         setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'error', message: msg } }));
       }
     },
-    [armPhoneGate, patchPendingPhone, pollJob, startImport, toast],
+    [armPhoneGate, patchPendingPhone, pollJob, refreshCookieList, startImport, toast],
   );
 
   // ── (۲۴-۱۱) ثبت شمارهٔ دستی مودال: اول در دیتابیس (رکورد انتظار) ذخیره،
