@@ -217,6 +217,22 @@ export interface UploadedFile {
   createdAt: string;
 }
 
+/** پیشرفت واقعی آپلود — fetch درصد آپلود نمی‌دهد، XHR می‌دهد */
+export interface UploadProgress {
+  /** ۰..۱۰۰ */
+  percent: number;
+  loadedBytes: number;
+  totalBytes: number;
+}
+
+export interface UploadImageOptions {
+  retryOn401?: boolean;
+  /** گزارش لحظه‌ای درصد آپلود — برای نوار پیشرفت فرم */
+  onUploadProgress?: (p: UploadProgress) => void;
+  /** سقف انتظار (ms) — پیش‌فرض ۱۰۰ ثانیه مثل رفتار قبلی */
+  timeoutMs?: number;
+}
+
 /** آپلود تصویر — عین قرارداد بک‌اند uploads/uploadImage (با رفرش 401 مثل apiFetch) */
 export async function uploadImage(
   file: File | Blob,
@@ -228,6 +244,26 @@ export async function uploadImage(
     replace?: boolean;
   },
   opts: { retryOn401?: boolean } = {},
+): Promise<UploadedFile> {
+  // همان پیاده‌سازی XHR بدون گزارش پیشرفت — رفتار قبلی (سقف ۱۰۰s) حفظ می‌شود
+  return uploadImageWithProgress(file, params, opts);
+}
+
+/**
+ * آپلود تصویر با نوار پیشرفت واقعی (XHR) — همان قرارداد uploadImage؛
+ * upload.onprogress درصد واقعی بایت‌های رفته روی سیم را می‌دهد تا فرم
+ * «در حال بارگذاری ۴۵٪» نشان بدهد و کاربر حس گیر کردن نکند.
+ */
+export async function uploadImageWithProgress(
+  file: File | Blob,
+  params: {
+    model: 'User' | 'Product';
+    modelId?: string | number | null;
+    key: string;
+    description?: string | null;
+    replace?: boolean;
+  },
+  opts: UploadImageOptions = {},
 ): Promise<UploadedFile> {
   const tokens = getTokens();
   if (!tokens?.accessToken) {
@@ -242,35 +278,83 @@ export async function uploadImage(
     ...(params.replace !== undefined ? { replace: String(params.replace) } : {}),
   });
 
-  const form = new FormData();
-  form.append('file', file);
+  const doUpload = (accessToken: string): Promise<UploadedFile> =>
+    new Promise<UploadedFile>((resolve, reject) => {
+      const form = new FormData();
+      form.append('file', file);
 
-  const res = await fetch(`${apiBase()}/uploads/uploadImage?${query.toString()}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${tokens.accessToken}` },
-    body: form,
-    // سقف انتظار آپلود (درس تست ۲۸-۱۰-۲۰۲۶): بدون سقف، شبکه/پروکسی لرزان
-    // می‌تواند فرم را دقیقه‌ها معلق نگه دارد. بک‌اند خودش retry دارد؛ این‌جا
-    // فقط تضمین می‌کنیم دیر یا زود جواب می‌آید → هشدار کهربایی + «تلاش دوباره».
-    ...(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? { signal: AbortSignal.timeout(100_000) }
-      : {}),
-  });
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${apiBase()}/uploads/uploadImage?${query.toString()}`);
+      xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+      // سقف انتظار آپلود (درس تست ۲۸-۱۰-۲۰۲۶): فچ/XHR معلق روی شبکهٔ لرزان
+      // دقیقه‌ها می‌ماند؛ این‌جا دیر یا زود جواب می‌گیریم → پیام واضح + تلاش دوباره.
+      xhr.timeout = opts.timeoutMs ?? 100_000;
 
-  // 401 → رفرش تک‌پرواز + یک تکرار (فرم طولانی ممکن است توکن را کهنه کند)
-  if (res.status === 401 && opts.retryOn401 !== false) {
-    const refreshed = await tryRefreshTokens();
-    if (refreshed) return uploadImage(file, params, { retryOn401: false });
+      const report = (loaded: number, total: number) => {
+        if (!opts.onUploadProgress) return;
+        if (total > 0) {
+          opts.onUploadProgress({
+            percent: Math.min(100, (loaded / total) * 100),
+            loadedBytes: loaded,
+            totalBytes: total,
+          });
+        }
+      };
+      // در برخی مرورگرها آخرین لحظه (100٪) دیر می‌آید — پاسخ سرور را هم صبر می‌کنیم؛
+      // درصد نمایشی فرم تا رسیدن پاسخ در ۹۹ قفل می‌شود (دروغ نگو، سردرگم نکن).
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) report(e.loaded, e.total);
+      };
+      xhr.onload = () => {
+        const json = safeJson(xhr.response);
+        if (xhr.status === 401) {
+          reject(new ApiError('نشست منقضی شد.', 401, 'AUTH_REQUIRED'));
+          return;
+        }
+        if (!json) {
+          reject(new ApiError('آپلود ناموفق بود.', xhr.status, 'NETWORK'));
+          return;
+        }
+        if (json.status === false) {
+          reject(new ApiError(json.message, xhr.status, json.code));
+          return;
+        }
+        resolve(json.data);
+      };
+      xhr.onerror = () => reject(new ApiError('ارتباط با سرور قطع شد.', 0, 'NETWORK'));
+      xhr.ontimeout = () =>
+        reject(new ApiError('آپلود بیش از حد طول کشید — اتصال اینترنت را بررسی کنید.', 0, 'TIMEOUT'));
+      xhr.send(form);
+    });
+
+  try {
+    return await doUpload(tokens.accessToken);
+  } catch (err) {
+    // 401 → رفرش تک‌پرواز + یک تکرار (فرم طولانی ممکن است توکن را کهنه کند)
+    if (err instanceof ApiError && err.status === 401 && opts.retryOn401 !== false) {
+      const refreshed = await tryRefreshTokens();
+      if (refreshed) {
+        const tokens2 = getTokens();
+        if (tokens2?.accessToken) return await doUpload(tokens2.accessToken);
+      }
+    }
+    throw err;
   }
+}
 
-  const json = (await res.json().catch(() => null)) as
-    | { status: true; data: UploadedFile; message?: string }
-    | { status: false; message: string; code?: string }
-    | null;
-
-  if (!json) throw new ApiError('آپلود ناموفق بود.', res.status, 'NETWORK');
-  if (json.status === false) throw new ApiError(json.message, res.status, json.code);
-  return json.data;
+/** parse امن پاسخ XHR — responseType json در همهٔ مرورگرها یکسان نیست */
+function safeJson(
+  raw: unknown,
+): { status: true; data: UploadedFile; message?: string } | { status: false; message: string; code?: string } | null {
+  try {
+    const json = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!json || typeof json !== 'object') return null;
+    return json as
+      | { status: true; data: UploadedFile; message?: string }
+      | { status: false; message: string; code?: string };
+  } catch {
+    return null;
+  }
 }
 
 /** خروجی آپلود پیوست چت — قرارداد POST /chat/uploadFile */

@@ -869,7 +869,7 @@ export async function logoutRemote(): Promise<void> {
 // ─── پنل فروشنده ──────────────────────────────────────────────────────────
 
 import { PRODUCT_CAPACITY } from './data';
-import { uploadImage, deleteImage } from '@/lib/api/client';
+import { deleteImage, uploadImageWithProgress } from '@/lib/api/client';
 import type {
   FollowFolder,
   FollowFolderKind,
@@ -999,6 +999,78 @@ export async function getMyProducts(): Promise<{
 }
 
 /**
+ * پیشرفت ثبت/ویرایش آگهی — برای نوار پیشرفت واقعی روی دکمهٔ ثبت
+ * (گزارش مالک ۲۷-۱۲: «چند بار باید دکمهٔ ثبت را بزنی تا ثبت شود» — ریشه‌اش
+ * بی‌صداییِ ده‌ها ثانیه‌ای آپلود بود؛ حالا کاربر هر لحظه می‌بیند چه می‌گذرد).
+ */
+export interface ProductSubmitProgress {
+  /** create = ساخت/به‌روزرسانی رکورد (نامعین)؛ upload = عکس‌ها؛ cleanup = حذف عکس‌های قدیمی */
+  phase: 'create' | 'upload' | 'cleanup';
+  /** ۰..۱۰۰ — null = نامعین (پاسخ سرور را انتظار می‌کشیم) */
+  percent: number | null;
+  /** عکس‌هایی که آپلودشان تمام شده */
+  done: number;
+  total: number;
+}
+
+/**
+ * آپلود موازی عکس‌های آگهی — قبلاً پشت‌سرهم بود و روی شبکهٔ موبایل بی‌صدا
+ * ده‌ها ثانیه طول می‌کشید. حالا: موازی (۴ برابر سریع‌تر) + درصد واقعی وزن‌دار
+ * به بایت. ناموفق‌ها به‌ترتیب ورودی برمی‌گردند تا فرم هشدار + «تلاش دوباره» بدهد.
+ */
+async function uploadGalleryPhotos(
+  modelId: number | string,
+  files: File[],
+  onProgress?: (p: ProductSubmitProgress) => void,
+): Promise<File[]> {
+  const total = files.length;
+  if (total === 0) return [];
+  const loaded: number[] = new Array(total).fill(0);
+  const finished: boolean[] = new Array(total).fill(false);
+  const totalBytes = files.reduce((s, f) => s + (f.size || 1), 0) || 1;
+
+  const emit = () => {
+    const done = finished.filter(Boolean).length;
+    const sumBytes = loaded.reduce((s, l) => s + l, 0);
+    onProgress?.({
+      phase: 'upload',
+      // تا رسیدن پاسخ همه، حداکثر ۹۹ — ۱۰۰ فقط وقتی واقعاً تمام شد (دروغ نگو)
+      percent: done === total ? 100 : Math.min(99, (sumBytes / totalBytes) * 100),
+      done,
+      total,
+    });
+  };
+
+  const results = await Promise.all(
+    files.map((file, i) =>
+      uploadImageWithProgress(
+        file,
+        { model: 'Product', modelId, key: 'gallery', replace: false },
+        {
+          onUploadProgress: ({ loadedBytes }) => {
+            loaded[i] = Math.min(file.size, loadedBytes);
+            emit();
+          },
+        },
+      )
+        .then(() => {
+          finished[i] = true;
+          loaded[i] = file.size;
+          emit();
+          return null;
+        })
+        .catch(() => {
+          finished[i] = true;
+          loaded[i] = file.size;
+          emit();
+          return file;
+        }),
+    ),
+  );
+  return results.filter((r): r is File => r !== null);
+}
+
+/**
  * ثبت محصول جدید از ویزارد — واقعی:
  * ۱) createProduct → id عددی؛ ۲) آپلود هر عکس به گالری همان آگهی
  * (دکترین فایل: آپلود فقط بعد از وجود مدل — عین imach-back)
@@ -1029,7 +1101,13 @@ export async function submitProduct(input: {
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
   photos?: File[];
+  /** پیشرفت برای نوار فرم — فاز create/upload + درصد واقعی آپلود */
+  onProgress?: (p: ProductSubmitProgress) => void;
 }): Promise<{ ok: true; id: number; status: 'pending'; failedPhotos: File[] }> {
+  const files = (input.photos ?? []).slice(0, 4);
+  input.onProgress?.({ phase: 'create', percent: null, done: 0, total: files.length });
+  // سقف انتظار: فچِ معلق روی شبکهٔ لرزان دیگر بی‌پایان نمی‌ماند و «چند بار
+  // زدن دکمه» لازم نیست — خطای واضح می‌آید و دکمه برمی‌گردد
   const created = await apiFetch<{ id: number; status: string }>('/products/createProduct', {
     productName: input.productName,
     ...(input.v2Key ? { v2Key: input.v2Key } : { subCategoryId: input.subCategoryId }),
@@ -1047,17 +1125,10 @@ export async function submitProduct(input: {
     ...(input.shipping != null ? { shipping: input.shipping } : {}),
     ...(input.shipping && input.shippingPayer ? { shippingPayer: input.shippingPayer } : {}),
     ...(input.commissionSale != null ? { commissionSale: input.commissionSale } : {}),
-  });
+  }, { timeoutMs: 45_000 });
 
-  // آپلود عکس‌ها به گالری همین آگهی — ناموفق‌ها برای «تلاش دوباره» برمی‌گردند
-  const failedPhotos: File[] = [];
-  for (const file of (input.photos ?? []).slice(0, 4)) {
-    try {
-      await uploadImage(file, { model: 'Product', modelId: created.id, key: 'gallery', replace: false });
-    } catch {
-      failedPhotos.push(file);
-    }
-  }
+  // آپلود موازی عکس‌ها به گالری همین آگهی — ناموفق‌ها برای «تلاش دوباره» برمی‌گردند
+  const failedPhotos = await uploadGalleryPhotos(created.id, files, input.onProgress);
 
   return { ok: true, id: created.id, status: 'pending', failedPhotos };
 }
@@ -1069,16 +1140,9 @@ export async function submitProduct(input: {
 export async function retryProductPhotos(
   productId: number,
   files: File[],
+  onProgress?: (p: ProductSubmitProgress) => void,
 ): Promise<{ failed: File[] }> {
-  const failed: File[] = [];
-  for (const file of files.slice(0, 4)) {
-    try {
-      await uploadImage(file, { model: 'Product', modelId: productId, key: 'gallery', replace: false });
-    } catch {
-      failed.push(file);
-    }
-  }
-  return { failed };
+  return { failed: await uploadGalleryPhotos(productId, files.slice(0, 4), onProgress) };
 }
 
 /** حذف نرم آگهی — واقعی */
@@ -1139,7 +1203,11 @@ export async function updateMyProduct(input: {
   priceValidityDays?: number;
   newPhotos?: File[];
   removedPhotoIds?: string[];
+  /** پیشرفت برای نوار فرم — فاز create/cleanup/upload + درصد واقعی آپلود */
+  onProgress?: (p: ProductSubmitProgress) => void;
 }): Promise<{ ok: true; id: number; status: ProductStatus; failedPhotos: File[] }> {
+  const newFiles = (input.newPhotos ?? []).slice(0, 4);
+  input.onProgress?.({ phase: 'create', percent: null, done: 0, total: newFiles.length });
   const updated = await apiFetch<{ id: number; status: string }>('/products/updateMyProduct', {
     id: input.id,
     productName: input.productName,
@@ -1159,26 +1227,22 @@ export async function updateMyProduct(input: {
     ...(input.shipping && input.shippingPayer ? { shippingPayer: input.shippingPayer } : {}),
     ...(input.commissionSale != null ? { commissionSale: input.commissionSale } : {}),
     priceValidityDays: input.priceValidityDays,
-  });
+  }, { timeoutMs: 45_000 });
 
   // عکس‌های حذف‌شده — بهترین‌حال؛ خطا جریان ویرایش را نمی‌شکند
-  for (const fileId of input.removedPhotoIds ?? []) {
-    try {
-      await deleteImage(fileId);
-    } catch {
-      /* ردیف DB منبع حقیقت است — عروسک دوره‌ای ادمین جمع می‌کند */
+  if ((input.removedPhotoIds ?? []).length > 0) {
+    input.onProgress?.({ phase: 'cleanup', percent: null, done: 0, total: newFiles.length });
+    for (const fileId of input.removedPhotoIds ?? []) {
+      try {
+        await deleteImage(fileId);
+      } catch {
+        /* ردیف DB منبع حقیقت است — عروسک دوره‌ای ادمین جمع می‌کند */
+      }
     }
   }
 
-  // عکس‌های جدید — ناموفق‌ها برمی‌گردند
-  const failedPhotos: File[] = [];
-  for (const file of (input.newPhotos ?? []).slice(0, 4)) {
-    try {
-      await uploadImage(file, { model: 'Product', modelId: input.id, key: 'gallery', replace: false });
-    } catch {
-      failedPhotos.push(file);
-    }
-  }
+  // عکس‌های جدید — موازی + درصد واقعی؛ ناموفق‌ها برمی‌گردند
+  const failedPhotos = await uploadGalleryPhotos(input.id, newFiles, input.onProgress);
 
   return { ok: true, id: updated.id, status: (updated.status as ProductStatus) ?? 'pending', failedPhotos };
 }

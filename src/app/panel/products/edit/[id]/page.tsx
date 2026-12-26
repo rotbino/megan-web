@@ -14,7 +14,7 @@
  *  • برند: پاک‌سازی واژهٔ «برند» موقع blur و ذخیره (خواسته مالک ۳-۱۱).
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { findCategoryPath } from '@/lib/categories';
@@ -32,11 +32,12 @@ import {
   Warehouse,
 } from 'lucide-react';
 import { useCategoryTree, useCities, useMyProductDetail, useProvinces, useUpdateMyProduct } from '@/lib/mock/hooks';
-import { retryProductPhotos } from '@/lib/mock/api';
+import { retryProductPhotos, type ProductSubmitProgress } from '@/lib/mock/api';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CategoryCascade } from '@/components/panel/product-form/category-cascade';
@@ -45,7 +46,7 @@ import { ProductAttrsCard, useLeafAttrs } from '@/components/panel/product-form/
 import { TradeTermsCard, type TradeTermsValue } from '@/components/panel/product-form/trade-terms';
 import { PanelCard } from '@/components/panel/panel-parts';
 import { UnitInput } from '@/components/shared/unit-input';
-import { optimizeProductImage } from '@/lib/image-optimize';
+import { isBackendFriendlyImage, isLikelyImageFile, optimizeProductImage } from '@/lib/image-optimize';
 import { toFa } from '@/lib/format';
 import { cn, scrollPanelTop, stripBrandWord } from '@/lib/utils';
 import type { Category, ProductFeature, ProductStatus } from '@/lib/types';
@@ -60,8 +61,11 @@ interface ExistingPhoto {
 }
 interface NewPhoto {
   id: number;
-  url: string;
-  file: File;
+  /** (۲۷-۱۲) تا آماده‌شدن فایل سبک‌شده null است و کاشی اسپینرِ «بهینه‌سازی» است */
+  url: string | null;
+  file: File | null;
+  status: 'preparing' | 'ready' | 'error';
+  error?: string;
 }
 
 interface EditDraft {
@@ -113,8 +117,8 @@ export default function EditProductPage() {
   // عکس‌های ناموفق آپلود در ویرایش — هشدار + تلاش دوباره
   const [failedPhotos, setFailedPhotos] = useState<File[]>([]);
   const [retryingPhotos, setRetryingPhotos] = useState(false);
-  /** خطاهای لحظه‌ای (مثل رد تصویر) — ولیدیشنِ بخش‌ها derived است */
-  const [error, setError] = useState('');
+  /** (۲۷-۱۲) پیشرفت ذخیره — فاز + درصد واقعی آپلود (حس گیر کردن نمی‌ماند) */
+  const [submitProgress, setSubmitProgress] = useState<ProductSubmitProgress | null>(null);
   /** تلاش برای ذخیره — تا آن موقع خطای بخش‌ها نشان داده نمی‌شود و بعد
    *  از آن، هر خطا به محض اصلاح همان ورودی پاک می‌شود (derived) */
   const [attempted, setAttempted] = useState(false);
@@ -190,6 +194,32 @@ export default function EditProductPage() {
   const patch = (p: Partial<EditDraft>) => setDraft((d) => (d ? { ...d, ...p } : d));
 
   const totalPhotos = existingPhotos.length + newPhotos.length;
+  /** (۲۷-۱۲) عکس‌های تازهٔ در حال سبک‌شدن / آمادهٔ ارسال */
+  const newPhotosPreparing = newPhotos.some((p) => p.status === 'preparing');
+  const readyNewPhotos = newPhotos.filter((p) => p.status === 'ready');
+
+  // آزادسازی آدرس‌های blob پیش‌نمایش هنگام ترک صفحه + قفل خروج هنگام ذخیره
+  const newPhotosRef = useRef<NewPhoto[]>([]);
+  useEffect(() => {
+    newPhotosRef.current = newPhotos;
+  }, [newPhotos]);
+  useEffect(
+    () => () => {
+      newPhotosRef.current.forEach((p) => {
+        if (p.url?.startsWith('blob:')) URL.revokeObjectURL(p.url);
+      });
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!submit.isPending) return;
+    const onLeave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [submit.isPending]);
 
   // ─── اعتبارسنجی هر بخش — derived: با اصلاح ورودی همان لحظه پاک می‌شود ───
   const sectionErrors = (d: EditDraft | null): Record<string, string | null> => {
@@ -214,7 +244,7 @@ export default function EditProductPage() {
               : num(d.minSalePrice) < 1000
                 ? 'قیمت صحیح را وارد کنید.'
                 : null,
-      photos: totalPhotos === 0 ? 'حداقل یک تصویر برای محصول نگه دارید.' : null,
+      photos: existingPhotos.length + readyNewPhotos.length === 0 && !newPhotosPreparing ? 'حداقل یک تصویر برای محصول نگه دارید.' : null,
       description:
         d.description.trim().length < 30 ? 'توضیحات محصول را کامل‌تر بنویسید (حداقل ۳۰ حرف).' : null,
     };
@@ -235,6 +265,7 @@ export default function EditProductPage() {
     // نه ورودی آزاد؛ features همان بخش مدیریتش می‌کند
     const brand = hasBrandAttr ? '' : stripBrandWord(draft.brand);
     const fullName = [draft.leaf.categoryName, draft.productType.trim(), brand].filter(Boolean).join(' ');
+    setSubmitProgress(null);
     try {
       const result = await submit.mutateAsync({
         id: productId,
@@ -254,8 +285,10 @@ export default function EditProductPage() {
           ),
           ...(!hasBrandAttr && brand ? [{ key: 'برند', value: brand }] : []),
         ],
-        newPhotos: newPhotos.map((p) => p.file),
+        newPhotos: readyNewPhotos.map((p) => p.file!),
         removedPhotoIds,
+        // (۲۷-۱۲) پیشرفت واقعی روی دکمه — فاز create/cleanup/upload + درصد آپلود
+        onProgress: (p) => setSubmitProgress(p),
         // (دور ۵/۷/۲۹-۱۱) شرایط معاملهٔ عمده — فرم مقدار واقعی می‌فرستد (خالی = پاک‌شدن)
         sellerType: draft.trade.sellerType ?? undefined,
         paymentTypes: draft.trade.paymentTypes,
@@ -266,7 +299,13 @@ export default function EditProductPage() {
       });
       setFailedPhotos(result.failedPhotos);
       setDoneStatus(result.status ?? 'pending');
+      // عکس‌های تازه رفتند — کاشی‌ها جمع می‌شوند تا ذخیرهٔ بعدی تکراری نفرستند
+      newPhotos.forEach((p) => {
+        if (p.url?.startsWith('blob:')) URL.revokeObjectURL(p.url);
+      });
+      setNewPhotos([]);
     } catch (err) {
+      setSubmitProgress(null);
       toast({ description: err instanceof Error && err.message ? err.message : 'خطا در ذخیره ویرایش — دوباره تلاش کنید.' });
     }
   };
@@ -275,8 +314,9 @@ export default function EditProductPage() {
   const retryPhotos = async () => {
     if (failedPhotos.length === 0) return;
     setRetryingPhotos(true);
+    setSubmitProgress(null);
     try {
-      const { failed } = await retryProductPhotos(productId, failedPhotos);
+      const { failed } = await retryProductPhotos(productId, failedPhotos, (p) => setSubmitProgress(p));
       setFailedPhotos(failed);
       if (failed.length === 0) {
         toast({ description: 'تصاویر محصول با موفقیت ذخیره شدند.' });
@@ -285,49 +325,77 @@ export default function EditProductPage() {
       }
     } finally {
       setRetryingPhotos(false);
+      setSubmitProgress(null);
     }
   };
 
-  // ─── تصاویر جدید (بهینه‌سازی کلاینت مثل ثبت جدید) ───
+  // ─── تصاویر جدید — هر نوع عکسی پذیرفته می‌شود؛ بهینه‌سازی خودکار سمت کلاینت
+  //     (گزارش مالک ۲۷-۱۲: «به حجم یا اندازهٔ تصویر گیر می‌دهد» — دیگر هیچ
+  //     گیری به فرمت/حجم نمی‌دهیم؛ کاشیِ «بهینه‌سازی» همان لحظه می‌نشیند) ───
   const addFiles = (files: FileList | null) => {
     if (!files || !draft) return;
-    let rejected = '';
-    const slots = 4 - totalPhotos;
-    Array.from(files)
-      .slice(0, Math.max(0, slots))
-      .forEach((file) => {
-        if (!/image\/jpe?g/.test(file.type)) {
-          rejected = 'تصویر از نوع jpeg یا jpg باشد.';
-          return;
-        }
-        if (file.size > 15 * 1024 * 1024) {
-          rejected = 'حجم تصویر بسیار بالا است (بیش از ۱۵ مگابایت).';
-          return;
-        }
-      });
-    if (rejected) {
-      setError(rejected);
-      return;
+    const picked = Array.from(files);
+    if (picked.length === 0) return;
+    const slots = Math.max(0, 4 - totalPhotos);
+    const nonImages = picked.filter((f) => !isLikelyImageFile(f));
+    if (nonImages.length > 0) {
+      toast({ description: 'فقط فایل تصویری (عکس) قابل بارگذاری است.' });
     }
-    void (async () => {
-      const loaded: NewPhoto[] = [];
-      for (const file of Array.from(files).slice(0, Math.max(0, slots))) {
+    const accepted = picked.filter((f) => isLikelyImageFile(f)).slice(0, slots);
+    if (picked.length - nonImages.length > slots) {
+      toast({ description: 'حداکثر ۴ تصویر برای هر محصول — موارد اضافه نادیده گرفته شدند.' });
+    }
+    if (accepted.length === 0) return;
+
+    // کاشی‌های نیمه‌آماده همان لحظه می‌نشینند — کاربر می‌بیند کار در جریان است
+    const placeholders = accepted.map(() => ({
+      id: Date.now() + Math.random(),
+      url: null,
+      file: null,
+      status: 'preparing' as const,
+    }));
+    setNewPhotos((prev) => [...prev, ...placeholders].slice(0, 4));
+
+    // بهینه‌سازی موازی — عکس سنگین موبایل سبک می‌شود و کاشی زنده می‌شود
+    void Promise.allSettled(
+      accepted.map(async (file, i) => {
+        const ph = placeholders[i];
+        const fail = (message: string) =>
+          setNewPhotos((prev) =>
+            prev.map((p) => (p.id === ph.id ? { ...p, status: 'error' as const, error: message } : p)),
+          );
         try {
           const optimized = await optimizeProductImage(file);
-          const url = await new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result));
-            reader.readAsDataURL(optimized);
-          });
-          loaded.push({ id: Date.now() + Math.random(), url, file: optimized });
+          if (optimized === file && !isBackendFriendlyImage(file)) {
+            fail('این قالب در مرورگر شما قابل پردازش نیست — عکس را از گالری انتخاب کنید.');
+            return;
+          }
+          const url = URL.createObjectURL(optimized);
+          setNewPhotos((prev) =>
+            prev.map((p) => (p.id === ph.id ? { ...p, url, file: optimized, status: 'ready' as const } : p)),
+          );
         } catch {
-          rejected = 'خواندن یکی از تصاویر ممکن نشد.';
+          fail('پردازش این عکس ممکن نشد — عکس دیگری انتخاب کنید.');
         }
-      }
-      if (loaded.length > 0) setNewPhotos((prev) => [...prev, ...loaded].slice(0, 4));
-      if (rejected) setError(rejected);
-    })();
+      }),
+    );
   };
+
+  const removeNewPhoto = (id: number) => {
+    setNewPhotos((prev) => {
+      const gone = prev.find((p) => p.id === id);
+      if (gone?.url?.startsWith('blob:')) URL.revokeObjectURL(gone.url);
+      return prev.filter((p) => p.id !== id);
+    });
+  };
+
+  // (۲۷-۱۲) متن فاز جاری برای نوار پیشرفت/دکمهٔ ذخیره
+  const submitPhaseLabel =
+    submitProgress?.phase === 'upload'
+      ? `بارگذاری تصاویر — ${toFa(submitProgress.done)} از ${toFa(submitProgress.total)}`
+      : submitProgress?.phase === 'cleanup'
+        ? 'به‌روزرسانی تصاویر…'
+        : 'در حال ذخیره…';
 
   // ─── حالت‌های بارگذاری/خطا ───
   if (loadingDetail) {
@@ -390,7 +458,11 @@ export default function EditProductPage() {
                 disabled={retryingPhotos}
                 onClick={() => void retryPhotos()}
               >
-                {retryingPhotos ? 'در حال تلاش…' : 'تلاش دوباره ذخیره تصاویر'}
+                {retryingPhotos
+                  ? submitProgress?.percent != null
+                    ? `در حال تلاش… ٪${toFa(Math.round(submitProgress.percent))}`
+                    : 'در حال تلاش…'
+                  : 'تلاش دوباره ذخیره تصاویر'}
               </Button>
             </div>
           )}
@@ -640,16 +712,45 @@ export default function EditProductPage() {
                 </div>
               ))}
               {newPhotos.map((ph) => (
-                <div key={ph.id} className="relative size-20 overflow-hidden rounded-md border-2 border-primary/40 bg-secondary">
-                  <img src={ph.url} alt="تصویر جدید محصول" className="size-full object-cover" />
-                  <button
-                    type="button"
-                    aria-label="حذف تصویر جدید"
-                    onClick={() => setNewPhotos((prev) => prev.filter((x) => x.id !== ph.id))}
-                    className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                <div
+                  key={ph.id}
+                  className={cn(
+                    'relative size-20 overflow-hidden rounded-md border-2 border-primary/40 bg-secondary',
+                    ph.status === 'preparing' && 'border-dashed',
+                    ph.status === 'error' && 'border-red-300 bg-red-50',
+                  )}
+                >
+                  {ph.status === 'ready' && ph.url ? (
+                    <>
+                      <img src={ph.url} alt="تصویر جدید محصول" className="size-full object-cover" />
+                      <button
+                        type="button"
+                        aria-label="حذف تصویر جدید"
+                        onClick={() => removeNewPhoto(ph.id)}
+                        className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </>
+                  ) : ph.status === 'preparing' ? (
+                    // (۲۷-۱۲) بهینه‌سازی دیگر بی‌صدا نیست — کاشی خودش می‌گوید چه می‌گذرد
+                    <div className="grid size-full place-items-center gap-1 text-center">
+                      <Loader2 size={16} className="animate-spin text-primary" aria-hidden />
+                      <span className="text-[9px] font-bold text-muted-foreground">بهینه‌سازی…</span>
+                    </div>
+                  ) : (
+                    <div className="grid size-full place-items-center p-1.5 text-center">
+                      <span className="text-[8.5px] font-bold leading-4 text-red-600">{ph.error}</span>
+                      <button
+                        type="button"
+                        aria-label="حذف تصویر جدید"
+                        onClick={() => removeNewPhoto(ph.id)}
+                        className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
               {/* «تصویر جدید» — مربع دقیقاً هم‌اندازهٔ بقیهٔ تصاویر؛ حذف دکمهٔ بزرگ
@@ -669,7 +770,7 @@ export default function EditProductPage() {
             <input
               ref={fileRef}
               type="file"
-              accept="image/jpeg,image/jpg"
+              accept="image/*"
               multiple
               className="hidden"
               onChange={(e) => {
@@ -817,19 +918,40 @@ export default function EditProductPage() {
 
       {/* نوار ذخیره — چسبان پایین؛ فرم باز، همهٔ بخش‌ها یک‌جا ذخیره می‌شوند */}
       <div className="sticky bottom-16 z-10 rounded-lg border bg-card/95 p-3 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] backdrop-blur lg:bottom-4">
-        {error ? (
-          <p className="mb-2 rounded-md bg-red-50 px-3 py-2 text-xs font-bold text-red-600">{error}</p>
-        ) : null}
+        {/* (۲۷-۱۲) پیشرفت واقعی ذخیره — فاز + درصد آپلود عکس‌ها؛ حس گیر کردن نمی‌ماند */}
+        {submit.isPending && (
+          <div className="mb-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Loader2 size={12} className="animate-spin text-primary" /> {submitPhaseLabel}
+              </span>
+              {submitProgress?.percent != null && (
+                <span className="font-num text-primary">٪{toFa(Math.round(submitProgress.percent))}</span>
+              )}
+            </div>
+            {submitProgress?.percent != null ? (
+              <Progress value={Math.min(100, Math.round(submitProgress.percent))} />
+            ) : (
+              <div className="h-2 w-full overflow-hidden rounded-full bg-primary/15">
+                <div className="h-full w-1/3 animate-pulse rounded-full bg-primary/60" />
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex items-center justify-end gap-2">
           <Button
             type="button"
             className="h-12 min-w-40 rounded-md px-6 text-sm font-extrabold"
             onClick={() => void save()}
-            disabled={submit.isPending}
+            disabled={submit.isPending || newPhotosPreparing}
           >
             {submit.isPending ? (
               <>
-                <Loader2 size={16} className="animate-spin" /> در حال ذخیره…
+                <Loader2 size={16} className="animate-spin" /> {submitPhaseLabel}
+              </>
+            ) : newPhotosPreparing ? (
+              <>
+                <Loader2 size={16} className="animate-spin" /> در حال آماده‌سازی تصاویر…
               </>
             ) : (
               <>

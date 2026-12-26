@@ -23,17 +23,19 @@ import {
   ArrowRight,
   ImageIcon,
   ImagePlus,
+  Loader2,
   PartyPopper,
   RotateCcw,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
 import { useCities, useMyProducts, usePanelProfile, useProvinces, useSubmitProduct } from '@/lib/mock/hooks';
-import { retryProductPhotos } from '@/lib/mock/api';
+import { retryProductPhotos, type ProductSubmitProgress } from '@/lib/mock/api';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ProductAttrsCard, useLeafAttrs } from '@/components/panel/product-form/product-attrs';
@@ -43,7 +45,7 @@ import { CategoryCascade } from '@/components/panel/product-form/category-cascad
 import { PanelCard } from '@/components/panel/panel-parts';
 import { UnitInput } from '@/components/shared/unit-input';
 import { attrActive } from '@/lib/catalog-v2';
-import { optimizeProductImage } from '@/lib/image-optimize';
+import { isBackendFriendlyImage, isLikelyImageFile, optimizeProductImage } from '@/lib/image-optimize';
 import { toFa } from '@/lib/format';
 import { cn, scrollPanelTop, stripBrandWord } from '@/lib/utils';
 import type { Category, ProductFeature } from '@/lib/types';
@@ -63,7 +65,9 @@ interface Draft {
   stock: string;
   minSaleAmount: string;
   minSalePrice: string;
-  photos: { id: number; url: string; file: File }[];
+  /** (۲۷-۱۲) کاشی عکس همان لحظهٔ انتخاب ظاهر می‌شود؛ «بهینه‌سازی» تا آماده‌شدن
+   *  فایل سبک — کاربر هرگز نمی‌بیند «هیچ اتفاقی نیفتاد» */
+  photos: { id: number; url: string | null; file: File | null; status: 'preparing' | 'ready' | 'error'; error?: string }[];
   description: string;
   features: ProductFeature[];
   /** (۲۸-۱۱ دور ۵) شرایط معاملهٔ عمده — نوع فروشنده/پرداخت/گواهی/باربری */
@@ -90,8 +94,7 @@ const IMAGE_RULES = [
   'فقط تصاویر مرتبط با محصول را بارگذاری کنید.',
   'از درج شماره تماس یا لوگو بر روی تصاویر خودداری کنید.',
   'حداکثر مجاز به انتخاب ۴ تصویر هستید.',
-  'تصویر از نوع jpeg یا jpg باشد.',
-  'تصاویر بزرگ خودکار به عرض حداکثر ۱۲۰۰ پیکسل و حجم ۵۰۰ کیلوبایت بهینه می‌شوند.',
+  'هر قالب و اندازه‌ای که انتخاب کنید (عکس موبایل، اسکرین‌شات، png/heic و…) خودکار بهینه و سبک می‌شود — لازم نیست کاری انجام دهید.',
 ];
 
 /** سقف توضیحات محصول (خواسته مالک: ۳۰۰۰ نویسه) */
@@ -122,8 +125,27 @@ export default function RegisterProductPage() {
   const [createdId, setCreatedId] = useState<number | null>(null);
   /** کشیدن‌ورهاختن تصویر روی کادر تصاویر — بازخورد بصری کادر */
   const [dragOn, setDragOn] = useState(false);
+  /** پیشرفت ثبت — فاز + درصد واقعی آپلود عکس‌ها (گزارش مالک ۲۷-۱۲: «چند بار
+   *  باید دکمهٔ ثبت را بزنی» — ریشه: ده‌ها ثانیه بی‌صدایی در آپلود عکس‌ها) */
+  const [submitProgress, setSubmitProgress] = useState<ProductSubmitProgress | null>(null);
 
   const { data: cities } = useCities(num(draft.provinceId) || undefined);
+
+  // ─── وضعیت عکس‌های در حال سبک‌شدن / آماده (۲۷-۱۲) — قبل از early-returnها ───
+  const photosPreparing = draft.photos.some((p) => p.status === 'preparing');
+  const readyPhotos = draft.photos.filter((p) => p.status === 'ready');
+
+  // ─── قفل ناگهانیِ صفحه هنگام ثبت/آپلود — خروج از تب آگهیِ نیمه‌ثبت‌شده
+  //  عکس‌ها را می‌کُشد؛ یک هشدار مرورگر کافی است (رفتار استاندارد فرم‌های سنگین)
+  useEffect(() => {
+    if (!submit.isPending) return;
+    const onLeave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [submit.isPending]);
 
   // ─── ویژگی‌های تعریف‌شدهٔ دستهٔ فعلی (دور ۴) ───
   // (۲۱-۱۲) هوک‌ها همیشه قبل از هر early-return — قبلاً این بلوک زیر
@@ -192,12 +214,14 @@ export default function RegisterProductPage() {
       if (num(draft.minSaleAmount) > num(draft.stock)) return 'حداقل سفارش نمی‌تواند از موجودی بیشتر باشد.';
       if (num(draft.minSalePrice) < 1000) return 'قیمت صحیح را وارد کنید.';
     }
-    if (s === 3 && draft.photos.length === 0) return 'حداقل یک تصویر برای محصول بارگذاری کنید.';
+    if (s === 3 && readyPhotos.length === 0 && !photosPreparing) return 'حداقل یک تصویر برای محصول بارگذاری کنید.';
     if (s === 4 && draft.description.trim().length < 30) return 'توضیحات محصول را کامل‌تر بنویسید (حداقل ۳۰ حرف).';
     return null;
   };
 
   const next = () => {
+    // عکس‌ها هنوز در حال سبک‌شدن‌اند — دکمه قفل است ولی محض احتیاط
+    if (step === 3 && photosPreparing) return;
     const err = stepError(step);
     setAttempted(true);
     if (err) return;
@@ -217,6 +241,13 @@ export default function RegisterProductPage() {
     // کالا» مدیریت می‌کنند (key=brand)؛ نام و feature «برند» آزاد نمی‌چسبد
     const brand = hasBrandAttr ? '' : stripBrandWord(draft.brand);
     const fullName = [draft.leaf!.categoryName, draft.productType.trim(), brand].filter(Boolean).join(' ');
+    // بدون عکسِ آماده، آگهیِ بی‌عکس ثبت می‌شود و همان «چند بار زدم ثبت شد»
+    // قدیم برمی‌گردد — جلویش را همین‌جا می‌گیریم
+    if (readyPhotos.length === 0) {
+      toast({ description: 'ابتدا تصویر محصول را بارگذاری کنید.' });
+      return;
+    }
+    setSubmitProgress(null);
     try {
       const result = await submit.mutateAsync({
         productName: fullName,
@@ -231,7 +262,7 @@ export default function RegisterProductPage() {
           ...draft.features.filter((f) => f.key && f.value.trim()),
           ...(brand ? [{ key: 'برند', value: brand }] : []),
         ],
-        photos: draft.photos.map((p) => p.file),
+        photos: readyPhotos.map((p) => p.file!),
         // (دور ۵/۷؛ ۲۹-۱۱) شرایط معاملهٔ عمده — فیلتر پیشرفته همین‌ها را فیلتر می‌کند
         sellerType: draft.trade.sellerType ?? undefined,
         paymentTypes: draft.trade.paymentTypes,
@@ -239,11 +270,14 @@ export default function RegisterProductPage() {
         shipping: draft.trade.shipping === true,
         shippingPayer: draft.trade.shipping ? (draft.trade.shippingPayer ?? undefined) : undefined,
         commissionSale: draft.trade.commissionSale === true,
+        // (۲۷-۱۲) پیشرفت واقعی روی دکمه — فاز create/upload + درصد آپلود
+        onProgress: (p) => setSubmitProgress(p),
       });
       setFailedPhotos(result.failedPhotos);
       setCreatedId(result.id);
       setDone(true);
     } catch (err) {
+      setSubmitProgress(null);
       toast({ description: err instanceof Error && err.message ? err.message : 'خطا در ثبت محصول — دوباره تلاش کنید.' });
     }
   };
@@ -252,8 +286,9 @@ export default function RegisterProductPage() {
   const retryPhotos = async () => {
     if (createdId == null || failedPhotos.length === 0) return;
     setRetryingPhotos(true);
+    setSubmitProgress(null);
     try {
-      const { failed } = await retryProductPhotos(createdId, failedPhotos);
+      const { failed } = await retryProductPhotos(createdId, failedPhotos, (p) => setSubmitProgress(p));
       setFailedPhotos(failed);
       if (failed.length === 0) {
         toast({ description: 'تصاویر محصول با موفقیت ذخیره شدند.' });
@@ -262,52 +297,77 @@ export default function RegisterProductPage() {
       }
     } finally {
       setRetryingPhotos(false);
+      setSubmitProgress(null);
     }
   };
 
-  // ─── تصاویر ───
+  // ─── تصاویر — هر نوع عکسی پذیرفته می‌شود؛ بهینه‌سازی خودکار سمت کلاینت ───
+  // (گزارش مالک ۲۷-۱۲: «به حجم یا اندازهٔ تصویر گیر می‌دهد» — ریشه: ولیدیشن
+  // jpeg-only/۱۵MB + بهینه‌سازی بی‌صدای چندثانیه‌ای. حالا هیچ گیری به کاربر
+  // نمی‌دهیم؛ کاشیِ «بهینه‌سازی» همان لحظه می‌نشیند و هر عکس آماده شد، زنده می‌شود)
   const addFiles = (files: FileList | null) => {
     if (!files) return;
-    let rejected = '';
-    const slots = 4 - draft.photos.length;
-    Array.from(files)
-      .slice(0, Math.max(0, slots))
-      .forEach((file) => {
-        if (!/image\/jpe?g/.test(file.type)) {
-          rejected = 'تصویر از نوع jpeg یا jpg باشد.';
-          return;
-        }
-        if (file.size > 15 * 1024 * 1024) {
-          rejected = 'حجم تصویر بسیار بالا است (بیش از ۱۵ مگابایت).';
-          return;
-        }
-      });
-    if (rejected) {
-      setError(rejected);
-      return;
+    const picked = Array.from(files);
+    if (picked.length === 0) return;
+    const slots = Math.max(0, 4 - draft.photos.length);
+    const nonImages = picked.filter((f) => !isLikelyImageFile(f));
+    if (nonImages.length > 0) {
+      toast({ description: 'فقط فایل تصویری (عکس) قابل بارگذاری است.' });
     }
+    const accepted = picked.filter((f) => isLikelyImageFile(f)).slice(0, slots);
+    if (picked.length - nonImages.length > slots) {
+      toast({ description: 'حداکثر ۴ تصویر برای هر محصول — موارد اضافه نادیده گرفته شدند.' });
+    }
+    if (accepted.length === 0) return;
 
-    // بهینه‌سازی سمت کلاینت (عرض ≤۱۲۰۰، حجم ≤۵۰۰KB) بعد پیش‌نمایش محلی
-    void (async () => {
-      const loaded: Draft['photos'] = [];
-      for (const file of Array.from(files).slice(0, Math.max(0, slots))) {
+    // کاشی‌های نیمه‌آماده همان لحظه می‌نشینند — کاربر می‌بیند کار در جریان است
+    const placeholders = accepted.map(() => ({
+      id: Date.now() + Math.random(),
+      url: null,
+      file: null,
+      status: 'preparing' as const,
+    }));
+    setDraft((d) => ({ ...d, photos: [...d.photos, ...placeholders].slice(0, 4) }));
+
+    // بهینه‌سازی موازی — عکس‌های سنگین موبایل (۴-۱۵MB) سبک می‌شوند و هر کدام
+    // که آماده شد پیش‌نمایشش همان لحظه ظاهر می‌شود
+    void Promise.allSettled(
+      accepted.map(async (file, i) => {
+        const ph = placeholders[i];
+        const fail = (message: string) =>
+          setDraft((d) => ({
+            ...d,
+            photos: d.photos.map((p) =>
+              p.id === ph.id ? { ...p, status: 'error' as const, error: message } : p,
+            ),
+          }));
         try {
           const optimized = await optimizeProductImage(file);
-          const url = await new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result));
-            reader.readAsDataURL(optimized);
-          });
-          loaded.push({ id: Date.now() + Math.random(), url, file: optimized });
+          // مرورگر نتوانست تبدیل کند و فایل هم برای بک فرستنی نیست (heic روی کروم)
+          if (optimized === file && !isBackendFriendlyImage(file)) {
+            fail('این قالب در مرورگر شما قابل پردازش نیست — عکس را از گالری انتخاب کنید.');
+            return;
+          }
+          const url = URL.createObjectURL(optimized);
+          setDraft((d) => ({
+            ...d,
+            photos: d.photos.map((p) =>
+              p.id === ph.id ? { ...p, url, file: optimized, status: 'ready' as const } : p,
+            ),
+          }));
         } catch {
-          rejected = 'خواندن یکی از تصاویر ممکن نشد.';
+          fail('پردازش این عکس ممکن نشد — عکس دیگری انتخاب کنید.');
         }
-      }
-      if (loaded.length > 0) {
-        setDraft((d) => ({ ...d, photos: [...d.photos, ...loaded].slice(0, 4) }));
-      }
-      if (rejected) setError(rejected);
-    })();
+      }),
+    );
+  };
+
+  const removePhoto = (id: number) => {
+    setDraft((d) => {
+      const gone = d.photos.find((p) => p.id === id);
+      if (gone?.url?.startsWith('blob:')) URL.revokeObjectURL(gone.url);
+      return { ...d, photos: d.photos.filter((p) => p.id !== id) };
+    });
   };
 
   const descLen = draft.description.trim().length;
@@ -358,7 +418,8 @@ export default function RegisterProductPage() {
           {failedPhotos.length > 0 && (
             <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-right">
               <p className="text-sm font-bold text-amber-800">
-                ذخیره {failedPhotos.length.toLocaleString('fa-IR')} تصویر از {draft.photos.length.toLocaleString('fa-IR')} تصویر ناموفق بود
+                ذخیره {failedPhotos.length.toLocaleString('fa-IR')} تصویر از{' '}
+                {(failedPhotos.length + readyPhotos.length).toLocaleString('fa-IR')} تصویر ناموفق بود
               </p>
               <p className="mt-1 text-xs leading-5 text-amber-700">
                 آگهی ثبت شد اما تصاویر ذخیره نشدند — اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.
@@ -369,7 +430,11 @@ export default function RegisterProductPage() {
                 disabled={retryingPhotos}
                 onClick={() => void retryPhotos()}
               >
-                {retryingPhotos ? 'در حال تلاش…' : 'تلاش دوباره ذخیره تصاویر'}
+                {retryingPhotos
+                  ? submitProgress?.percent != null
+                    ? `در حال تلاش… ٪${toFa(Math.round(submitProgress.percent))}`
+                    : 'در حال تلاش…'
+                  : 'تلاش دوباره ذخیره تصاویر'}
               </Button>
             </div>
           )}
@@ -379,6 +444,9 @@ export default function RegisterProductPage() {
               variant="outline"
               className="rounded-md"
               onClick={() => {
+                draft.photos.forEach((p) => {
+                  if (p.url?.startsWith('blob:')) URL.revokeObjectURL(p.url);
+                });
                 setDraft(EMPTY_DRAFT);
                 setStep(0);
                 setMaxReached(0);
@@ -401,6 +469,14 @@ export default function RegisterProductPage() {
   // خطای ولیدیشن مرحله — derived: به محض اصلاح ورودی همان لحظه پاک می‌شود
   // (خواسته مالک ۳-۱۱)؛ error فقط پیام‌های لحظه‌ای (مثل رد تصویر) است
   const shownStepError = attempted ? stepError(step) : null;
+  // (۲۷-۱۲) متن فاز جاری برای نوار پیشرفت/دکمهٔ ثبت — «در حال ثبت» دیگر
+  // بی‌نهایت نیست: می‌گویم کجای کار هستیم
+  const submitPhaseLabel =
+    submitProgress?.phase === 'upload'
+      ? `بارگذاری تصاویر — ${toFa(submitProgress.done)} از ${toFa(submitProgress.total)}`
+      : submitProgress?.phase === 'cleanup'
+        ? 'به‌روزرسانی تصاویر…'
+        : 'در حال ثبت آگهی…';
   // مبدأ بار برای پیش‌نمایش مرحلهٔ تأیید (۲۱-۱۲)
   const provinceName = (provinces ?? []).find((p) => String(p.id) === draft.provinceId)?.name;
   const cityName = (cities ?? []).find((c) => String(c.id) === draft.cityId)?.name;
@@ -563,17 +639,46 @@ export default function RegisterProductPage() {
             )}
           >
             {draft.photos.map((ph) => (
-              <div key={ph.id} className="relative size-24 overflow-hidden rounded-md border bg-secondary">
-                {/* پیش‌نمایش محلی آپلود */}
-                <img src={ph.url} alt="تصویر محصول" className="size-full object-cover" />
-                <button
-                  type="button"
-                  aria-label="حذف تصویر"
-                  onClick={() => patch({ photos: draft.photos.filter((x) => x.id !== ph.id) })}
-                  className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
-                >
-                  <Trash2 size={13} />
-                </button>
+              <div
+                key={ph.id}
+                className={cn(
+                  'relative size-24 overflow-hidden rounded-md border bg-secondary',
+                  ph.status === 'preparing' && 'border-2 border-dashed border-primary/40',
+                  ph.status === 'error' && 'border-red-300 bg-red-50',
+                )}
+              >
+                {ph.status === 'ready' && ph.url ? (
+                  <>
+                    {/* پیش‌نمایش محلی آپلود */}
+                    <img src={ph.url} alt="تصویر محصول" className="size-full object-cover" />
+                    <button
+                      type="button"
+                      aria-label="حذف تصویر"
+                      onClick={() => removePhoto(ph.id)}
+                      className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </>
+                ) : ph.status === 'preparing' ? (
+                  // (۲۷-۱۲) بهینه‌سازی دیگر بی‌صدا نیست — کاشی خودش می‌گوید چه می‌گذرد
+                  <div className="grid size-full place-items-center gap-1 text-center">
+                    <Loader2 size={18} className="animate-spin text-primary" aria-hidden />
+                    <span className="text-[9.5px] font-bold text-muted-foreground">بهینه‌سازی…</span>
+                  </div>
+                ) : (
+                  <div className="grid size-full place-items-center p-1.5 text-center">
+                    <span className="text-[9px] font-bold leading-4 text-red-600">{ph.error}</span>
+                    <button
+                      type="button"
+                      aria-label="حذف تصویر"
+                      onClick={() => removePhoto(ph.id)}
+                      className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-500"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
             {/* «تصویر جدید» — مربع دقیقاً هم‌اندازهٔ بقیهٔ تصاویر */}
@@ -592,7 +697,7 @@ export default function RegisterProductPage() {
           <input
             ref={fileRef}
             type="file"
-            accept="image/jpeg,image/jpg"
+            accept="image/*"
             multiple
             className="hidden"
             onChange={(e) => {
@@ -702,7 +807,7 @@ export default function RegisterProductPage() {
             </div>
             <div className="rounded-md bg-secondary/50 p-2.5 text-center">
               <p className="text-[10px] text-muted-foreground">تصاویر</p>
-              <p className="mt-1 font-num font-extrabold">{toFa(draft.photos.length)}</p>
+              <p className="mt-1 font-num font-extrabold">{toFa(readyPhotos.length)}</p>
             </div>
           </div>
 
@@ -820,24 +925,55 @@ export default function RegisterProductPage() {
             {shownStepError ?? error}
           </p>
         ) : null}
+        {/* (۲۷-۱۲) پیشرفت واقعی ثبت — کاربر می‌بیند چه می‌گذرد؛ «چند بار باید
+            دکمه را بزنم» دیگر معنا ندارد؛ درصد واقعی آپلود + فاز جاری */}
+        {submit.isPending && (
+          <div className="mb-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Loader2 size={12} className="animate-spin text-primary" /> {submitPhaseLabel}
+              </span>
+              {submitProgress?.percent != null && (
+                <span className="font-num text-primary">٪{toFa(Math.round(submitProgress.percent))}</span>
+              )}
+            </div>
+            {submitProgress?.percent != null ? (
+              <Progress value={Math.min(100, Math.round(submitProgress.percent))} />
+            ) : (
+              <div className="h-2 w-full overflow-hidden rounded-full bg-primary/15">
+                <div className="h-full w-1/3 animate-pulse rounded-full bg-primary/60" />
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex items-center justify-between gap-2">
           <Button
             type="button"
             variant="outline"
             className="rounded-md"
-            disabled={step === 0}
+            disabled={step === 0 || submit.isPending}
             onClick={() => goTo(Math.max(0, step - 1))}
           >
             <ArrowRight size={15} /> مرحله قبل
           </Button>
           {step < 6 ? (
-            /* ادامه — بزرگ‌تر + فلش رو‌به‌بیرون/چپ = جهت پیشرفت RTL (خواسته مالک ۳-۱۱) */
+            /* ادامه — بزرگ‌تر + فلش رو‌به‌بیرون/چپ = جهت پیشرفت RTL (خواسته مالک ۳-۱۱)؛
+                تا سبک‌شدن عکس‌های تازه قفل است و متنش می‌گوید چرا (۲۷-۱۲) */
             <Button
               type="button"
               className="h-12 min-w-32 rounded-md px-6 text-sm font-extrabold md:h-13"
               onClick={next}
+              disabled={photosPreparing}
             >
-              ادامه <ArrowLeft size={17} />
+              {photosPreparing ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" /> در حال آماده‌سازی تصاویر…
+                </>
+              ) : (
+                <>
+                  ادامه <ArrowLeft size={17} />
+                </>
+              )}
             </Button>
           ) : (
             <Button
@@ -846,7 +982,13 @@ export default function RegisterProductPage() {
               onClick={() => void finalize()}
               disabled={submit.isPending}
             >
-              {submit.isPending ? 'در حال ثبت…' : 'ثبت نهایی'}
+              {submit.isPending ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" /> {submitPhaseLabel}
+                </>
+              ) : (
+                'ثبت نهایی'
+              )}
             </Button>
           )}
         </div>
