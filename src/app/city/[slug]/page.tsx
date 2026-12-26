@@ -34,8 +34,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const city = await resolveMarketCity(slug);
   if (!city) return { title: 'بازار عمده شهر' };
-  // قالب layout خودش «| آیمچ» اضافه می‌کند — بدون پسوند اینجا
-  const title = `بازار عمده ${city.name} | خرید و فروش عمده در ${city.name}`;
+  // (۲۸-۱۲ خواستهٔ مالک) عنوان هدر صفحه به‌جای «لینک صفحه» — اسم خوانا و
+  // بازارمحور: «بازار عمده شهر مشهد …»؛ قالب layout خودش «| آیمچ» اضافه می‌کند
+  const title = `بازار عمده شهر ${city.name} | خرید و فروش عمده در ${city.name}`;
   return {
     title,
     description: `بازار عمده ${city.name} — خرید و فروش عمده مستقیم از فروشندگان، تولیدکنندگان و شرکت‌های پخش ${city.name}؛ لیست آگهی‌ها، قیمت روز و ارتباط بی‌واسطه با تامین‌کننده در آیمچ.`,

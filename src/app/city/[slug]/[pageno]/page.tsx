@@ -24,7 +24,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const n = parsePageNo(pageno) ?? 1;
   const city = await resolveMarketCity(slug);
   if (!city) return { title: 'بازار عمده شهر' };
-  const title = pageTitleSuffix(`بازار عمده ${city.name} | خرید و فروش عمده در ${city.name}`, n);
+  // (۲۸-۱۲ خواستهٔ مالک) عنوان هدر: «بازار عمده شهر X» به‌جای شکل لینک‌گونه
+  const title = pageTitleSuffix(`بازار عمده شهر ${city.name} | خرید و فروش عمده در ${city.name}`, n);
   return {
     title,
     description: `بازار عمده ${city.name} — خرید و فروش عمده مستقیم از فروشندگان، تولیدکنندگان و شرکت‌های پخش ${city.name}؛ لیست آگهی‌ها، قیمت روز و ارتباط بی‌واسطه با تامین‌کننده در آیمچ.`,

@@ -99,13 +99,15 @@ export async function CityMarketView({ city, categoryPath, requestedCityIds, pag
   const total = initial?.total ?? 0;
 
   // ─── هیرو مینیمال — h1 سئو + یک جمله + آمار واقعی همین بازار ───
+  // (۲۸-۱۲ خواستهٔ مالک) عنوان هدر به‌جای «لینک صفحه»: «بازار عمده شهر مشهد» —
+  // خوانا و بازارمحور؛ کلمهٔ «شهر» به حس اختصاصی بودن بازار اضافه می‌کند
   const heroTitle = category ? (
     <>
-      {category.categoryName} عمده در <span className="text-primary">{city.name}</span>
+      {category.categoryName} عمده در <span className="text-primary">شهر {city.name}</span>
     </>
   ) : (
     <>
-      بازار عمده <span className="text-primary">{city.name}</span>
+      بازار عمده <span className="text-primary">شهر {city.name}</span>
     </>
   );
   const heroLine = category
