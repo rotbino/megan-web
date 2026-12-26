@@ -1029,6 +1029,9 @@ export interface SetPascalCookieResult {
   persisted: boolean;
   message: string;
   budget?: PhoneBudgetInfo;
+  /** کوکی پاک‌سازی‌شدهٔ نهایی (۲۷-۱۲) — فرانت آن را ماندگار می‌کند و رأس
+   *  لیست کوکی‌ها می‌گذارد تا همهٔ شماره‌های بعدی از همین استفاده کنند */
+  cookie: string;
 }
 
 /** کدهای خطایی که «مودال کوکی» را باز می‌کنند — کوکی غایب/نامعتبر/منقضی/تمام */

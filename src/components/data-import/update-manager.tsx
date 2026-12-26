@@ -70,6 +70,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -131,19 +132,6 @@ function localDay(): string {
   return new Date().toLocaleDateString('sv');
 }
 
-function loadActiveCookieIdx(): number {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(LS_ACTIVE_COOKIE) ?? 'null') as {
-      day: string;
-      idx: number;
-    } | null;
-    if (raw && raw.day === localDay() && Number.isInteger(raw.idx)) return Math.max(0, raw.idx);
-  } catch {
-    /* خوانده نشد — از کوکی اول */
-  }
-  return 0;
-}
-
 /** ذخیرهٔ کوکی فعال — با روز؛ سهمیه‌ها روزانه‌اند و با روز تازه از کوکی اول شروع می‌کنیم */
 function saveActiveCookieIdx(idx: number): void {
   try {
@@ -183,6 +171,50 @@ function cookieLabel(cookie: string): string {
   return `${cookieIdentity(cookie).slice(0, 10)}…`;
 }
 
+// ── کوکی‌های ذخیره‌شده از مودال (۲۷-۱۲ — خواستهٔ مالک: «کوکی را در مودال بده، ذخیرش کن
+//  و برای شماره‌های بعدی هم از همان استفاده کن») — ماندگار در localStorage
+//  همین مرورگر؛ هر شخصی کوکیِ باسکولِ خودش را می‌دهد؛ تازه‌ترین اول است؛ سمت سرور هم
+//  در مخزن ماندگار buskool-cookie-store.json همین را نگه می‌دارد.
+const LS_SAVED_COOKIES = 'imach:bascol:saved-cookies:v1';
+const SAVED_COOKIES_MAX = 10;
+
+function loadSavedCookies(): string[] {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(LS_SAVED_COOKIES) ?? 'null') as unknown;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((c): c is string => typeof c === 'string' && c.includes('=')).slice(0, SAVED_COOKIES_MAX);
+  } catch {
+    return [];
+  }
+}
+
+/** ذخیرهٔ کوکی پیست‌شده از مودال — رأس لیست تازه‌ترین می‌شود */
+function rememberSavedCookie(cookie: string): void {
+  if (!cookie) return;
+  try {
+    const id = cookieIdentity(cookie);
+    const rest = loadSavedCookies().filter((c) => cookieIdentity(c) !== id);
+    window.localStorage.setItem(LS_SAVED_COOKIES, JSON.stringify([cookie, ...rest].slice(0, SAVED_COOKIES_MAX)));
+  } catch {
+    /* حافطهٔ پر/SSR — بی‌صدا */
+  }
+}
+
+/** لیست ترکیبی کوکی‌ها (۲۷-۱۲): اول کوکی‌های ذخیره‌شده از مودال
+ *  (تازه‌اول)، بعد لیست هارد-کد فایل — تکراری‌ها با هویت user_phone رد
+ *  می‌شوند؛ رأس لیست همان کوکیِ تازه‌ایی است که در مودال چسبانده شده. */
+function mergeCookieLists(saved: string[], hardcoded: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const c of [...saved, ...hardcoded]) {
+    const id = cookieIdentity(c);
+    if (!c || seen.has(id)) continue;
+    seen.add(id);
+    out.push(c);
+  }
+  return out;
+}
+
 /** برچسب روز برای فیلتر لیست «در انتظار ایمپورت» — N=0 امروز، ۱ دیروز، … */
 function dayLabelFa(days: number): string {
   if (days === 0) return 'امروز';
@@ -203,6 +235,13 @@ function pageNumbers(current: number, pages: number): (number | '…')[] {
     prev = n;
   }
   return out;
+}
+
+/** تب شروع مودال (۲۷-۱۲): خطای کوکی/سهمیه → «کوکی باسکول» — کوکی تازه
+ * می‌خواهد و با همان کار دوباره امتحان می‌شود؛ خطای رکوردی (کد ۳: شماره‌ای
+ * نشان نمی‌دهد و…) → «ورود دستی شماره» — کوکی عوضش نمی‌دهد */
+function dialogTabFor(err: unknown): 'cookie' | 'manual' {
+  return phoneFetchErrorClass(err) === 'other' ? 'manual' : 'cookie';
 }
 
 type RunStatus = 'idle' | 'running' | 'pausing' | 'done' | 'stopped' | 'error';
@@ -270,6 +309,9 @@ export function UpdateManager() {
     mode: 'phone' | 'import';
     user: PendingImportUser | null;
     reason?: string;
+    /** تب شروع مودال (۲۷-۱۲): خطای کوکی/سهمیه → 'cookie' (پیش‌فرض) ؛
+     *  خطای رکوردی (کد ۳ و مانندش) → 'manual' */
+    tab?: 'cookie' | 'manual';
   }>({ open: false, mode: 'phone', user: null });
 
   // ── وضعیت پاس ──
@@ -366,12 +408,15 @@ export function UpdateManager() {
         });
         return;
       }
-      if (!cookies.length) return; // بک‌اند/شبکه در دسترس نبود — چیپ «بدون کوکی» می‌ماند
-      cookieListRef.current = cookies;
-      setCookieList(cookies);
-      const idx = Math.min(loadActiveCookieIdx(), cookies.length - 1);
-      activeCookieIdxRef.current = idx;
-      setActiveCookieIdx(idx);
+      // (۲۷-۱۲) کوکی‌های ذخیره‌شده از مودال قبل از لیست هارد-کد
+      // می‌آیند — رأس لیست تازه‌ترین کوکی ذخیره‌شده است
+      const merged = mergeCookieLists(loadSavedCookies(), cookies);
+      if (!merged.length) return; // بک‌اند/شبکه در دسترس نبود و کوکی ذخیره‌شده‌ای هم نیست
+
+      cookieListRef.current = merged;
+      setCookieList(merged);
+      activeCookieIdxRef.current = 0;
+      setActiveCookieIdx(0);
     })();
     return () => {
       alive = false;
@@ -384,10 +429,13 @@ export function UpdateManager() {
   // موبایل» اول لیست تازهٔ فایلِ سرور را می‌گیرد؛ بی‌صدا (بدون UI) ──
   const refreshCookieList = useCallback(async () => {
     const { cookies } = await fetchBascolCookies();
-    if (!cookies.length) return; // نشست منقضی/شبکه — همان لیست فعلی می‌ماند
-    cookieListRef.current = cookies;
-    setCookieList(cookies);
-    const idx = Math.min(Math.max(0, activeCookieIdxRef.current), cookies.length - 1);
+    // (۲۷-۱۲) کوکی‌های ذخیره‌شده از مودال قبل می‌آیند — رأس لیست
+    // تازه‌ترین کوکیِ پیست‌شده است؛ بدون هیچ کوکی همه چیز بنابط می‌ماند
+    const merged = mergeCookieLists(loadSavedCookies(), cookies);
+    if (!merged.length) return;
+    cookieListRef.current = merged;
+    setCookieList(merged);
+    const idx = Math.min(Math.max(0, activeCookieIdxRef.current), merged.length - 1);
     activeCookieIdxRef.current = idx;
     setActiveCookieIdx(idx);
   }, []);
@@ -871,11 +919,12 @@ export function UpdateManager() {
           description: `${res.phone} — روی رکوردش در دیتابیس ذخیره شد؛ دکمهٔ ایمپورت دیگر سهمیه نمی‌سوزاند`,
         });
       } catch (err) {
-        // (۲۴-۱۱ — خواستهٔ مالک، «به هر دلیل»): گرفتن خودکار نشد → مودال ورود
-        // دستی شماره؛ مسیر رفع کوکی هم داخل همان مودال دکمهٔ جداگانه دارد
+        // (۲۴-۱۱ + ۲۷-۱۲): گرفتن خودکار نشد → مودال باز می‌شود؛ خطای
+        // کوکی/سهمیه → تب «کوکی باسکول» (کوکی بچسبانید، ذخیره و خودکار
+        // دوباره گرفته می‌شود)؛ خطای رکوردی → تب «ورود دستی شماره»
         const msg = err instanceof Error ? err.message : 'خطای نامشخص';
         setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'idle' } }));
-        setManualPhone({ open: true, mode: 'phone', user: u, reason: msg });
+        setManualPhone({ open: true, mode: 'phone', user: u, reason: msg, tab: dialogTabFor(err) });
       }
     },
     [armPhoneGate, patchPendingPhone, refreshCookieList, toast],
@@ -903,12 +952,12 @@ export function UpdateManager() {
             patchPendingPhone(u.bUserId, res.phone, new Date().toISOString());
             phone = res.phone;
           } catch (err) {
-            // (۲۴-۱۱ — خواستهٔ مالک، «به هر دلیل»): گرفتن خودکار نشد → مودال
-            // ورود دستی؛ بعد از ثبت، شماره در دیتابیس ذخیره و ایمپورت
-            // بلافاصله شروع می‌شود
+            // (۲۴-۱۱ + ۲۷-۱۲): گرفتن خودکار نشد → مودال؛ خطای کوکی/سهمیه →
+            // تب «کوکی باسکول» (ذخیره + تلاش دوباره + ادامهٔ ایمپورت خودکار)؛
+            // خطای رکوردی → تب «ورود دستی شماره»
             const msg = err instanceof Error ? err.message : 'خطای نامشخص';
             setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'idle' } }));
-            setManualPhone({ open: true, mode: 'import', user: u, reason: msg });
+            setManualPhone({ open: true, mode: 'import', user: u, reason: msg, tab: dialogTabFor(err) });
             return;
           }
         }
@@ -954,6 +1003,58 @@ export function UpdateManager() {
       }
     },
     [patchPendingPhone, pollJob, startImport, toast],
+  );
+
+  // ── (۲۷-۱۲ — خواستهٔ مالک) کوکیِ چسبانده‌شده از مودال: ذخیرهٔ ماندگار
+  //  (سمت سرور + همین مرورگر) و همان کاربرِ مانده بلافاصله با کوکی تازه
+  //  گرفته می‌شود؛ برای همهٔ شماره‌های بعدی هم همین کوکی (رأس لیست) استفاده
+  //  می‌شود ──
+  const submitModalCookie = useCallback(
+    async (u: PendingImportUser, pasted: string, mode: 'phone' | 'import') => {
+      // ۱) ذخیره در بک‌اند — پاک‌سازی + ران‌تایم + مخزن ماندگار + .env
+      const res = await updateApi.setPascalCookie({ adminPhone: ADMIN_PHONE, cookie: pasted });
+      // ۲) ماندگار در همین مرورگر + رأس لیست ترکیبی — تازه‌ترین اول
+      rememberSavedCookie(res.cookie);
+      const merged = mergeCookieLists(loadSavedCookies(), cookieListRef.current);
+      cookieListRef.current = merged;
+      setCookieList(merged);
+      activeCookieIdxRef.current = 0;
+      setActiveCookieIdx(0);
+      if (res.budget) setBudget(res.budget);
+
+      // ۳) همان کاربر با کوکی تازه — تلاش دوبارهٔ خودکار
+      setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'phone' } }));
+      armPhoneGate();
+      const fres = await updateApi.fetchPhone({
+        adminPhone: ADMIN_PHONE,
+        sId: u.bUserId,
+        pId: u.sampleProductId,
+        bUserName: u.bUserName,
+        cookie: res.cookie,
+      });
+      setBudget(fres.budget);
+      patchPendingPhone(u.bUserId, fres.phone, new Date().toISOString());
+
+      // ۴) حالت ایمپورت — بلافاصله ایمپورت کامل هم شروع می‌شود
+      if (mode === 'import') {
+        setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'importing', jobId: '' } }));
+        const jobId = await startImport(u.bUserName, fres.phone);
+        pollJob(jobId);
+        setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'importing', jobId } }));
+        toast({
+          title: `موبایل @${u.bUserName} با کوکی تازه گرفته شد — ایمپورت شروع شد`,
+          description: `${fres.phone} — کوکی ماندگار ذخیره شد و برای شماره‌های بعدی همین استفاده می‌شود`,
+        });
+      } else {
+        setUserStates((s) => ({ ...s, [u.bUserId]: { kind: 'idle' } }));
+        toast({
+          title: `موبایل @${u.bUserName} با کوکی تازه گرفته شد`,
+          description: `${fres.phone} — روی رکوردش ذخیره شد؛ کوکی ماندگار شد و برای شماره‌های بعدی همین استفاده می‌شود`,
+        });
+      }
+      void loadPending({ silent: true });
+    },
+    [armPhoneGate, loadPending, patchPendingPhone, pollJob, startImport, toast],
   );
 
   // وقتی جاب تمام شد، وضعیت کاربر مربوط را به‌روز کن و از لیست خارجش کن
@@ -1212,7 +1313,7 @@ export function UpdateManager() {
                 وارد باندل مرورگر نشود. */}
             <span
               className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] text-muted-foreground"
-              title={`کوکی‌های باسکول هارد-کد در فایل src/lib/importer/bascol-cookies.json${cookieList.length ? ` — ${toFa(cookieList.length)} کوکی؛ فعالِ امروز: کوکی ${toFa(Math.min(activeCookieIdx + 1, cookieList.length))} (هر کوکی روزی ۳۰ شماره)` : ' — خالی است یا هنوز از سرور نیامده؛ گرفتن موبایل کار نمی‌کند تا کوکی اضافه کنید'}`}
+              title={`کوکی‌های باسکول — تازه‌ترینِ ذخیره‌شده از مودال + هارد-کد در فایل src/lib/importer/bascol-cookies.json${cookieList.length ? ` — ${toFa(cookieList.length)} کوکی؛ فعال: تازه‌ترین (هر کوکی روزی ۳۰ شماره)` : ' — هنوز کوکی‌ای نیست؛ با اولین «گرفتن موبایل» مودالِ چسباندن کوکی باز می‌شود'}`}
             >
               <Globe size={12} />
               {cookieList.length
@@ -1489,11 +1590,11 @@ export function UpdateManager() {
           کاربر، آگهی‌ها، تصاویر، کامنت‌ها) — قدیمی‌ترین اول؛ با توقف/ادامه کنترل می‌شود و کاربر ایمپورت‌شده از
           این لیست خارج می‌شود. «گرفتن موبایل» هر ردیف فقط شمارهٔ همان کاربر را می‌گیرد و ذخیره می‌کند. «ایمپورت»
           هر ردیف اول رکورد را نگاه می‌کند: موبایل داشته باشد مستقیم ایمپورت کامل شروع می‌شود؛ نداشته باشد اول
-          موبایل گرفته و ذخیره می‌شود و بلافاصله ایمپورت کامل انجام می‌شود. اگر گرفتن خودکار شماره به هر دلیل
-          نشد (کوکی/سهمیه/قفل و…)، مودال «ورود دستی شماره» باز می‌شود — شماره را از پروفایل باسکول خودتان بگیرید
-          و وارد کنید؛ اول در دیتابیس ذخیره می‌شود و بعد بلافاصله ایمپورت شروع می‌شود (بدون مصرف سهمیهٔ کوکی).
-          کوکی‌های باسکول هارد-کد هستند: فایل src/lib/importer/bascol-cookies.json — کوکی جدید یا جایگزینیِ کوکی
-          مرده فقط با ویرایش همان فایل است (در dev خودکار فوری اعمال می‌شود).
+          موبایل گرفته و ذخیره می‌شود و بلافاصله ایمپورت کامل انجام می‌شود. اگر گرفتن خودکار شماره به دلیل
+          کوکی/سهمیه نشد، مودال باز می‌شود و «کوکی باسکول» می‌گیرد: کوکی را بچسبانید، ماندگار ذخیره می‌شود،
+          همین کاربر بلافاصله با آن گرفته می‌شود و برای همهٔ شماره‌های بعدی همین کوکی استفاده می‌شود (تا وقتی
+          کار کند مودال دوباره باز نمی‌شود)؛ ورود دستی شماره فقط برای خطاهایی که با کوکی درست نمی‌شوند سرِ تب
+          دوم است. کوکی‌های هارد-کد فایل src/lib/importer/bascol-cookies.json پشتیبانِ گرفتن گروهی‌اند.
         </p>
       </section>
 
@@ -1509,8 +1610,10 @@ export function UpdateManager() {
         mode={manualPhone.mode}
         user={manualPhone.user}
         reason={manualPhone.reason}
+        initialTab={manualPhone.tab}
         onOpenChange={(o) => setManualPhone((d) => ({ ...d, open: o }))}
         onSubmit={(u, phone) => submitManualPhone(u, phone, manualPhone.mode)}
+        onSubmitCookie={(u, cookie, mode) => submitModalCookie(u, cookie, mode)}
       />
 
       {/* مودال تعویض IP (۱-۱۲) — قبل از کوکی بعدی؛ گرفتن گروهی تا تایید مالک نگه داشته می‌شود */}
@@ -1526,18 +1629,16 @@ function totalsLabel(bs: BatchRow[]) {
   return t;
 }
 
-// ═══════════════════ مودال «ورود دستی شمارهٔ موبایل» (۲۴-۱۱) ═══════════════════
+// ═══════════════════ مودال «کوکی باسکول / ورود دستی شماره» (۲۴-۱۱ + ۲۷-۱۲) ═══════════════════
 
 /**
- * خواستهٔ مالک: «برای ایمپورت دیتای کاربران منتظر ایمپورت، به هر دلیل اگر
- * در رکورد کاربر شمارهٔ موبایلش نبود و با کد هم نتونستی شماره رو بگیری،
- * مودال باز کن و بگو شمارهٔ موبایل رو وارد کن؛ بعد من دستی از باسکول
- * می‌گیرم و وارد می‌کنم؛ بعد تو اول شماره رو اینزت کن توی دیتابیس و بعد
- * بلافاصله شروع کن به ایمپورت».
- *
- * • reason = همان خطای گرفتن خودکار (خواندنش لازم نیست — فقط برای مرور)
- * • mode=import → دکمهٔ «ذخیره و شروع ایمپورت»؛ mode=phone → «ذخیره شماره»
- * • شماره اول در دیتابیس (رکورد انتظار) ذخیره می‌شود بعد ایمپورت شروع
+ * (۲۷-۱۲ — خواستهٔ مالک) گرفتن خودکار شماره نشد → این مودال باز می‌شود و
+ * «کوکی باسکول» می‌خواهد، نه شمارهٔ دستی: کوکی را در کادر بچسبانید →
+ * ماندگار ذخیره می‌شود (سمت سرور + همین مرورگر) → همان کاربر بلافاصله با
+ * کوکی تازه گرفته می‌شود → برای همهٔ شماره‌های بعدی همین کوکی استفاده
+ * می‌شود تا وقتی کار کند؛ هر شخصی می‌تواند کوکیِ باسکولِ خودش را بدهد.
+ * ورود دستی شماره فقط برای خطاهایی که با کوکی درست نمی‌شوند (مثل «کد ۳:
+ * پاسکول برای این فروشنده شماره‌ای نشان نمی‌دهد») سرِ تب دوم مانده است.
  */
 function ManualPhoneDialog({
   open,
@@ -1545,43 +1646,75 @@ function ManualPhoneDialog({
   mode,
   user,
   reason,
+  initialTab,
   onSubmit,
+  onSubmitCookie,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  /** import = بعد از ذخیره بلافاصله ایمپورت شروع می‌شود؛ phone = فقط ذخیره */
+  /** import = بعد از گرفتن شماره بلافاصله ایمپورت شروع می‌شود؛ phone = فقط ذخیره */
   mode: 'phone' | 'import';
   user: PendingImportUser | null;
   /** پیام خطای گرفتن خودکار که مودال را باز کرد */
   reason?: string;
-  /** ثبت شماره — resolve یعنی موفق (مودال بسته می‌شود)؛ reject داخل مودال نمایش داده می‌شود */
+  /** تب شروع — خطای کوکی/سهمیه: 'cookie' (پیش‌فرض)؛ خطای رکوردی: 'manual' */
+  initialTab?: 'cookie' | 'manual';
+  /** ثبت شمارهٔ دستی (تب دوم) */
   onSubmit: (user: PendingImportUser, phone: string) => Promise<void>;
+  /** ذخیرهٔ کوکی + تلاش دوبارهٔ خودکار (تب اول) */
+  onSubmitCookie: (user: PendingImportUser, cookie: string, mode: 'phone' | 'import') => Promise<void>;
 }) {
+  const [tab, setTab] = useState<'cookie' | 'manual'>(initialTab ?? 'cookie');
   const [text, setText] = useState('');
+  const [cookieText, setCookieText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // با هر بار باز شدن، کادر تمیز شروع می‌کند
+  // با هر بار باز شدن، کادرها تمیز شروع می‌کنند
   useEffect(() => {
     if (open) {
+      setTab(initialTab ?? 'cookie');
       setText('');
+      setCookieText('');
       setError(null);
       setBusy(false);
     }
-  }, [open]);
+  }, [open, initialTab]);
 
-  /** نرمال‌سازی ورودی: ارقام فارسی/عربی → لاتین؛ فقط ۱۱رقمیِ ۰۹… */
+  /** نرمال‌سازی ورودی شماره: ارقام فارسی/عربی → لاتین؛ فقط ۱۱رقمیِ ۰۹… */
   const normalizeInput = (raw: string): string | null => {
-    const s = raw
+    const n = raw
       .replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) & 0xf))
       .replace(/[\s\-()]/g, '');
-    if (/^0098/.test(s)) return `0${s.slice(4)}`.length === 11 ? `0${s.slice(4)}` : null;
-    if (/^98(9\d{9})$/.test(s)) return `0${s.slice(2)}`;
-    if (/^9\d{9}$/.test(s)) return `0${s}`;
-    return /^09\d{9}$/.test(s) ? s : null;
+    if (/^0098/.test(n)) return `0${n.slice(4)}`.length === 11 ? `0${n.slice(4)}` : null;
+    if (/^98(9\d{9})$/.test(n)) return `0${n.slice(2)}`;
+    if (/^9\d{9}$/.test(n)) return `0${n}`;
+    return /^09\d{9}$/.test(n) ? n : null;
   };
 
-  const save = async () => {
+  /** ذخیرهٔ کوکی + تلاش دوبارهٔ خودکار — خطا داخل مودال می‌ماند و دوباره می‌شود چسباند */
+  const saveCookie = async () => {
+    if (!user || busy) return;
+    const pasted = cookieText.trim();
+    if (!pasted) {
+      setError('کوکی را در کادر بچسبانید — کل هدر cookie مرورگرِ لاگین‌شدهٔ باسکول');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await onSubmitCookie(user, pasted, mode);
+      // موفق — والد وضعیت ردیف/ایمپورت را به‌روز می‌کند
+      onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ذخیرهٔ کوکی ناموفق بود');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** ثبت شمارهٔ دستی (تب دوم) */
+  const savePhone = async () => {
     if (!user || busy) return;
     setError(null);
     const phone = normalizeInput(text.trim());
@@ -1592,7 +1725,6 @@ function ManualPhoneDialog({
     setBusy(true);
     try {
       await onSubmit(user, phone);
-      // موفق — والد خودش مودال را می‌بندد/وضعیت ردیف را به‌روز می‌کند
       onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ثبت شماره ناموفق بود');
@@ -1607,64 +1739,123 @@ function ManualPhoneDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Phone size={17} className="text-primary" />
-            ورود دستی شمارهٔ موبایل
+            گرفتن شمارهٔ فروشنده
             {user && <span dir="ltr" className="font-bold">@{user.bUserName}</span>}
           </DialogTitle>
           <DialogDescription asChild>
             <div className="space-y-3 text-right">
               {reason && (
                 <p className="rounded-md border border-red-200 bg-red-50 p-2.5 text-[11px] leading-5 text-red-700">
-                  گرفتن خودکار نشد: {reason.slice(0, 220)}
-                  {reason.length > 220 ? '…' : ''}
+                  گرفتن خودکار نشد: {reason.slice(0, 420)}
+                  {reason.length > 420 ? '…' : ''}
                 </p>
               )}
-              <div className="rounded-md border bg-secondary/40 p-3 text-[11px] leading-6 text-muted-foreground">
-                <b className="text-foreground">شماره را این‌طور بگیرید:</b>
-                <br />
-                در باسکول پروفایل همین فروشنده را باز کنید (@
-                <span dir="ltr">{user?.bUserName ?? ''}</span>) → دکمهٔ «نمایش شمارهٔ تماس» را بزنید →
-                شماره را کپی و همین‌جا وارد کنید.
-                <br />
-                ثبت شماره <b className="text-foreground">سهمیهٔ ۳۰تایی کوکی را مصرف نمی‌کند</b> و
-                {mode === 'import' ? (
-                  <>
-                    {' '}
-                    بعد از ذخیره در دیتابیس، <b className="text-foreground">ایمپورت کامل بلافاصله شروع می‌شود</b>
-                  </>
-                ) : (
-                  ' روی رکورد ذخیره می‌شود'
-                )}
-                .
-                <br />
-                اگر خطا از کوکیِ مرده بود، در فایل src/lib/importer/bascol-cookies.json جایگزینش کنید — UI دیگری برای کوکی نیست.
+
+              {/* تب‌ها — کوکی اول (مسیر اصلی)، ورود دستی دوم */}
+              <div className="flex gap-1 rounded-lg bg-secondary/60 p-1">
+                <button
+                  type="button"
+                  onClick={() => setTab('cookie')}
+                  disabled={busy}
+                  className={cn(
+                    'flex-1 rounded-md px-2 py-1.5 text-[12px] font-bold',
+                    tab === 'cookie' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground',
+                  )}
+                >
+                  کوکی باسکول
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('manual')}
+                  disabled={busy}
+                  className={cn(
+                    'flex-1 rounded-md px-2 py-1.5 text-[12px] font-bold',
+                    tab === 'manual' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground',
+                  )}
+                >
+                  ورود دستی شماره
+                </button>
               </div>
-              <Input
-                dir="ltr"
-                inputMode="numeric"
-                placeholder="09123456789"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void save();
-                }}
-                disabled={busy}
-                className="h-10 text-left font-bold tracking-wider"
-                autoFocus
-              />
-              {error && (
-                <p className="flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 p-2 text-[11px] leading-5 text-red-700">
-                  <CircleAlert size={13} className="shrink-0" />
-                  {error}
-                </p>
+
+              {tab === 'cookie' ? (
+                <div className="space-y-2.5">
+                  <p className="rounded-md border bg-secondary/40 p-3 text-[11px] leading-6 text-muted-foreground">
+                    در باسکول لاگین باشید → <b className="text-foreground">F12 → Network</b> → روی هر درخواستی کلیک
+                    کنید → در Request Headers کل مقدار <b className="text-foreground">cookie</b> را کپی و همین‌جا
+                    بچسبانید.
+                    <br />
+                    کوکی <b className="text-foreground">ماندگار ذخیره می‌شود</b>، همین کاربر بلافاصله با آن گرفته
+                    می‌شود و برای همهٔ شماره‌های بعدی همین کوکی استفاده می‌شود — تا وقتی کار کند، این مودال دیگر باز
+                    نمی‌شود.
+                  </p>
+                  <Textarea
+                    dir="ltr"
+                    rows={4}
+                    placeholder="user_phone=…; user_password=…; laravel_session=…"
+                    value={cookieText}
+                    onChange={(e) => setCookieText(e.target.value)}
+                    disabled={busy}
+                    className="text-left font-mono text-[11px]"
+                    autoFocus
+                  />
+                  {error && (
+                    <p className="flex items-start gap-1.5 rounded-md border border-red-200 bg-red-50 p-2 text-[11px] leading-5 text-red-700">
+                      <CircleAlert size={13} className="mt-0.5 shrink-0" />
+                      {error}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <p className="rounded-md border bg-secondary/40 p-3 text-[11px] leading-6 text-muted-foreground">
+                    اگر شمارهٔ فروشنده را از جای دیگری دارید، همین‌جا وارد کنید —{' '}
+                    <b className="text-foreground">سهمیهٔ کوکی مصرف نمی‌شود</b> و
+                    {mode === 'import' ? (
+                      <>
+                        {' '}
+                        بعد از ذخیره در دیتابیس، <b className="text-foreground">ایمپورت کامل بلافاصله شروع می‌شود</b>
+                      </>
+                    ) : (
+                      ' روی رکورد ذخیره می‌شود'
+                    )}
+                    .
+                  </p>
+                  <Input
+                    dir="ltr"
+                    inputMode="numeric"
+                    placeholder="09123456789"
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void savePhone();
+                    }}
+                    disabled={busy}
+                    className="h-10 text-left font-bold tracking-wider"
+                    autoFocus
+                  />
+                  {error && (
+                    <p className="flex items-start gap-1.5 rounded-md border border-red-200 bg-red-50 p-2 text-[11px] leading-5 text-red-700">
+                      <CircleAlert size={13} className="mt-0.5 shrink-0" />
+                      {error}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2">
-          <Button onClick={() => void save()} disabled={busy || !text.trim()} className="gap-2">
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-            {mode === 'import' ? 'ذخیره و شروع ایمپورت' : 'ذخیره شماره'}
-          </Button>
+          {tab === 'cookie' ? (
+            <Button onClick={() => void saveCookie()} disabled={busy || !cookieText.trim()} className="gap-2">
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+              {mode === 'import' ? 'ذخیره کوکی، گرفتن شماره و شروع ایمپورت' : 'ذخیره کوکی و گرفتن شماره'}
+            </Button>
+          ) : (
+            <Button onClick={() => void savePhone()} disabled={busy || !text.trim()} className="gap-2">
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+              {mode === 'import' ? 'ذخیره و شروع ایمپورت' : 'ذخیره شماره'}
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             بستن
           </Button>
