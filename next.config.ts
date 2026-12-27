@@ -45,6 +45,8 @@ function imageRemotePatterns(): RemotePattern[] {
   const patterns: RemotePattern[] = [
     { protocol: "https", hostname: "daymatfilles.s3.ir-thr-at1.arvanstorage.ir" },
     { protocol: "https", hostname: "product-thumbnails.s3.ir-thr-at1.arvanstorage.ir" },
+    // (۲۷-۱۲) باکت جدید imach — حساب آروان تازه؛ همهٔ تصاویر آپلودی از این‌جا سرو می‌شوند
+    { protocol: "https", hostname: "imach.s3.ir-central1.arvanstorage.ir" },
     // بک‌اند لوکال — پروفایل local (پورت آزاد تا با تغییر PORT بک‌اند هم کار کند)
     { protocol: "http", hostname: "localhost" },
     { protocol: "http", hostname: "127.0.0.1" },
