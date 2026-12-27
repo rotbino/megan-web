@@ -46,7 +46,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { stockFa, toFa, priceFa, descToText } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { getCategoryTreeSSR, getRelatedProductsSSR } from '@/lib/mock/api';
+import { getCategoryTreeSSR, getRelatedProductsSSR, slimRelatedForSeed } from '@/lib/mock/api';
 import { findCategoryPath } from '@/lib/categories';
 import { apiBase, joinUrl, serverPost } from '@/lib/api/client';
 import { chainAttrs, chainOf, type CatalogV2Tree } from '@/lib/catalog-v2';
@@ -175,10 +175,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  *  «شل» صفحه را بلاک نمی‌کند؛ داخل Suspense بعد از مشخصات کالا استریم می‌شود
  *  و همچنان سرور-رندر و داخل HTML می‌ماند (سئو حفظ شد). صفحات بعد در کلاینت
  *  با اسکرول/دکمهٔ «نمایش بیشتر» (خواستهٔ مالک ۱۶-۱۱) — pageSize باید با
- *  PAGE_SIZE کامپوننت (۲۰) یکی باشد؛ کش ۶۰s هم‌گام خود صفحه */
+ *  PAGE_SIZE کامپوننت (۲۰) یکی باشد؛ کش ۶۰s هم‌گام خود صفحه
+ *  (۲۸-۱۲) اول صفحه فقط ۱۲ آیتمِ «لاغر» (بدون description/عکس‌های دوم+)
+ *  در HTML می‌نشیند — جزئیاتِ خودِ کالا بدون رقیب نمایش داده می‌شود و
+ *  مشابه‌ها سبک‌اند؛ صفحه‌های بعد کامل از API می‌آیند. */
 async function SimilarSection({ product, basePath }: { product: Product; basePath: string }) {
-  const relatedPage1 = await getRelatedProductsSSR(product, 1, 20, 60);
-  return <SimilarProducts product={product} basePath={basePath} initialData={relatedPage1} />;
+  const relatedPage1 = await getRelatedProductsSSR(product, 1, 12, 60);
+  const slim =
+    relatedPage1 && { ...relatedPage1, items: relatedPage1.items.map(slimRelatedForSeed) };
+  return <SimilarProducts product={product} basePath={basePath} initialData={slim} />;
 }
 
 export default async function ProductViewPage({ params }: Props) {

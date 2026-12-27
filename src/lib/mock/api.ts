@@ -258,6 +258,22 @@ export async function getRelatedProductsSSR(
   }
 }
 
+/** (۲۸-۱۲) آیتم «لاغر» برای initialData مشابه‌ها در HTML اولیه — هدف صفحهٔ
+ *  جزئیات: کارت فقط عکس اول (thumb ۴۰۰px) + productName/قیمت/موجودی/شهر/
+ *  فروشنده و URL می‌خواند (productViewUrl: id/slug/v2Path/v2LeafName/دسته‌ها)؛
+ *  description و بقیهٔ عکس‌های هر آیتم حذف می‌شوند (~۵۰۰بایت/آیتم، ۲۰ آیتم ≈
+ *  ۱۰KB در هر صفحهٔ جزئیات). عکس اول می‌ماند تا کارت SSR پُر رندر شود (سئو
+ *  تصویری + تجربهٔ اول). دادهٔ ناقص مشکلی ندارد: فetchهای بعدی کلاینت کامل‌اند. */
+export function slimRelatedForSeed(p: Product): Product {
+  return {
+    ...p,
+    description: '',
+    photos: p.photos.slice(0, 1),
+    photoThumbs: (p.photoThumbs ?? p.photos).slice(0, 1),
+    features: [],
+  } as Product;
+}
+
 /** آگهی‌های دیگر همان فروشنده — ریل افقی صفحهٔ محصول */
 export async function getSellerProducts(
   userName: string,

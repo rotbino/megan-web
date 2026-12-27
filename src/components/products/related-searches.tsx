@@ -39,8 +39,11 @@ export async function RelatedSearches({
   try {
     const universe = await getSearchUniverse();
     const links = await getLandingLinks(universe, subCategoryName, cityName);
-    categoryLinks = links.cityLinks;
-    varietyLinks = links.varietyLinks;
+    // (۲۸-۱۲) سقف لینک‌ها — صفحهٔ جزئیات هدفش «جزئیات کالا» است؛ ۶۰+ لینکِ
+    // شهری ~۲۰KB به HTML هر صفحهٔ جزئیات اضافه می‌کرد و گوگل به اندازهٔ
+    // ۲۰-۳۰ لینک داخلی باکیفیت سیگنال کافی می‌گیرد (بقیه از صفحات فهرست)
+    categoryLinks = links.cityLinks.slice(0, 20);
+    varietyLinks = links.varietyLinks.slice(0, 4);
   } catch {
     // بک‌اند در دسترس نیست — گروه دوم حذف می‌شود، بقیه می‌مانند
   }

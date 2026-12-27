@@ -20,8 +20,12 @@ export function LatestProducts() {
     >
       <div className="mb-3 flex h-10 items-center justify-between nav-desktop:mb-4">
         <h2 id="latest-products" className="text-base font-medium leading-7 nav-desktop:text-xl">جدیدترین محصولات</h2>
+        {/* (۲۸-۱۲ خواستهٔ مالک) «مشاهده همه» با سورت جدیدترین می‌رود —
+            خود ردیف هم جدیدترین‌هاست؛ صفحهٔ /product-list با ?sort=newest
+            باز می‌شود و UrlFilterSeed سورت را اعمال می‌کند (اندازهٔ سرد هم
+            جدیدترین‌هاست؛ ورود از دسته‌ها همچنان «مرتبط‌ترین» می‌ماند) */}
         <Link
-          href="/product-list"
+          href="/product-list?sort=newest"
           className="inline-flex h-10 items-center gap-2 rounded-md px-2 text-sm font-medium text-primary transition-colors hover:bg-secondary"
         >
           مشاهده همه
