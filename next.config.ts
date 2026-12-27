@@ -219,7 +219,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
-        source: "/logo-:rest*.svg",
+        source: "/logo-:rest(.*).svg",
         headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
       },
       {
