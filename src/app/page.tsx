@@ -66,7 +66,8 @@ export default function HomePage() {
           contactPoint: {
             '@type': 'ContactPoint',
             contactType: 'customer support',
-            email: 'support@imach.ir',
+            // (۲۸-۱۲ خواستهٔ مالک) ایمیل حذف شد؛ فقط دو شمارهٔ پشتیبانی
+            telephone: ['08134339099', '09196421264'],
             availableLanguage: ['fa'],
           },
         }}

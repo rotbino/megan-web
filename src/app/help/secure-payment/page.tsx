@@ -100,9 +100,11 @@ export default function SecurePaymentGuidePage() {
           ))}
         </ul>
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/60 p-4">
-          <p className="flex items-center gap-2 text-xs font-bold">
+          <p className="flex flex-wrap items-center gap-2 text-xs font-bold">
             <Phone size={15} className="text-primary" /> شماره تماس واحد پشتیبانی:
-            <a href="tel:02191091419" dir="ltr" className="text-primary">021-91091419</a>
+            <a href="tel:08134339099" dir="ltr" className="text-primary">08134339099</a>
+            <span className="text-muted-foreground" aria-hidden>—</span>
+            <a href="tel:09196421264" dir="ltr" className="text-primary">09196421264</a>
           </p>
           <p className="text-[11px] text-muted-foreground">ساعت پاسخ‌گویی: ۸ صبح الی ۴ عصر روزهای کاری</p>
         </div>

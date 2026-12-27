@@ -79,9 +79,14 @@ export function Footer() {
           <p className="max-w-xs text-xs leading-6 text-muted-foreground">
             آیمچ، بازار عمده خرید و فروش عمده کالا در ایران؛ فضایی برای دسترسی مستقیم به تولیدکنندگان و عرضه‌کنندگان انواع کالای ایرانی.
           </p>
+          {/* (۲۸-۱۲ خواستهٔ مالک) فقط دو شمارهٔ پشتیبانی — شمارهٔ قبلی ۰۲۱ و ایمیل حذف شد */}
           <div className="space-y-1.5 text-xs text-muted-foreground">
-            <p className="flex items-center gap-2"><Phone size={13} className="text-primary" /> ۰۲۱-۹۱۰۹۱۴۱۹</p>
-            <p className="flex items-center gap-2"><Mail size={13} className="text-primary" /> support@imach.ir</p>
+            <a href="tel:08134339099" dir="ltr" className="flex items-center gap-2 transition-colors hover:text-primary">
+              <Phone size={13} className="text-primary" /> 08134339099
+            </a>
+            <a href="tel:09196421264" dir="ltr" className="flex items-center gap-2 transition-colors hover:text-primary">
+              <Phone size={13} className="text-primary" /> 09196421264
+            </a>
           </div>
         </div>
         {footerCols.map((col) => (

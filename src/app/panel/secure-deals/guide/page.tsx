@@ -148,10 +148,14 @@ export default function SecureDealsGuidePage() {
       <PanelCard className="border-primary/25 bg-primary/5">
         <p className="text-sm font-bold text-primary">برای دریافت خدمات پرداخت امن و اطلاعات بیشتر با شماره تلفن واحد پشتیبانی آیمچ تماس بگیرید.</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
-          <span className="flex items-center gap-1.5 font-bold" dir="ltr">
+          <a href="tel:08134339099" className="flex items-center gap-1.5 font-bold" dir="ltr">
             <Phone size={14} className="shrink-0" />
-            021-91091419
-          </span>
+            08134339099
+          </a>
+          <a href="tel:09196421264" className="flex items-center gap-1.5 font-bold" dir="ltr">
+            <Phone size={14} className="shrink-0" />
+            09196421264
+          </a>
           <span className="text-muted-foreground">ساعت پاسخ گویی: ۸ صبح الی ۴ عصر روزهای کاری</span>
         </div>
         <Button size="sm" className="mt-4 rounded-md">
