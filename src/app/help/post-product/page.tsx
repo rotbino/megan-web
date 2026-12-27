@@ -139,11 +139,11 @@ export default function PostProductPage() {
       </section>
 
       <section className="space-y-3">
-        <SectionTitle>افزایش ظرفیت ثبت محصول</SectionTitle>
+        <SectionTitle>دیده‌شدن بیشتر با نردبان</SectionTitle>
         <ArticleP>
-          اگر ظرفیت ثبت محصول رایگان شما تمام شده باشد، باید برای خریداری و افزایش ظرفیت ثبت آگهی اقدام کنید. برای
-          افزایش ظرفیت، کیف پول خود را از پنل کاربری شارژ کنید؛ سپس می‌توانید با کسر از شارژ کیف پول، ظرفیت آگهی‌های
-          بیشتری ثبت کنید و برای دیده‌شدن بیشتر، از نردبان استفاده کنید.
+          ثبت آگهی در آیمچ نامحدود و همیشه رایگان است و هیچ سقفی ندارد. اگر آگهی شما به دیده‌شدن بیشتری نیاز دارد،
+          کیف پول خود را از پنل کاربری شارژ کنید و برای همان آگهی نردبان بگیرید تا در صدر نتایج قرار بگیرد؛
+          دارندگان بسته‌های اشتراک در هر ماه سهمیهٔ نردبان رایگان هم دارند.
         </ArticleP>
         <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-primary/25 bg-primary/5 p-5">
           <Button asChild size="sm" className="rounded-md">

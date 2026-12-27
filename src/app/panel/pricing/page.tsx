@@ -72,35 +72,32 @@ import {
   AIMCH_CARD_OWNER,
   FREE_PACKAGE,
   PAID_PLAN_FEATURES,
+  TIER_LABELS,
 } from '@/lib/mock/data';
 import { dateFa, priceFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { CampaignTier, MembershipPlan, MyPackage, MyPackageOrder, SalesCampaignInfo } from '@/lib/types';
 
-/** ردیف امکانات بسته رایگان — ✓ دارد یا ✗ ندارد (قابل مقایسه با پولی‌ها) */
+/** ردیف امکانات بسته رایگان (۲۸-۱۲) — ثبت آگهی/درخواست خرید نامحدود + آمار کامل
+ *  برای همه؛ فقط دسترسی به خریداران و نشان ویژه پولی است. */
 const FREE_ROWS: Array<{ label: string; included: boolean }> = [
-  { label: `ثبت تا ${toFa(FREE_PACKAGE.features.productCapacity)} محصول`, included: true },
-  { label: 'ثبت درخواست خرید (هر تعداد که خواستید)', included: true },
-  { label: 'انتشار آگهی در بازار آیمچ', included: true },
+  { label: 'ثبت آگهی نامحدود', included: true },
+  { label: 'ثبت درخواست خرید نامحدود', included: true },
+  { label: 'آمار کامل بازدید و تماس آگهی‌ها', included: true },
   { label: `تماس روزانه با تا ${toFa(FREE_PACKAGE.features.dailyCallLimit)} کاربر`, included: true },
+  { label: 'انتشار آگهی در بازار آیمچ', included: true },
   { label: 'دسترسی به شماره تماس خریداران', included: false },
-  { label: 'خریداران مرتب‌شده بر اساس تطابق با آگهی‌های شما', included: false },
-  { label: 'نشان فروشنده ویژه روی محصولات و پروفایل', included: false },
+  { label: 'نشان فروشنده ویژه', included: false },
 ];
 
-/** عنوان فارسی مدت بسته از pakageType */
-const planTitle = (t: number) => (t === 1 ? 'دو ماهه' : t === 2 ? 'شش ماهه' : 'یک‌ساله');
+/** نام سطح بسته از pakageType — ۲۸-۱۲: برنزی/نقره‌ای/طلایی */
+const planTitle = (t: number) => TIER_LABELS[t] ?? 'ویژه';
 
-/** ردیف‌های امکانات یک پلن — از ادمین؛ سهمیهٔ تماس روزانه همیشه دیده می‌شود
- *  حتی اگر ردیف‌های ادمین قدیمی باشند (خواستهٔ مالک ۱-۱۱)؛ نمایش حداکثر
- *  ۷ ردیف — خلاصه و مینیمال (خواستهٔ مالک ۹-۱۱، الگوی پاسکال)؛ اگر ردیف
- *  تماس میان ردیف‌های ادمین نباشد، جای خودش را در همان ۷ مورد نگه می‌دارد. */
+/** ردیف‌های امکانات یک پلن — از بک‌اند (ساختار از کد — ۲۸-۱۲)؛ fallback فقط
+ *  وقتی سرور خاموش باشد؛ سقف ۷ ردیف (قاعدهٔ مینیمال کارت قیمت). */
 function planFeatureRows(p: MembershipPlan): string[] {
   const features = p.features?.length ? [...p.features] : [...PAID_PLAN_FEATURES];
-  const hasCallRow = features.some((f) => f.startsWith('تماس روزانه'));
-  return hasCallRow
-    ? features.slice(0, 7)
-    : [...features.slice(0, 6), 'تماس روزانه با تا ۳۰ کاربر آیمچ'];
+  return features.slice(0, 7);
 }
 
 /** یک ردیف امکان — included=false فقط در کارت رایگان (مقایسه با پولی‌ها) */
@@ -439,6 +436,9 @@ function PlanCard({
         </span>
       )}
       <p className="text-center text-[15px] font-extrabold">اشتراک {p.title}</p>
+      <p className="mt-1 text-center text-[11px] text-muted-foreground">
+        {toFa(p.months)} ماه اعتبار
+      </p>
 
       {/* قیمت — قیمت نهایی درشت و خنثی؛ تخفیف فقط یک خط کوچک زیرش؛
           ارتفاع ثابت تا دکمه‌های همهٔ کارت‌های گرید هم‌تراز بمانند */}
@@ -502,6 +502,11 @@ function ActivePackageCard({ pkg, plan }: { pkg: MyPackage; plan?: MembershipPla
             </div>
             <p className="mt-1.5 text-lg font-extrabold sm:text-xl">
               اشتراک {pkg.planTitle ?? planTitle(pkg.pakageType)}
+              {plan && (
+                <span className="ms-2 text-[11px] font-normal text-muted-foreground">
+                  {toFa(plan.months)} ماهه
+                </span>
+              )}
             </p>
             <p className="mt-1 text-xs leading-6 text-muted-foreground">
               {pkg.expiresAt ? (
@@ -745,8 +750,7 @@ export default function PricingPage() {
               </div>
             </div>
             <div className="text-left text-[11px] leading-5 text-muted-foreground">
-              ثبت تا <b className="text-foreground">{toFa(FREE_PACKAGE.features.productCapacity)} محصول</b> — بدون
-              دسترسی به خریداران
+              ثبت <b className="text-foreground">نامحدود</b> آگهی و درخواست خرید — بدون دسترسی به شماره خریداران
               {!!myPackage?.pendingCount && (
                 <span className="mt-1 flex items-center gap-1 text-amber-600">
                   <Hourglass size={12} /> {toFa(myPackage.pendingCount)} فیش در انتظار بررسی
@@ -1016,7 +1020,7 @@ function PackageOrderRow({ o }: { o: MyPackageOrder }) {
         )}
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold">
-            اشتراک {o.months === 2 ? 'دو ماهه' : o.months === 6 ? 'شش ماهه' : o.months === 12 ? 'یک‌ساله' : `${toFa(o.months)} ماهه`}
+            اشتراک {o.months === 2 ? 'برنزی' : o.months === 6 ? 'نقره‌ای' : o.months === 12 ? 'طلایی' : `${toFa(o.months)} ماهه`}
             {o.method === 'zibal' && (
               <span className="ms-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold text-primary">
                 پرداخت آنلاین

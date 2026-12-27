@@ -1306,15 +1306,28 @@ export async function updateMyPrice(input: {
   return apiFetch('/products/updateMyPrice', input);
 }
 
-/** خرید نردبان ۱ تا ۴ ماه — کسر واقعی از کیف پول (خواسته مالک ۳۱-۱۰) */
+/** نردبان (۲۸-۱۲) — دو مسیر:
+ *  • useFreeQuota=true → مصرف سهمیهٔ نردبان رایگانِ بستهٔ اشتراک (۱ ماه، بدون کسر)
+ *  • پیش‌فرض → خرید ۱ تا ۴ ماه با کسر واقعی از کیف پول (خواسته مالک ۳۱-۱۰) */
 export async function ladderProduct(input: {
   productId: number;
   months?: number;
-}): Promise<{ productId: number; productName: string; months: number; expiresAt: string; balance: number }> {
-  return apiFetch<{ productId: number; productName: string; months: number; expiresAt: string; balance: number }>(
-    '/wallet/ladderProduct',
-    { productId: input.productId, months: input.months ?? 1 },
-  );
+  useFreeQuota?: boolean;
+}): Promise<{
+  productId: number;
+  productName: string;
+  months: number;
+  expiresAt: string;
+  balance: number;
+  /** true = سهمیهٔ رایگان بسته مصرف شد */
+  free?: boolean;
+  quotaLeft?: number;
+}> {
+  return apiFetch('/wallet/ladderProduct', {
+    productId: input.productId,
+    months: input.months ?? 1,
+    ...(input.useFreeQuota ? { useFreeQuota: true } : {}),
+  });
 }
 
 // ─── پیگیری‌ها — CRM کوچک آیمچ (خواسته مالک ۶-۱۱) ───────────────────────────
@@ -1970,14 +1983,24 @@ export async function getMembershipPlans(): Promise<{
   campaign: SalesCampaignInfo | null;
   cardNumber: string;
   cardOwner: string;
-  free: { productCapacity: number; canSeeBuyers: boolean; unlimitedBuyRequests: boolean };
+  free: {
+    productCapacity: number;
+    canSeeBuyers: boolean;
+    unlimitedBuyRequests: boolean;
+    dailyCallLimit: number;
+  };
 }> {
   const raw = await apiFetch<{
     plans: MembershipPlan[];
     campaign: SalesCampaignInfo | null;
     cardNumber: string;
     cardOwner: string;
-    free: { productCapacity: number; canSeeBuyers: boolean; unlimitedBuyRequests: boolean };
+    free: {
+      productCapacity: number;
+      canSeeBuyers: boolean;
+      unlimitedBuyRequests: boolean;
+      dailyCallLimit: number;
+    };
   }>('/packages/getPlans', {});
   // fallback — سرور خام بود؛ منبع UI محلی (بدون کمپین)
   return {

@@ -587,20 +587,6 @@ function MyProductsPageInner() {
         </div>
       )}
 
-      {/* ظرفیت ثبت — فقط بستهٔ رایگان (خواسته مالک ۲-۱۱ دور ۱۸): با بستهٔ
-          فعال ظرفیت نامحدود است و این کادر اصلاً نمایش داده نمی‌شود */}
-      {data.capacity !== -1 && (
-        <PanelCard className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">
-            ظرفیت ثبت محصول: <b className="font-num text-foreground">{toFa(data.items.filter((p) => p.status !== 'deleted').length)}</b> از{' '}
-            <span className="font-num">{toFa(data.capacity)}</span> آگهی بسته رایگان
-          </p>
-          <Button asChild size="sm" variant="outline" className="rounded-md text-xs">
-            <Link href="/panel/pricing">افزایش ظرفیت با بسته اشتراک</Link>
-          </Button>
-        </PanelCard>
-      )}
-
       {/* مودال نردبان — ۱ تا ۴ ماه، پرداخت واقعی از کیف پول (خواسته مالک ۳۱-۱۰)؛
           کامپوننت مشترک با صفحهٔ آمار (خواسته مالک ۳-۱۱) */}
       <LadderPayDialog product={ladderProduct} balance={balance} onClose={() => setLadderProduct(null)} />

@@ -25,6 +25,7 @@ import {
   Crown,
   Layers,
   Loader2,
+  Lock,
   Megaphone,
   Pencil,
   Plus,
@@ -35,19 +36,18 @@ import {
 } from 'lucide-react';
 import {
   deleteAdminCampaign,
-  deleteAdminPlan,
   fetchAdminCampaigns,
   fetchAdminPackageOrders,
   fetchAdminPlans,
   reviewAdminPackageOrder,
   setAdminCampaignDiscount,
   setAdminCampaignPurchaseCount,
+  updateAdminPlanNumbers,
   upsertAdminCampaign,
-  upsertAdminPlan,
   type AdminCampaignInput,
   type AdminCampaignRow,
   type AdminPackageOrderRow,
-  type AdminPlanInput,
+  type AdminPlanNumbersInput,
   type AdminPlanRow,
 } from '@/lib/admin/api';
 import { Button } from '@/components/ui/button';
@@ -100,6 +100,13 @@ function StatusChip({ status }: { status: StatusKey }) {
 
 const planLabel = (months: number) =>
   months === 2 ? 'دو ماهه' : months === 6 ? 'شش ماهه' : months === 12 ? 'یک‌ساله' : `${toFa(months)} ماهه`;
+
+/** نام سطح — ۲۸-۱۲ */
+const PAKAGE_TYPE_LABELS: Record<number, string> = {
+  1: 'برنزی (دو ماهه)',
+  2: 'نقره‌ای (شش ماهه)',
+  3: 'طلایی (یک‌ساله)',
+};
 
 export default function AdminPackagesPage() {
   const [mainTab, setMainTab] = useState<MainTab>('orders');
@@ -426,18 +433,11 @@ function ReviewDialog({
   );
 }
 
-// ═══ تب ۲: مدیریت بسته‌ها (CRUD — خواسته مالک ۳۱-۱۰) ═════════════════════
-
-const PAKAGE_TYPE_LABELS: Record<number, string> = {
-  1: '۱ — سطح دوماهه',
-  2: '۲ — سطح شش‌ماهه',
-  3: '۳ — سطح یک‌ساله',
-};
+// ═══ تب ۲: مدیریت بسته‌ها (۲۸-۱۲ — ساختار در کد قفل؛ فقط اعداد) ══════════
 
 function PlansTab() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<AdminPlanInput | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-plans'],
@@ -445,24 +445,10 @@ function PlansTab() {
   });
 
   const save = useMutation({
-    mutationFn: upsertAdminPlan,
+    mutationFn: updateAdminPlanNumbers,
     onSuccess: (_d, input) => {
       void queryClient.invalidateQueries({ queryKey: ['admin-plans'] });
-      toast({ description: input.id ? 'بسته به‌روزرسانی شد.' : 'بسته جدید ساخته شد.' });
-      setEditing(null);
-    },
-    onError: (err: Error) => toast({ description: err.message, variant: 'destructive' }),
-  });
-
-  const remove = useMutation({
-    mutationFn: deleteAdminPlan,
-    onSuccess: (d) => {
-      void queryClient.invalidateQueries({ queryKey: ['admin-plans'] });
-      toast({
-        description: d.deactivated
-          ? 'این بسته سفارش دارد — به‌جای حذف، غیرفعال شد (تاریخچه سفارش‌ها سالم ماند).'
-          : 'بسته حذف شد.',
-      });
+      toast({ description: `اعداد بسته «${input.key === 'p2m' ? 'برنزی' : input.key === 'p6m' ? 'نقره‌ای' : 'طلایی'}» ذخیره شد.` });
     },
     onError: (err: Error) => toast({ description: err.message, variant: 'destructive' }),
   });
@@ -471,274 +457,147 @@ function PlansTab() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11.5px] leading-5 text-muted-foreground">
-          قیمت و ویژگی‌های بسته‌ها را خودتان تعیین کنید — تغییرات فوراً در صفحه «بسته‌های اشتراک» کاربران اعمال می‌شود.
-        </p>
-        <Button
-          size="sm"
-          className="rounded-[10px]"
-          onClick={() =>
-            setEditing({
-              key: '',
-              title: '',
-              months: 2,
-              amount: 398_000,
-              pakageType: 1,
-              bestSeller: false,
-              features: [],
-              isActive: true,
-              sortOrder: (items.length ?? 0) + 1,
-            })
-          }
-        >
-          <Plus size={14} /> بسته جدید
-        </Button>
-      </div>
+      <p className="flex items-start gap-1.5 text-[11.5px] leading-5 text-muted-foreground">
+        <Lock size={13} className="mt-0.5 shrink-0 text-muted-foreground/70" />
+        تعداد و نوع بسته‌ها (رایگان + برنزی + نقره‌ای + طلایی) و امکاناتشان ثابت است و از پیش‌تعریف کد می‌آید؛
+        فقط همین سه عدد هر بسته قابل تغییر است: قیمت پایه، سهمیهٔ نردبان رایگان (آگهی در هر ماه اشتراک) و سقف
+        روزانهٔ دسترسی به خریداران. تخفیف هم از تب «کمپین‌های فروش» مدیریت می‌شود.
+      </p>
 
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-lg" />
+            <Skeleton key={i} className="h-36 rounded-lg" />
           ))}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="grid gap-3 lg:grid-cols-3">
           {items.map((p) => (
-            <div
-              key={p.id}
-              className={cn('rounded-lg border bg-card p-3.5', !p.isActive && 'opacity-60')}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">
-                    <Layers size={18} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-bold">
-                      اشتراک {p.title}
-                      {p.bestSeller && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-600">
-                          <Sparkles size={9} /> پرفروش
-                        </span>
-                      )}
-                      {!p.isActive && (
-                        <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[9px] font-bold text-destructive">غیرفعال</span>
-                      )}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {priceFa(p.amount)} پایه · {planLabel(p.months)} · سطح {toFa(p.pakageType)}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      جذب: <b className="text-foreground">{toFa(p.soldCount)}</b> فروش
-                      {p.orderCount !== p.soldCount ? ` (${toFa(p.orderCount)} سفارش)` : ''} · {toFa(p.features.length)} ویژگی
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 rounded-[10px] text-[11.5px]"
-                    onClick={() =>
-                      setEditing({
-                        id: p.id,
-                        key: p.key,
-                        title: p.title,
-                        months: p.months,
-                        amount: p.amount,
-                        pakageType: p.pakageType,
-                        bestSeller: p.bestSeller,
-                        features: p.features,
-                        isActive: p.isActive,
-                        sortOrder: p.sortOrder,
-                      })
-                    }
-                  >
-                    <Pencil size={13} /> ویرایش
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 rounded-[10px] text-[11.5px] text-muted-foreground hover:text-destructive"
-                    disabled={remove.isPending}
-                    onClick={() => {
-                      if (confirm(`بسته «${p.title}» حذف شود؟ (اگر سفارش دارد فقط غیرفعال می‌شود)`)) {
-                        remove.mutate(p.id);
-                      }
-                    }}
-                  >
-                    <Trash2 size={13} /> حذف
-                  </Button>
-                </div>
-              </div>
-            </div>
+            <PlanNumbersCard
+              key={p.key}
+              plan={p}
+              pending={save.isPending && save.variables?.key === p.key}
+              onSave={(v) => save.mutate(v)}
+            />
           ))}
         </div>
       )}
-
-      <PlanEditDialog
-        input={editing}
-        pending={save.isPending}
-        onClose={() => setEditing(null)}
-        onSave={(v) => save.mutate(v)}
-      />
     </div>
   );
 }
 
-/** دیالوگ ساخت/ویرایش بسته — قیمت/مدت/سطح/ویژگی‌ها */
-function PlanEditDialog({
-  input,
+/** کارت یک بستهٔ ثابت — امکانات فقط خواندنی؛ سه عدد قابل ویرایش */
+function PlanNumbersCard({
+  plan,
   pending,
-  onClose,
   onSave,
 }: {
-  input: AdminPlanInput | null;
+  plan: AdminPlanRow;
   pending: boolean;
-  onClose: () => void;
-  onSave: (v: AdminPlanInput) => void;
+  onSave: (v: AdminPlanNumbersInput) => void;
 }) {
-  const [form, setForm] = useState<AdminPlanInput | null>(null);
+  const [form, setForm] = useState<AdminPlanNumbersInput>({
+    key: plan.key,
+    amount: plan.amount,
+    ladderQuota: plan.ladderQuota,
+    dailyContactLimit: plan.dailyContactLimit,
+  });
 
-  // فرم تازه در هر باز شدن
-  useEffect(() => {
-    setForm(input);
-  }, [input]);
+  const dirty =
+    form.amount !== plan.amount ||
+    form.ladderQuota !== plan.ladderQuota ||
+    form.dailyContactLimit !== plan.dailyContactLimit;
 
   return (
-    <Dialog open={Boolean(form)} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{form?.id ? `ویرایش بسته «${form.title}»` : 'بسته جدید'}</DialogTitle>
-          <DialogDescription>
-            قیمت پایه، مدت، سطح و ویژگی‌ها را تعیین کنید — قیمت نهایی با تخفیف کمپین جاری محاسبه می‌شود.
-          </DialogDescription>
-        </DialogHeader>
-
-        {form && (
-          <div className="max-h-[65vh] space-y-3 overflow-y-auto pe-1">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-[12px]">کلید (انگلیسی، یکتا)</Label>
-                <Input
-                  dir="ltr"
-                  value={form.key}
-                  onChange={(e) => setForm({ ...form, key: e.target.value })}
-                  placeholder="مثلاً p3m"
-                  className="h-9 rounded-md"
-                  maxLength={20}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[12px]">عنوان</Label>
-                <Input
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  placeholder="مثلاً سه ماهه"
-                  className="h-9 rounded-md"
-                  maxLength={40}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[12px]">مدت (ماه)</Label>
-                <Input
-                  dir="ltr"
-                  type="number"
-                  min={1}
-                  max={36}
-                  value={form.months}
-                  onChange={(e) => setForm({ ...form, months: Number(e.target.value) })}
-                  className="h-9 rounded-md"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[12px]">قیمت پایه (تومان)</Label>
-                <Input
-                  dir="ltr"
-                  type="number"
-                  min={10_000}
-                  step={1000}
-                  value={form.amount}
-                  onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })}
-                  className="h-9 rounded-md"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[12px]">سطح بسته</Label>
-                <select
-                  value={form.pakageType}
-                  onChange={(e) => setForm({ ...form, pakageType: Number(e.target.value) })}
-                  className="h-9 w-full rounded-md border border-input bg-card px-2 text-[13px]"
-                >
-                  {[1, 2, 3].map((t) => (
-                    <option key={t} value={t}>{PAKAGE_TYPE_LABELS[t]}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[12px]">ترتیب نمایش</Label>
-                <Input
-                  dir="ltr"
-                  type="number"
-                  min={0}
-                  value={form.sortOrder ?? 0}
-                  onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })}
-                  className="h-9 rounded-md"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-4 rounded-md border p-3">
-              <label className="flex cursor-pointer items-center gap-2 text-[12px] font-bold">
-                <Switch checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: v })} />
-                نمایش در صفحه بسته‌ها
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 text-[12px] font-bold">
-                <Switch checked={form.bestSeller} onCheckedChange={(v) => setForm({ ...form, bestSeller: v })} />
-                برچسب «پرفروش‌ترین»
-              </label>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-[12px]">ویژگی‌های بسته (هر خط یک ویژگی — ردیف‌های کارت قیمت)</Label>
-              <Textarea
-                value={form.features.join('\n')}
-                onChange={(e) => setForm({ ...form, features: e.target.value.split('\n') })}
-                placeholder={'ثبت تعداد نامحدود محصول\nدسترسی نامحدود به همه خریداران\n…'}
-                className="min-h-32 rounded-md text-[12.5px] leading-6"
-                maxLength={2500}
-              />
-              <p className="text-[10px] text-muted-foreground">{toFa(form.features.length)} ویژگی</p>
-            </div>
+    <div className="flex flex-col rounded-lg border bg-card p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">
+            <Layers size={18} />
+          </span>
+          <div>
+            <p className="flex items-center gap-1.5 text-[13px] font-bold">
+              اشتراک {plan.title}
+              {plan.bestSeller && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-600">
+                  <Sparkles size={9} /> پرفروش
+                </span>
+              )}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {planLabel(plan.months)} · جذب: <b className="text-foreground">{toFa(plan.soldCount)}</b> فروش
+              {plan.orderCount !== plan.soldCount ? ` (${toFa(plan.orderCount)} سفارش)` : ''}
+            </p>
           </div>
-        )}
+        </div>
+      </div>
 
-        <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" className="h-9" onClick={onClose}>
-            انصراف
-          </Button>
-          <Button
-            size="sm"
-            className="h-9"
-            disabled={
-              pending ||
-              !form ||
-              !form.key.trim() ||
-              !form.title.trim() ||
-              form.months < 1 ||
-              form.amount < 10_000
-            }
-            onClick={() => form && onSave({ ...form, key: form.key.trim().toLowerCase(), title: form.title.trim() })}
-          >
-            {pending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-            ذخیره بسته
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      {/* امکانات — فقط خواندنی (از کد) */}
+      <ul className="mt-3 space-y-1.5 rounded-md bg-secondary/50 p-2.5">
+        {plan.features.map((f) => (
+          <li key={f} className="flex items-start gap-1.5 text-[11px] leading-5">
+            <Check size={12} className="mt-1 shrink-0 text-muted-foreground" />
+            {f}
+          </li>
+        ))}
+      </ul>
+
+      {/* اعدادِ قابل ویرایش */}
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="space-y-1">
+          <Label className="text-[10.5px]">قیمت پایه (تومان)</Label>
+          <Input
+            dir="ltr"
+            type="number"
+            min={10_000}
+            step={10_000}
+            value={form.amount}
+            onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })}
+            className="h-8 rounded-md text-xs"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[10.5px]">نردبان رایگان (در ماه)</Label>
+          <Input
+            dir="ltr"
+            type="number"
+            min={0}
+            max={30}
+            value={form.ladderQuota}
+            onChange={(e) => setForm({ ...form, ladderQuota: Number(e.target.value) })}
+            className="h-8 rounded-md text-xs"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[10.5px]">سقف روزانهٔ خریداران</Label>
+          <Input
+            dir="ltr"
+            type="number"
+            min={1}
+            max={1000}
+            value={form.dailyContactLimit}
+            onChange={(e) => setForm({ ...form, dailyContactLimit: Number(e.target.value) })}
+            className="h-8 rounded-md text-xs"
+          />
+        </div>
+      </div>
+      <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">
+        قیمت نهایی با تخفیف کمپین جاری محاسبه می‌شود — تغییرات همان لحظه در صفحهٔ بسته‌های کاربران اعمال می‌شود.
+      </p>
+
+      <Button
+        size="sm"
+        className="mt-3 w-full rounded-[10px] text-xs"
+        disabled={pending || !dirty || form.amount < 10_000}
+        onClick={() => onSave(form)}
+      >
+        {pending ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+        ذخیره اعداد
+      </Button>
+    </div>
   );
 }
+
 
 // ═══ تب ۳: کمپین‌های فروش (خواسته مالک ۳۱-۱۰) ═══════════════════════════
 

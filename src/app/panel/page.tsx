@@ -76,8 +76,9 @@ export default function PanelDashboard() {
 
   const { userInfo: u } = profile;
   const fullName = `${u.firstName} ${u.lastName}`;
+  // (۲۸-۱۲) نام سطح بسته — برنزی/نقره‌ای/طلایی؛ پیش‌فرض همه رایگان است
   const planTitle =
-    myPackage?.planTitle ?? (myPackage?.pakageType === 1 ? 'دو ماهه' : myPackage?.pakageType === 2 ? 'شش ماهه' : 'یک‌ساله');
+    myPackage?.planTitle ?? (myPackage?.pakageType === 1 ? 'برنزی' : myPackage?.pakageType === 2 ? 'نقره‌ای' : 'طلایی');
   const active = Boolean(myPackage?.isActive);
   // دایره فقط با دادهٔ کامل معنا دارد؛ فعالِ بی‌داده → تاج طلایی جای دایره می‌نشیند
   const daysLeft = myPackage?.daysLeft ?? null;

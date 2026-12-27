@@ -416,7 +416,7 @@ export function useUpdateMyProduct() {
   });
 }
 
-/** خرید نردبان یک‌ماهه — کسر واقعی از کیف پول */
+/** نردبان (۲۸-۱۲) — مسیر رایگانِ سهمیهٔ بسته + مسیر پرداختی کیف پول */
 export function useLadderProduct() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -425,6 +425,8 @@ export function useLadderProduct() {
       queryClient.invalidateQueries({ queryKey: ['panel-my-products'] });
       queryClient.invalidateQueries({ queryKey: ['panel-profile'] });
       queryClient.invalidateQueries({ queryKey: ['panel-wallet-transactions'] });
+      // سهمیهٔ نردبان رایگانِ ماه جاری تازه شود ( badge باقی‌مانده)
+      queryClient.invalidateQueries({ queryKey: ['panel-my-package'] });
       // صفحهٔ آمار هم isLadder را نشان می‌دهد (ردیف «روش‌های افزایش بازدید»)
       queryClient.invalidateQueries({ queryKey: ['product-stats'] });
     },

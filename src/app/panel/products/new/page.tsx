@@ -27,9 +27,8 @@ import {
   PartyPopper,
   RotateCcw,
   Trash2,
-  TrendingUp,
 } from 'lucide-react';
-import { useCities, useMyProducts, usePanelProfile, useProvinces, useSubmitProduct } from '@/lib/mock/hooks';
+import { useCities, usePanelProfile, useProvinces, useSubmitProduct } from '@/lib/mock/hooks';
 import { retryProductPhotos, type ProductSubmitProgress } from '@/lib/mock/api';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -103,7 +102,6 @@ const DESCRIPTION_MAX = 3000;
 export default function RegisterProductPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { data: mine } = useMyProducts();
   const { data: provinces } = useProvinces();
   const { data: profile } = usePanelProfile();
   const submit = useSubmitProduct();
@@ -371,34 +369,6 @@ export default function RegisterProductPage() {
   };
 
   const descLen = draft.description.trim().length;
-
-  // ─── ظرفیت تکمیل — مودال «امکان ثبت محصول جدید را ندارید!» ───
-  // هماهنگ با بک‌اند: فقط pending + confirmed ظرفیت می‌گیرند (رد شده و حذف
-  // شده نه)؛ بسته فعال = نامحدود (capacity = -۱) و هرگز بلاک نمی‌شود
-  const capacityFull = Boolean(
-    mine && mine.capacity !== -1 &&
-      mine.items.filter((p) => p.status === 'pending' || p.status === 'confirmed').length >= mine.capacity,
-  );
-
-  if (capacityFull && !done) {
-    return (
-      <div className="mx-auto max-w-xl">
-        <PanelCard className="text-center">
-          <span className="mx-auto grid size-16 place-items-center rounded-full bg-red-50 text-red-500">
-            <TrendingUp size={28} className="rotate-180" />
-          </span>
-          <h1 className="mt-4 text-base font-extrabold">امکان ثبت محصول جدید را ندارید!</h1>
-          <p className="mt-2 text-sm leading-7 text-muted-foreground">
-            ظرفیت بسته رایگان شما (۲۰ آگهی) تکمیل شده است. با خرید یکی از بسته‌های اشتراک آیمچ،
-            ثبت محصول برای شما نامحدود می‌شود.
-          </p>
-          <Button asChild className="mt-5 rounded-md">
-            <Link href="/panel/pricing">خرید بسته اشتراک — ثبت نامحدود محصول</Link>
-          </Button>
-        </PanelCard>
-      </div>
-    );
-  }
 
   // ─── صفحه موفقیت ───
   if (done) {

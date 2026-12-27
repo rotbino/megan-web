@@ -1035,36 +1035,33 @@ export async function reviewAdminPackageOrder(orderId: string, approve: boolean,
 
 // ─── مدیریت بسته‌ها و کمپین‌ها (خواسته مالک ۳۱-۱۰) ──────────────────────────
 
-/** بسته اشتراک قابل تعریف ادمین — جدول Plan */
+/** بستهٔ اشتراک (۲۸-۱۲) — ساختار از کدِ بک‌اند؛ ادمین فقط اعداد را ویرایش می‌کند */
 export interface AdminPlanRow {
-  id: string;
   key: string;
   title: string;
   months: number;
-  amount: number;
   pakageType: number;
   bestSeller: boolean;
+  /** ردیف‌های کارت قیمت — فقط خواندنی (از کد) */
   features: string[];
-  isActive: boolean;
-  sortOrder: number;
-  /** تعداد جذب این بسته */
+  /** اعدادِ قابل ویرایش */
+  amount: number;
+  ladderQuota: number;
+  dailyContactLimit: number;
+  /** آمار جذب */
   soldCount: number;
   orderCount: number;
-  createdAt: string;
   updatedAt: string;
 }
 
-export interface AdminPlanInput {
-  id?: string;
+/** ورودی ویرایش اعداد یک بسته — چیزی جز این سه عدد تغییر نمی‌کند */
+export interface AdminPlanNumbersInput {
   key: string;
-  title: string;
-  months: number;
   amount: number;
-  pakageType: number;
-  bestSeller: boolean;
-  features: string[];
-  isActive: boolean;
-  sortOrder?: number;
+  /** سهمیهٔ نردبان رایگان در هر ماه اشتراک (آگهی/ماه) */
+  ladderQuota: number;
+  /** سقف روزانهٔ آشکارسازی شمارهٔ کاربران متمایز */
+  dailyContactLimit: number;
 }
 
 /** کمپین فروش — زمانی/تعدادی (خواسته مالک ۳۱-۱۰) */
@@ -1131,19 +1128,16 @@ export interface AdminCampaignInput {
   tiers?: Array<{ from: number; to: number | null; percent: number }>;
 }
 
-/** همه بسته‌ها + آمار فروش/جذب هر بسته */
+/** بسته‌های ثابت + اعداد زنده و آمار جذب — ساخت/حذف وجود ندارد (۲۸-۱۲) */
 export async function fetchAdminPlans(): Promise<{ items: AdminPlanRow[] }> {
   return adminFetch('/admin/packages/getPlans', {});
 }
 
-/** ساخت/ویرایش بسته (id خالی = ساخت) */
-export async function upsertAdminPlan(input: AdminPlanInput): Promise<{ id: string; key: string; created: boolean }> {
-  return adminFetch('/admin/packages/upsertPlan', input as unknown as Record<string, unknown>);
-}
-
-/** حذف بسته — اگر سفارش دارد فقط غیرفعال می‌شود */
-export async function deleteAdminPlan(id: string): Promise<{ id: string; deactivated: boolean; orders: number }> {
-  return adminFetch('/admin/packages/deletePlan', { id });
+/** ویرایش فقط اعداد یک بسته — قیمت پایه، سهمیهٔ نردبان، سقف روزانهٔ خریداران */
+export async function updateAdminPlanNumbers(
+  input: AdminPlanNumbersInput,
+): Promise<{ id: string; key: string; amount: number; ladderQuota: number; dailyContactLimit: number }> {
+  return adminFetch('/admin/packages/updatePlanNumbers', input as unknown as Record<string, unknown>);
 }
 
 /** لیست کمپین‌ها + وضعیت جاری + شمار خرید */

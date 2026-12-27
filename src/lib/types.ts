@@ -456,15 +456,16 @@ export interface MyChargeOrder {
 // بسته‌های اشتراک (عضویت ویژه — کارت به کارت + تأیید ادمین)
 // ─────────────────────────────────────────────────────────────
 
-/** پلن اشتراک — از جدول Plan بک‌اند (ادمین تعریف/ویرایش می‌کند) */
+/** پلن اشتراک — ساختار از کدِ بک‌اند (۲۸-۱۲: برنزی/نقره‌ای/طلایی + رایگان)؛
+ *  ادمین فقط اعداد (قیمت/سهمیه‌ها) را ویرایش می‌کند */
 export interface MembershipPlan {
   key: string;
   months: number;
   amount: number; // قیمت پایه قبل از تخفیف (تومان)
-  title: string; // «دو ماهه»
+  title: string; // «برنزی» | «نقره‌ای» | «طلایی»
   pakageType: 1 | 2 | 3;
   bestSeller?: boolean;
-  /** ویژگی‌های بسته — ردیف‌های کارت قیمت (از ادمین) */
+  /** ویژگی‌های بسته — ردیف‌های کارت قیمت (از کد — ۲۸-۱۲) */
   features?: string[];
   /** درصد تخفیف جاری کمپین — ۰ = بدون کمپین */
   discountPercent?: number;
@@ -516,9 +517,21 @@ export interface SalesCampaignInfo {
   userEligible: boolean;
 }
 
+/** سهمیهٔ نردبان رایگان ماهِ جاری بسته — ۲۸-۱۲ */
+export interface LadderQuotaStatus {
+  /** سهمیهٔ هر ماه (آگهی/ماه) — ۰ = بستهٔ رایگان/بدون سهمیه */
+  quotaMonthly: number;
+  /** مصرف‌شدهٔ همین ماه */
+  usedThisMonth: number;
+  /** باقی‌ماندهٔ همین ماه */
+  leftThisMonth: number;
+  /** پایان پنجرهٔ ماه جاری (شروع شارژ تازه) */
+  windowEndsAt: string | null;
+}
+
 /** بسته فعال من + امکانات مؤثر — تک منبع گیت‌های سمت کلاینت */
 export interface MyPackage {
-  /** ۰=رایگان ۱=دوماهه ۲=شش‌ماهه ۳=یک‌ساله (مؤثر — انقضا لحاظ شده) */
+  /** ۰=رایگان ۱=برنزی ۲=نقره‌ای ۳=طلایی (مؤثر — انقضا لحاظ شده) */
   pakageType: PackageType;
   isActive: boolean;
   expiresAt: string | null;
@@ -527,15 +540,21 @@ export interface MyPackage {
   /** کل روزهای دوره جاری (کل دایره) */
   totalDays?: number | null;
   daysLeft: number | null;
-  /** عنوان بسته جاری از جدول Plan — «اشتراک شش ماهه» */
+  /** نام بسته جاری — «برنزی» (۲۸-۱۲) */
   planTitle?: string | null;
   /** تعداد فیش‌های در انتظار بررسی */
   pendingCount: number;
   features: {
-    /** -۱ = نامحدود */
+    /** -۱ = نامحدود (ثبت آگهی از ۲۸-۱۲ برای همه نامحدود است) */
     productCapacity: number;
     canSeeBuyers: boolean;
     unlimitedBuyRequests: boolean;
+    /** سقف روزانهٔ آشکارسازی شماره (کاربر متمایز/روز) از اعداد پلن */
+    dailyCallLimit?: number;
+    /** آمار بازدید/تماس برای همه باز است (۲۸-۱۲) */
+    stats?: boolean;
+    /** سهمیهٔ نردبان رایگان ماه جاری (۲۸-۱۲) */
+    ladder?: LadderQuotaStatus;
   };
 }
 
