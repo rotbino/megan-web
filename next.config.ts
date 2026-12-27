@@ -200,6 +200,38 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: imageRemotePatterns(),
   },
+  // (۲۸-۱۲) کش مرورگر برای استاتیک عمومی — /images و /icons و لوگوها
+  // محتوای تغییرناپذیرند ولی Next به‌طور پیش‌فرض max-age=0 می‌فرستاد؛ هر
+  // بازدید conditional-request اضافه می‌زد (RTT بی‌دلیل + فشار تک‌هسته‌ای
+  // سرور). یک سال immutable؛ فایل عوض شود URL هم عوض می‌کنیم.
+  async headers() {
+    return [
+      {
+        source: "/images/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/icons/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/help-img/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/logo-:rest*.svg",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
+      },
+      {
+        source: "/logo.svg",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
+      },
+      {
+        source: "/push-icon.png",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
+      },
+    ];
+  },
 };
 
 // ── سندباکس پیش‌نمایش: بک‌اند استاب (:4000) ──────────────────────────────

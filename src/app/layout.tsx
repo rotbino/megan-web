@@ -8,7 +8,7 @@ import { PageViewPing } from "@/components/shared/page-view-ping";
 import { GoogleTagManager } from "@/components/shared/google-tag-manager";
 import { SiteChatWidget } from "@/components/shared/site-chat-widget";
 import { BaseDataProvider } from "@/lib/base-data";
-import { getCategoryTreeSSR, getBrandHexSSR, getProvincesSSR } from "@/lib/mock/api";
+import { getCategoryTreeSSR, getBrandHexSSR, getProvincesSSR, slimCategoryTreeForSeed } from "@/lib/mock/api";
 import { SITE_URL } from "@/lib/site";
 import { makeBootScript } from "@/lib/theme";
 import "./globals.css";
@@ -99,11 +99,15 @@ export default async function RootLayout({
   // در صفحات ایستا با revalidate صفحه در build پخته می‌شود؛ در خطا undefined → fetch کلاینت.
   // (۲۴-۱۲) hex برند فعال از پنل ادمین (SiteSetting.brandTheme) — کش ۳۰ث؛
   // اسکریپت بوت تم با همین hex ساخته می‌شود تا رنگ برند بدون فلش بنشیند.
+  // (۲۸-۱۲) درخت به‌صورت «لاغر» seed می‌شود (~۴۰٪ کوچکتر): فیلدهای
+  // example/score/parentId/min/key فقط UI عمومی را سنگین می‌کردند؛
+  // سرور و کلاینت هر دو همین نسخه را می‌بینند → هیدریشن همچنان یکسان.
   const [tree, provinces, brandHex] = await Promise.all([
     getCategoryTreeSSR(3600),
     getProvincesSSR(3600),
     getBrandHexSSR(30),
   ]);
+  const treeSeed = tree ? slimCategoryTreeForSeed(tree) : undefined;
 
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
@@ -116,7 +120,7 @@ export default async function RootLayout({
         {/* Google Tag Manager (GTM-TRT5W3J3) — یک‌جا برای همهٔ صفحات */}
         <GoogleTagManager />
         <Providers>
-          <BaseDataProvider tree={tree ?? undefined} provinces={provinces ?? undefined}>
+          <BaseDataProvider tree={treeSeed} provinces={provinces ?? undefined}>
             <div className="flex min-h-screen flex-col">{children}</div>
             <MobileBottomNav />
             {/* (۲۴-۱۲) چت عمومی سایت — ویجت شناور صفحات عمومی؛ خودش مسیرهای

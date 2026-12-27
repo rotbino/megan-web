@@ -438,6 +438,27 @@ export async function getCategoryTreeSSR(revalidate = 600): Promise<Category[] |
   }
 }
 
+/** (۲۸-۱۲) درخت «لاغر» برای seed عمومی (root layout) — کل درخت ۷۲۸ نود
+ *  ~۱۶۷KB بود و در هر HTML تکرار می‌شد؛ این نسخه فقط فیلدهایی را نگه
+ *  می‌دارد که UI عمومی (مگامنو/کارت دسته‌ها/انتخاب دسته) می‌خواند:
+ *  id/categoryName/slug/count/icon/unit/children.
+ *  key==slug و example/score/parentId/min حذف می‌شوند (کلاینت عمومی
+ *  همیشه `key ?? slug` می‌خواند؛ پنل‌ها useCategoryTree بدون initialData
+ *  کار می‌کنند و queryFn خودشان فیلدها را کامل می‌گیرند). */
+export function slimCategoryTreeForSeed(nodes: Category[]): Category[] {
+  return nodes.map((n) => ({
+    id: n.id,
+    categoryName: n.categoryName,
+    slug: n.slug,
+    count: n.count,
+    icon: n.icon,
+    unit: n.unit,
+    // فیلدهای UI پنل (example/min/parentId/score) عمداً نوشته نمی‌شوند —
+    // کلاینت عمومی نمی‌خواندشان؛ پنل‌ها از queryFn خودشان نسخهٔ کامل می‌گیرند
+    children: n.children ? slimCategoryTreeForSeed(n.children) : [],
+  }));
+}
+
 /** (۲۶-۱۱) slug/نام باسکول کهنه → کلید v2 — برای ریدایرکت دائمی URLهای
  *  ایندکس‌شدهٔ قدیمی به دستهٔ جدید آیمچ؛ null = دستهٔ ناشناخته (404) */
 export async function resolveSlugSSR(slug: string): Promise<string | null> {

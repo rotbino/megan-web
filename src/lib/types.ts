@@ -38,10 +38,12 @@ export interface Category {
   /** (۱۴-۱۲) واحد فروش غالب — از درخت v2 بک‌اند؛ undefined تا fallback «کیلوگرم»
    *  مصرف‌کننده‌ها (leaf?.unit ?? 'کیلوگرم') واقعاً کار کند */
   unit?: string; // «کیلوگرم»
-  min: number; // حداقل سفارش پیش‌فرض
+  /** (۲۸-۱۲) این چهار فیلد فقط UI پنل/ادمین می‌خواند؛ در seed لاغر عمومی
+   *  حذف می‌شوند (سنگینی HTML) → optional شدند تا slim بتواند کلید را ننویس */
+  min?: number; // حداقل سفارش پیش‌فرض
   example?: string;
-  parentId: number | null;
-  score: number;
+  parentId?: number | null;
+  score?: number;
   image?: string; // تصویر کارت دسته (فقط نمایش، مربوط به فرانت)
   children?: Category[];
 }
