@@ -1965,32 +1965,6 @@ export function startDaymatTransfer(): Promise<{ jobId: string }> {
   return adminFetch<{ jobId: string }>('/admin/atlas-transfer/startDaymat', {});
 }
 
-// ─── برندبوک رنگ برند (۲۴-۱۲ — خواستهٔ مالک) ─────────────────────────────────
-
-/** برندبوک فعال + فهرست برندبوک‌ها — عمومی (فرانت سایت هم همین را می‌خواند) */
-export interface BrandThemeAdminInfo {
-  active: string;
-  books: { key: string; label: string; primary: string }[];
-  palette: {
-    key: string;
-    label: string;
-    primary: string;
-    deep: string;
-    foreground: string;
-    soft: string;
-    line: string;
-    ring: string;
-  };
-}
-
-/** وضعیت برندبوک — همان endpoint عمومی */
-export function fetchBrandTheme(): Promise<BrandThemeAdminInfo> {
-  return adminFetch<BrandThemeAdminInfo>('/site-settings/getBrandTheme', {}, { auth: false });
-}
-
-/** انتخاب برندبوک فعال — کل سایت بعد از رفرش صفحات تغییر رنگ می‌دهد
- *  (۲۴-۱۲) key شامل «custom:#RRGGBB» برای رنگ دلخواه هم می‌شود */
-export function setBrandTheme(key: string): Promise<{ key: string }> {
-  const body = key.startsWith('custom:') ? { custom: key } : { key };
-  return adminFetch<{ key: string }>('/admin/site-settings/setBrandTheme', body);
-}
+/* (۲۸-۱۲ برندبوک v8) انتخاب رنگ برند از پنل ادمین حذف شد — رنگ برند سایت
+ * ثابت «قرمز دیواری» در کد است (src/lib/theme.ts)؛ اندپوینت‌های
+ * getBrandTheme/setBrandTheme نیز از بک‌اند حذف شدند. */

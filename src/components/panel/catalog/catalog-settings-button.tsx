@@ -6,7 +6,9 @@
  * با ثبت اولین محصول خودبه‌خود ساخته می‌شود. این دیالوگ شخصی‌سازی آن است:
  *  • آیدی پیش‌فرض لینک (userName) قابل تغییر به آیدی دلخواه است — با
  *    بررسی زندهٔ آزاد بودن (resolvePublicId) + اعتبارسنجی فرمت
- *  • نام برند، رنگ و آیکون دلخواه — با پیش‌نمایش زندهٔ هدر کاتالوگ
+ *  • نام برند و آیکون دلخواه — با پیش‌نمایش زندهٔ هدر کاتالوگ
+ *    (۲۸-۱۲) «رنگ کاتالوگ» حذف شد — همهٔ کاتالوگ‌ها هم‌رنگ برند آیمچ
+ *    (قرمز دیواری) هستند؛ رنگ از کاربر گرفته شد.
  *  • دکمهٔ تماس کاتالوگ (خواستهٔ مالک ۱۱-۱۱) — کلید مستقل این صفحه؛ خاموش =
  *    خریداران فقط دکمهٔ چت می‌بینند (دفتر خرید/پروفایل کلید خودش را دارند)
  *  • آمار ذخیره‌کنندگان
@@ -26,7 +28,6 @@ import {
   Copy,
   ExternalLink,
   Loader2,
-  Palette,
   PhoneOff,
   Upload,
   Users,
@@ -50,12 +51,7 @@ import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { useToast } from '@/hooks/use-toast';
 import { useOrigin } from '@/lib/use-origin';
 import { toFa } from '@/lib/format';
-import {
-  CATALOG_COLORS,
-  CATALOG_ICONS,
-  catalogIdError,
-  isValidBrandColor,
-} from '@/lib/catalog-brand';
+import { CATALOG_ICONS, catalogIdError } from '@/lib/catalog-brand';
 import type { CatalogSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -75,7 +71,7 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
   const settledEmpty =
     !settingsQuery.isLoading && settingsQuery.isFetched && !fetched && !!userName;
   const settings: CatalogSettings | null = fetched ??
-    (settledEmpty ? { catalogId: userName, brandName: null, brandColor: null, brandIcon: 'store', allowCalls: true } : null);
+    (settledEmpty ? { catalogId: userName, brandName: null, brandIcon: 'store', allowCalls: true } : null);
   const { data: savers } = useCatalogSavers(userName, open && !!userName);
   const updateSettings = useUpdateCatalogSettings();
 
@@ -84,7 +80,6 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
   // تا مودال قفل نشود ──
   const [idDraft, setIdDraft] = useState('');
   const [nameDraft, setNameDraft] = useState('');
-  const [colorDraft, setColorDraft] = useState('');
   const [iconDraft, setIconDraft] = useState('store');
   const [callsDraft, setCallsDraft] = useState(true);
   const [seeded, setSeeded] = useState(false);
@@ -130,7 +125,6 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
     if (!settings || seeded) return;
     setIdDraft(settings.catalogId ?? userName);
     setNameDraft(settings.brandName ?? '');
-    setColorDraft(settings.brandColor ?? '');
     setIconDraft(settings.brandIcon || 'store');
     setLogoDraft(settings.brandLogo ?? null);
     // دکمهٔ تماس — undefined (بک‌اند قدیمی) = روشن
@@ -185,7 +179,6 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
     !!settings &&
     (idDraft !== currentCatalogId ||
       (nameDraft || null) !== (settings.brandName ?? null) ||
-      (colorDraft || null) !== (settings.brandColor ?? null) ||
       iconDraft !== (settings.brandIcon || 'store') ||
       (logoDraft ?? null) !== (settings.brandLogo ?? null) ||
       callsDraft !== (settings.allowCalls !== false));
@@ -214,7 +207,6 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
       await updateSettings.mutateAsync({
         catalogId: idDraft,
         brandName: nameDraft.trim(),
-        brandColor: colorDraft,
         brandIcon: iconDraft,
         ...(logoDraft !== (settings?.brandLogo ?? null) ? { brandLogo: logoDraft } : {}),
         ...(callsDraft !== (settings.allowCalls !== false) ? { allowCalls: callsDraft } : {}),
@@ -236,7 +228,7 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
         variant="outline"
         className={cn('h-9 rounded-md text-xs', className)}
         onClick={() => setOpen(true)}
-        title="آیدی لینک، برند، رنگ و آیکون صفحهٔ عمومی شما"
+        title="آیدی لینک، برند و آیکون صفحهٔ عمومی شما"
       >
         <BookOpen size={15} />
         کاتالوگ
@@ -439,68 +431,9 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
                   </div>
                 </div>
 
-                {/* رنگ برند */}
-                <div className="space-y-1.5">
-                  <p className="text-xs font-bold">رنگ کاتالوگ</p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {CATALOG_COLORS.map(({ hex, label }) => (
-                      <button
-                        key={label}
-                        type="button"
-                        title={label}
-                        aria-label={`رنگ ${label}`}
-                        aria-pressed={colorDraft === hex}
-                        onClick={() => setColorDraft(hex)}
-                        className={cn(
-                          'grid size-8 place-items-center rounded-full border-2 transition-transform hover:scale-110',
-                          colorDraft === hex ? 'border-foreground' : 'border-transparent',
-                        )}
-                        style={hex ? { backgroundColor: hex } : undefined}
-                      >
-                        {!hex && (
-                          <span className="text-[9px] font-bold text-muted-foreground">پیش‌فرض</span>
-                        )}
-                        {hex === '' && colorDraft === '' && <Check size={12} className="text-foreground" />}
-                      </button>
-                    ))}
-                    {/* رنگ دلخواه — native color input */}
-                    <label
-                      className={cn(
-                        'relative grid size-8 cursor-pointer place-items-center rounded-full border-2 transition-transform hover:scale-110',
-                        isValidBrandColor(colorDraft) &&
-                        colorDraft &&
-                        !CATALOG_COLORS.some((c) => c.hex === colorDraft)
-                          ? 'border-foreground'
-                          : 'border-transparent',
-                      )}
-                      title="رنگ دلخواه"
-                      style={{
-                        backgroundColor:
-                          isValidBrandColor(colorDraft) && colorDraft && !CATALOG_COLORS.some((c) => c.hex === colorDraft)
-                            ? colorDraft
-                            : 'var(--secondary)',
-                      }}
-                    >
-                      <Palette
-                        size={13}
-                        className={cn(
-                          'text-muted-foreground',
-                          isValidBrandColor(colorDraft) &&
-                            colorDraft &&
-                            !CATALOG_COLORS.some((c) => c.hex === colorDraft) &&
-                            'text-white mix-blend-difference',
-                        )}
-                      />
-                      <input
-                        type="color"
-                        className="absolute inset-0 size-full cursor-pointer opacity-0"
-                        value={isValidBrandColor(colorDraft) && colorDraft ? colorDraft : '#64748b'}
-                        onChange={(e) => setColorDraft(e.target.value)}
-                        aria-label="انتخاب رنگ دلخواه"
-                      />
-                    </label>
-                  </div>
-                </div>
+                {/* (۲۸-۱۲) «رنگ کاتالوگ» حذف شد — انتخاب رنگ از کاربر گرفته شد؛
+                    همهٔ کاتالوگ‌ها همیشه هم‌رنگ برند آیمچ (قرمز دیواری)
+                    هستند (--catalog-accent روی var(--primary)). */}
               </div>
 
               {/* ── دکمهٔ تماس (خواستهٔ مالک ۱۱-۱۱) — کلید مستقل کاتالوگ؛

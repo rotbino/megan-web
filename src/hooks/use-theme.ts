@@ -1,28 +1,26 @@
 'use client';
 
 /**
- * هوک تم آیمچ — وضعیت روشن/تیره + رنگ برند را از localStorage می‌خواند و
- * با هر تغییر، همان‌ لحظه کل سایت (توکن‌های CSS روی <html>) را به‌روز می‌کند.
+ * هوک تم آیمچ — حالت نمایش (روشن/تیره/تک‌رنگ) را از localStorage می‌خواند و
+ * با هر تغییر، همان لحظه کل سایت (توکن‌های CSS روی <html>) را به‌روز می‌کند.
  * پالت در اسکریپت بوت پیاده‌سازی شده (window.__aimchTheme) — اینجا فقط UI است.
  *
- * useSyncExternalStore: localStorage منبع حقیقت است (اسکریپت بوت قبل از
- * رنگ‌آمیزی همان را اعمال کرده)؛ رویداد storage هم تغییر تب‌های دیگر را می‌آورد.
+ * (۲۸-۱۲ برندبوک v8) رنگ برند ثابت «قرمز دیواری» است — از دست کاربر و
+ * ادمین خارج شد؛ این هوک فقط حالت نمایش را مدیریت می‌کند.
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
 import {
-  DEFAULT_ACCENT,
   type ThemeMode,
   type ThemeState,
   THEME_CHANGE_EVENT,
   THEME_STORAGE_KEY,
-  isCustomAccent,
   readTheme,
   writeTheme,
 } from '@/lib/theme';
 
-/** اسنپ‌شات سرور — همیشه پیش‌فرض (روشن/آبی)؛ با html suppressHydrationWarning پوشش دارد */
-const SERVER_SNAPSHOT: ThemeState = { mode: 'light', accent: DEFAULT_ACCENT };
+/** اسنپ‌شات سرور — همیشه روشن؛ با html suppressHydrationWarning پوشش دارد */
+const SERVER_SNAPSHOT: ThemeState = { mode: 'light' };
 
 /** کش اسنپ‌شات — getSnapshot باید تا وقتی localStorage تغییر نکرده مرجع پایدار برگرداند */
 let cached: ThemeState | null = null;
@@ -49,15 +47,7 @@ function subscribe(callback: () => void) {
 export function useTheme() {
   const state = useSyncExternalStore(subscribe, getSnapshot, () => SERVER_SNAPSHOT);
 
-  const setMode = useCallback((mode: ThemeMode) => writeTheme({ ...readTheme(), mode }), []);
-  /** accent = کلید یکی از ۱۶ رنگ آماده یا «#rrggbb» دلخواه */
-  const setAccent = useCallback((accent: string) => writeTheme({ ...readTheme(), accent }), []);
+  const setMode = useCallback((mode: ThemeMode) => writeTheme({ mode }), []);
 
-  return {
-    mode: state.mode,
-    accent: state.accent,
-    custom: isCustomAccent(state.accent),
-    setMode,
-    setAccent,
-  };
+  return { mode: state.mode, setMode };
 }

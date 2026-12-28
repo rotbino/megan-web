@@ -8,7 +8,7 @@ import { PageViewPing } from "@/components/shared/page-view-ping";
 import { GoogleTagManager } from "@/components/shared/google-tag-manager";
 import { SiteChatWidget } from "@/components/shared/site-chat-widget";
 import { BaseDataProvider } from "@/lib/base-data";
-import { getCategoryTreeSSR, getBrandHexSSR, getProvincesSSR, slimCategoryTreeForSeed } from "@/lib/mock/api";
+import { getCategoryTreeSSR, getProvincesSSR, slimCategoryTreeForSeed } from "@/lib/mock/api";
 import { SITE_URL } from "@/lib/site";
 import { makeBootScript } from "@/lib/theme";
 import "./globals.css";
@@ -97,15 +97,14 @@ export default async function RootLayout({
   // به کلاینت seed می‌شوند تا هیدریشن با HTML سرور یکسان باشد (رفع React #418
   // و CLS ۰.۴ ناشی از بازتولید کل درخت) و مگامنو/سایدبار از اول پُر رندر شوند.
   // در صفحات ایستا با revalidate صفحه در build پخته می‌شود؛ در خطا undefined → fetch کلاینت.
-  // (۲۴-۱۲) hex برند فعال از پنل ادمین (SiteSetting.brandTheme) — کش ۳۰ث؛
-  // اسکریپت بوت تم با همین hex ساخته می‌شود تا رنگ برند بدون فلش بنشیند.
+  // (۲۸-۱۲ برندبوک v8) رنگ برند ثابت «قرمز دیواری» در کد است — دیگر از
+  // سرور (SiteSetting.brandTheme) نمی‌آید و fetch حذف شد.
   // (۲۸-۱۲) درخت به‌صورت «لاغر» seed می‌شود (~۴۰٪ کوچکتر): فیلدهای
   // example/score/parentId/min/key فقط UI عمومی را سنگین می‌کردند؛
   // سرور و کلاینت هر دو همین نسخه را می‌بینند → هیدریشن همچنان یکسان.
-  const [tree, provinces, brandHex] = await Promise.all([
+  const [tree, provinces] = await Promise.all([
     getCategoryTreeSSR(3600),
     getProvincesSSR(3600),
-    getBrandHexSSR(30),
   ]);
   const treeSeed = tree ? slimCategoryTreeForSeed(tree) : undefined;
 
@@ -115,8 +114,8 @@ export default async function RootLayout({
         {/* تم روشن/تیره + رنگ برند — قبل از رندر بدنه اعمال می‌شود تا
             هیچ فلشِ سفید دیده نشود؛ کلاس/استایل روی <html> با suppressHydrationWarning
             پوشش داده شده است. پیاده‌سازی واحد پالت داخل خود اسکریپت است.
-            (۲۴-۱۲) hex برند از سرور — انتخاب برندبوک در پنل ادمین. */}
-        <script id="theme-boot" dangerouslySetInnerHTML={{ __html: makeBootScript(brandHex) }} />
+            (۲۸-۱۲) رنگ برند ثابت «قرمز دیواری» — هاردکد در lib/theme. */}
+        <script id="theme-boot" dangerouslySetInnerHTML={{ __html: makeBootScript() }} />
         {/* Google Tag Manager (GTM-TRT5W3J3) — یک‌جا برای همهٔ صفحات */}
         <GoogleTagManager />
         <Providers>

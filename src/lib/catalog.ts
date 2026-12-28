@@ -10,27 +10,14 @@ export const CATALOG_PAGEID_RE = /^[a-z0-9][a-z0-9-]{2,29}$/;
 /** پیام خطای آیدی — یک متن برای فرم و استاب (قرینهٔ قاعدهٔ سرور) */
 export const CATALOG_PAGEID_HINT = '۳ تا ۳۰ نویسه: حروف لاتین کوچک، عدد و خط تیره؛ مثال: chitoos-hamadan';
 
-/** اعتبار آیدی پیج — trim و به‌ lowercase قبل از چک */
+/** اعتبار آیدی پیج — trim و به lowercase قبل از چک */
 export function isValidPageId(v: string): boolean {
   return CATALOG_PAGEID_RE.test(v.trim().toLowerCase());
 }
 
-/** پالت رنگ برند — فلت و مینیمال؛ رنگ‌های اشباع میانه که متن سفید رویشان خواناست */
-export const CATALOG_COLORS: { hex: string; name: string }[] = [
-  { hex: '#0f766e', name: 'یشمی' },
-  { hex: '#0891b2', name: 'فیروزه‌ای' },
-  { hex: '#2563eb', name: 'آبی' },
-  { hex: '#7c3aed', name: 'بنفش' },
-  { hex: '#db2777', name: 'سرخابی' },
-  { hex: '#dc2626', name: 'قرمز' },
-  { hex: '#ea580c', name: 'نارنجی' },
-  { hex: '#ca8a04', name: 'خردلی' },
-  { hex: '#16a34a', name: 'سبز' },
-  { hex: '#475569', name: 'ذغالی' },
-];
-
-/** رنگ پیش‌فرض کاتالوگ — اگر فروشنده انتخاب نکرد (یشمی؛ متمایز از سرمه‌ای آیمچ) */
-export const CATALOG_DEFAULT_COLOR = CATALOG_COLORS[0].hex;
+/* (۲۸-۱۲) CATALOG_COLORS/CATALOG_DEFAULT_COLOR/brandSoft حذف شدند — انتخاب
+ * رنگ کاتالوگ از کاربر گرفته شد؛ همهٔ کاتالوگ‌ها هم‌رنگ برند آیمچ (قرمز
+ * دیواری) هستند (--catalog-accent روی var(--primary) در globals.css). */
 
 /** نرمال‌سازی آیدی اینستاگرام — @ و آدرس کامل و فاصله‌ها را می‌کندد */
 export function normalizeInstagramId(v: string): string | null {
@@ -58,9 +45,4 @@ export function whatsappLink(number: string): string {
 /** لینک پروفایل اینستاگرام — آیدی نرمال‌شده */
 export function instagramLink(id: string): string {
   return `https://instagram.com/${encodeURIComponent(id)}`;
-}
-
-/** رنگ روشن‌شده با نسبت — برای هاله/سافتِ رنگ برند روی زمینهٔ روشن (color-mix CSS) */
-export function brandSoft(color: string, pct = 10): string {
-  return `color-mix(in srgb, ${color} ${pct}%, white)`;
 }

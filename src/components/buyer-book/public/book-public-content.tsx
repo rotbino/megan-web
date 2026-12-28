@@ -414,7 +414,8 @@ export function BookPublicContent({
   const effectiveBannerTitle =
     effSettings.bannerTitle?.trim() || `دفتر خرید ${companyName ?? buyerName}`;
   const location = [buyer.provinceName, buyer.cityName].filter(Boolean).join('، ');
-  const accent = effSettings.brandColor;
+  // (۲۸-۱۲ برندبوک v8) لهجهٔ رنگی ثابت — همیشه رنگ برند (قرمز دیواری)؛
+  // توکن --catalog-accent سراسری و توکن primary همین‌جا استفاده می‌شوند.
   const supplyTerms = effSettings.supplyTerms?.trim() || null;
   // دکمهٔ تماس (خواستهٔ مالک ۱۱-۱۱) — دو کلید کنار هم: سوییچ مخصوص همین
   // دفتر (تنظیمات دفتر خرید) و سوییچ سراسری «امکان تماس» پروفایل؛ هر کدام
@@ -451,9 +452,8 @@ export function BookPublicContent({
         <div
           className="relative flex h-52 flex-col justify-between overflow-hidden px-4 pb-4 pt-4 sm:h-56 sm:px-6"
           style={{
-            background: accent
-              ? `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, ${accent} 72%, black) 100%)`
-              : 'linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 72%, black) 100%)',
+            background:
+              'linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 72%, black) 100%)',
           }}
         >
           <div className="absolute -end-12 -top-16 size-48 rounded-full bg-white/10" aria-hidden />
@@ -518,7 +518,7 @@ export function BookPublicContent({
               ) : (
                 <span
                   className="grid size-full place-items-center rounded-2xl border-4 border-card text-4xl font-black text-white shadow-md"
-                  style={{ backgroundColor: accent ?? 'var(--primary)' }}
+                  style={{ backgroundColor: 'var(--primary)' }}
                 >
                   {buyer.firstName?.[0] ?? 'خ'}
                 </span>
@@ -863,7 +863,7 @@ export function BookPublicContent({
                 type="button"
                 title="تماس با خریدار"
                 className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-4 text-xs font-bold text-white shadow-sm"
-                style={{ backgroundColor: accent ?? 'var(--primary)' }}
+                style={{ backgroundColor: 'var(--primary)' }}
               >
                 <Phone size={16} />
                 تماس
@@ -875,7 +875,7 @@ export function BookPublicContent({
               title="تماس با خریدار"
               onClick={requireContact}
               className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-4 text-xs font-bold text-white shadow-sm"
-              style={{ backgroundColor: accent ?? 'var(--primary)' }}
+              style={{ backgroundColor: 'var(--primary)' }}
             >
               <Phone size={16} />
               تماس

@@ -2263,36 +2263,9 @@ export async function getPublicStats(): Promise<PublicStats> {
   return apiFetch<PublicStats>('/site-settings/getPublicStats', {}, { auth: false });
 }
 
-/** (۲۴-۱۲) برندبوک فعال — عمومی؛ پالت رنگ برند سایت از ادمین انتخاب می‌شود */
-export interface BrandThemeInfo {
-  active: string;
-  books: { key: string; label: string; primary: string }[];
-  palette: {
-    key: string;
-    label: string;
-    primary: string;
-    deep: string;
-    foreground: string;
-    soft: string;
-    line: string;
-    ring: string;
-  };
-}
-export async function getBrandTheme(): Promise<BrandThemeInfo> {
-  return apiFetch<BrandThemeInfo>('/site-settings/getBrandTheme', {}, { auth: false });
-}
-
-/** برندبوک سمت سرور — hex فعال برای تزریق به اسکریپت بوت تم (root layout).
- *  کش ۳۰ ثانیه‌ای: تغییر برند از پنل حداکثر نیم دقیقه بعد در رندر صفحات
- *  جدید می‌نشیند؛ خطا → آبی آیمچ (پیش‌فرض) تا سایت بی‌رنگ نماند. */
-export async function getBrandHexSSR(revalidate = 30): Promise<string> {
-  try {
-    const raw = await serverPost<BrandThemeInfo>('/site-settings/getBrandTheme', {}, revalidate);
-    return raw?.palette?.primary ?? '#2563EB';
-  } catch {
-    return '#2563EB';
-  }
-}
+/* (۲۸-۱۲ برندبوک v8) رنگ برند سایت ثابت «قرمز دیواری» در کد است
+ * (src/lib/theme.ts) — دیگر از سرور (SiteSetting.brandTheme) نمی‌آید؛
+ * getBrandTheme/getBrandHexSSR حذف شدند. */
 
 /** دفتر خرید من — دسته‌های برگ + حداقل سفارش + دوره */
 export async function getMyBuyerBook(): Promise<MyBuyerBook> {
@@ -2481,7 +2454,7 @@ export async function getMyCatalogSettings(): Promise<CatalogSettings | null> {
  *  ۴۰۴ِ بک‌اندِ بدون اندپوینت را به پیام روشن فارسی ترجمه می‌کند
  *  (گزارش مالک ۱۰-۱۱ دور ۴: قبلاً «Cannot POST /api/v1/…» خام می‌آمد). */
 export async function updateMyCatalogSettings(
-  patch: Partial<Pick<CatalogSettings, 'catalogId' | 'brandName' | 'brandColor' | 'brandIcon' | 'brandLogo' | 'allowCalls'>>,
+  patch: Partial<Pick<CatalogSettings, 'catalogId' | 'brandName' | 'brandIcon' | 'brandLogo' | 'allowCalls'>>,
 ): Promise<CatalogSettings> {
   let d: { settings: CatalogSettings } | null;
   try {
@@ -2557,7 +2530,7 @@ export async function getMyBuyerBookSettings(): Promise<BuyerBookSettings | null
  *  (عنوان بنر/سمت/شرایط تامین) هم همین‌جا ذخیره می‌شوند (مالک ۱۱-۱۱). */
 export async function updateMyBuyerBookSettings(
   patch: Partial<
-    Pick<BuyerBookSettings, 'bookId' | 'brandColor' | 'logo' | 'bannerTitle' | 'managerTitle' | 'supplyTerms' | 'allowCalls'>
+    Pick<BuyerBookSettings, 'bookId' | 'logo' | 'bannerTitle' | 'managerTitle' | 'supplyTerms' | 'allowCalls'>
   >,
 ): Promise<BuyerBookSettings> {
   let d: { settings: BuyerBookSettings } | null;

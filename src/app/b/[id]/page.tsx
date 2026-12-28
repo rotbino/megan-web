@@ -53,11 +53,10 @@ export default async function BuyerBookPage({ params }: Props) {
   const sharePath = settings.bookId ? `/b/${settings.bookId}` : `/b/${id}`;
 
   return (
-    // رنگ برند به‌صورت CSS var به همهٔ فرزندان می‌رسد (عین کاتالوگ /c)
-    <div
-      style={{ ['--catalog-accent' as string]: settings.brandColor || 'var(--primary)' } as React.CSSProperties}
-      className="min-h-dvh bg-background"
-    >
+    // (۲۸-۱۲ برندبوک v8) لهجهٔ رنگی دفتر دیگر انتخاب کاربر نیست — توکن
+    // ‏--catalog-accent در globals.css سراسری روی var(--primary) (قرمز دیواری)
+    // ثابت شده و به همهٔ فرزندان می‌رسد (عین کاتالوگ /c)
+    <div className="min-h-dvh bg-background">
       <BookPublicHeader name={book.name} settings={settings} sharePath={sharePath} />
       <main className="flex-1">
         {/* محتوای گیت‌دار — کالاها، نظرات و مشخصات خریدار؛ آمار ذخیره‌ها */}

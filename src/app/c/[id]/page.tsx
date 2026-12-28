@@ -140,7 +140,7 @@ async function getCatalogPageData(
   if (!seller) return null;
   return {
     seller,
-    settings: { catalogId: id, brandName: null, brandColor: null, brandIcon: 'store' },
+    settings: { catalogId: id, brandName: null, brandIcon: 'store' },
   };
 }
 
@@ -213,18 +213,16 @@ export default async function CatalogPage({ params }: Props) {
     (settings.allowCalls ?? true) && (user.allow_calls ?? true);
 
   return (
-    // رنگ برند به‌صورت CSS var به همهٔ فرزندان می‌رسد؛ بدون رنگ دلخواه =
-    // همان تم نقره‌ای آیمچ (var پیش‌فرض). لهجه‌ها: آیکون بخش‌ها، نوار
-    // ناوبری و دکمه‌های هدر — متن‌ها همیشه توکنی می‌مانند (کنتراست تضمین)
-    <div
-      style={{ ['--catalog-accent' as string]: settings.brandColor || 'var(--primary)' } as React.CSSProperties}
-    >
+    // (۲۸-۱۲ برندبوک v8) لهجهٔ رنگی کاتالوگ دیگر انتخاب کاربر نیست — توکن
+    // ‏--catalog-accent در globals.css سراسری روی var(--primary) (قرمز دیواری)
+    // ثابت شده؛ لهجه‌ها: آیکون بخش‌ها، نوار ناوبری و دکمه‌های هدر.
+    // متن‌ها همیشه توکنی می‌مانند (کنتراست تضمین)
+    <div>
       {/* هدر اختصاصی کاتالوگ (خواستهٔ ۱۰-۱۱ دور ۳) — به‌جای هدر آیمچ
           (جستجو/لینک‌ها)؛ این صفحه سند شخصی فروشنده است */}
       <CatalogHeader
         brandName={brandName}
         brandIcon={settings.brandIcon}
-        brandColor={settings.brandColor}
         brandLogo={settings.brandLogo}
         sharePath={sharePath}
       />

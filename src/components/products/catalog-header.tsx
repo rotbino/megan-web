@@ -11,8 +11,9 @@
  *  • (۲۸-۱۲) دکمهٔ بازگشت حذف شد — «جای خیلی بد و غلطی» بود؛ مرورگر
  *    خودش دکمهٔ Back دارد و این‌جا صفحهٔ مقصدِ لینک‌های اشتراک‌گذاری است،
  *    نه صفحهٔ واسط.
- * رنگ برند از CSS var ‏--catalog-accent می‌آید که ریشهٔ صفحه ست کرده؛
- * بدون رنگ دلخواه، همان تم نقره‌ای آیمچ برقرار می‌ماند.
+ * (۲۸-۱۲ برندبوک v8) لهجهٔ رنگی همیشه رنگ برند آیمچ است — توکن CSS
+ * ‏--catalog-accent که globals.css روی var(--primary) (قرمز دیواری)
+ * ثابت کرده؛ دیگر رنگ دلخواه فروشنده‌ای وجود ندارد.
  */
 
 import { BrandLogo } from '@/components/shared/brand';
@@ -25,13 +26,11 @@ import { absoluteUrl } from '@/lib/use-origin';
 export function CatalogHeader({
   brandName,
   brandIcon,
-  brandColor,
   brandLogo,
   sharePath,
 }: {
   brandName: string;
   brandIcon: string;
-  brandColor: string | null;
   /** (۲۸-۱۲) لوگوی دلخواه فروشنده — جای آیکون فروشنده در هدر کاتالوگ */
   brandLogo?: string | null;
   /** مسیر نسبی کاتالوگ (مثل /c/{id}) — موقع اشتراک‌گذاری با
@@ -41,7 +40,6 @@ export function CatalogHeader({
   const { toast } = useToast();
   const { Icon } = catalogIcon(brandIcon);
   void Icon; // آیکون فروشنده دیگر در هدر نیست (خواستهٔ ۲۸-۱۲) — brandIcon برای بک‌اند و ProfileHero می‌ماند
-  const accent = brandColor || undefined; // CSS var --catalog-accent
 
   const share = async () => {
     // لینک از location میزبانیِ فعلی ساخته می‌شود — نه دامنهٔ کانفیگ
@@ -63,7 +61,6 @@ export function CatalogHeader({
   return (
     <header
       className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85"
-      style={accent ? { borderColor: `${accent}55` } : undefined}
     >
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 lg:px-6">
         {/* هویت برند — لوگوی آیمچ (کلیک → خانه) + نام برند + بج کاتالوگ */}
@@ -94,7 +91,7 @@ export function CatalogHeader({
             <p
               className="mt-0.5 hidden items-center gap-1 text-[10.5px] font-medium text-muted-foreground sm:inline-flex"
             >
-              <BookOpen size={11} style={accent ? { color: accent } : undefined} />
+              <BookOpen size={11} />
               کاتالوگ آنلاین
             </p>
           </div>
@@ -105,8 +102,7 @@ export function CatalogHeader({
           <button
             type="button"
             onClick={share}
-            className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white shadow-sm transition-[filter] hover:brightness-95"
-            style={{ backgroundColor: accent ?? 'var(--primary)' }}
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-white shadow-sm transition-[filter] hover:brightness-95"
           >
             <Share2 size={15} />
             <span className="hidden sm:inline">اشتراک گذاری</span>

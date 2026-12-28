@@ -25,10 +25,15 @@ import {
 } from 'lucide-react';
 
 /**
- * برند کاتالوگ (خواستهٔ مالک ۱۰-۱۱ دور ۳) — فهرست رسمی آیکون‌ها و رنگ‌های
- * پیشنهادی برای شخصی‌سازی کاتالوگ. کلیدها همان چیزی است که در بک‌اند
+ * برند کاتالوگ (خواستهٔ مالک ۱۰-۱۱ دور ۳) — فهرست رسمی آیکون‌ها برای
+ * شخصی‌سازی کاتالوگ. کلیدها همان چیزی است که در بک‌اند
  * (catalog/updateSettings → brandIcon) ذخیره می‌شود؛ اضافه‌کردن آیکون جدید
  * = یک خط در CATALOG_ICONS (بک‌اند فقط الگوی کلید را ولیدیت می‌کند).
+ *
+ * (۲۸-۱۲) «رنگ کاتالوگ» حذف شد — خواستهٔ مالک: انتخاب رنگ از کاربر گرفته
+ * شود؛ همهٔ کاتالوگ‌ها همیشه هم‌رنگ برند آیمچ (قرمز دیواری) هستند و لهجهٔ
+ * رنگی از توکن CSS ‏--catalog-accent می‌آید که globals.css روی var(--primary)
+ * ثابت کرده است. CATALOG_COLORS/isValidBrandColor/brandAccentStyle حذف شدند.
  */
 
 export interface CatalogIconDef {
@@ -68,23 +73,6 @@ export function catalogIcon(key: string | null | undefined): CatalogIconDef {
   return CATALOG_ICONS.find((i) => i.key === key) ?? CATALOG_ICONS[0];
 }
 
-/** رنگ‌های پیشنهادی برند — پالت سنجیده: خنثی آیمچ + مکمل‌های شناخته‌شده */
-export const CATALOG_COLORS: { hex: string; label: string }[] = [
-  { hex: '', label: 'پیش‌فرض آیمچ' },
-  { hex: '#0e9f6e', label: 'سبز' },
-  { hex: '#0284c7', label: 'آبی' },
-  { hex: '#7c3aed', label: 'بنفش' },
-  { hex: '#db2777', label: 'صورتی' },
-  { hex: '#ea580c', label: 'نارنجی' },
-  { hex: '#b45309', label: 'قهوه‌ای' },
-  { hex: '#334155', label: 'زغالی' },
-];
-
-/** رنگ برند معتبر؟ — hex ۶ رقمی یا رشتهٔ خالی (پیش‌فرض) */
-export function isValidBrandColor(hex: string): boolean {
-  return hex === '' || /^#[0-9a-fA-F]{6}$/.test(hex);
-}
-
 /** آیدی کاتالوگ معتبر؟ — حروف کوچک لاتین/رقم/خط تیره، ۳ تا ۳۰ نویسه */
 export const CATALOG_ID_RE = /^[a-z0-9-]{3,30}$/;
 
@@ -96,10 +84,4 @@ export function catalogIdError(id: string): string | null {
   }
   if (/^-|-$/.test(id)) return 'آیدی نباید با خط تیره شروع یا تمام شود.';
   return null;
-}
-
-/** سبک درون‌خطیِ لهجهٔ رنگ برند — روی عنصرِ ریشهٔ صفحه (CSS var).
- *  رنگ خالی = هیچ (تم پیش‌فرض آیمچ برقرار می‌ماند). */
-export function brandAccentStyle(brandColor: string | null | undefined): React.CSSProperties {
-  return brandColor ? ({ ['--catalog-accent' as string]: brandColor } as React.CSSProperties) : {};
 }

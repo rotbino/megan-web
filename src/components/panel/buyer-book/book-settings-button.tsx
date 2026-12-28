@@ -10,7 +10,9 @@
  *    (مثل «فقط تولیدکنندگان پیشنهاد بدهند» یا «حمل بر عهده فروشنده»)؛ اختیاری
  *  • دکمهٔ تماس دفتر (خواستهٔ مالک ۱۱-۱۱) — کلید مستقل این صفحه؛ خاموش =
  *    تامین‌کنندگان فقط دکمهٔ چت می‌بینند (کاتالوگ/پروفایل کلید خودش را دارند)
- *  • رنگ برند + لوگوی دلخواه (آپلود) — با پیش‌نمایش زندهٔ جلد دفتر
+ *  • لوگوی دلخواه (آپلود) — با پیش‌نمایش زندهٔ جلد دفتر
+ *    (۲۸-۱۲) «رنگ برند دفتر» حذف شد — دفترها همیشه هم‌رنگ برند آیمچ
+ *    (قرمز دیواری) هستند؛ رنگ از کاربر گرفته شد.
  * ذخیره: buyerBook/updateSettings (سرور منبع حقیقت ولیدیشن است).
  * چیدمان عین مودال تنظیمات کاتالوگ: بدنهٔ اسکرول‌شوندهٔ عمودی + فوتر فیکس.
  */
@@ -25,7 +27,6 @@ import {
   ExternalLink,
   ImagePlus,
   Loader2,
-  Palette,
   PhoneOff,
   ScrollText,
   Trash2,
@@ -49,7 +50,7 @@ import { useToast } from '@/hooks/use-toast';
 import { uploadImage } from '@/lib/api/client';
 import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
 import { useOrigin } from '@/lib/use-origin';
-import { CATALOG_COLORS, catalogIdError, isValidBrandColor } from '@/lib/catalog-brand';
+import { catalogIdError } from '@/lib/catalog-brand';
 import { toFa } from '@/lib/format';
 import type { BuyerBookSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -146,7 +147,7 @@ export function BookSettingsButton({ className }: { className?: string }) {
   const settings: BuyerBookSettings | null = fetched ??
     (settledEmpty
       ? {
-          bookId: null, brandColor: null, logo: null,
+          bookId: null, logo: null,
           bannerTitle: null, managerTitle: null, supplyTerms: null,
           allowCalls: true,
         }
@@ -155,7 +156,6 @@ export function BookSettingsButton({ className }: { className?: string }) {
 
   // ── پیش‌نویس فیلدها ── seed با دیتای سرور ──
   const [idDraft, setIdDraft] = useState('');
-  const [colorDraft, setColorDraft] = useState('');
   const [logoDraft, setLogoDraft] = useState<string | null>(null);
   const [bannerDraft, setBannerDraft] = useState('');
   const [termsDraft, setTermsDraft] = useState('');
@@ -166,7 +166,6 @@ export function BookSettingsButton({ className }: { className?: string }) {
   useEffect(() => {
     if (!settings || seeded) return;
     setIdDraft(settings.bookId ?? '');
-    setColorDraft(settings.brandColor ?? '');
     setLogoDraft(settings.logo ?? null);
     setBannerDraft(settings.bannerTitle ?? '');
     setTermsDraft(settings.supplyTerms ?? '');
@@ -218,7 +217,6 @@ export function BookSettingsButton({ className }: { className?: string }) {
   const dirty =
     !!settings &&
     (idDraft !== currentBookId ||
-      (colorDraft || null) !== (settings.brandColor ?? null) ||
       (logoDraft ?? null) !== (settings.logo ?? null) ||
       (bannerDraft.trim() || null) !== (settings.bannerTitle ?? null) ||
       (termsDraft.trim() || null) !== (settings.supplyTerms ?? null) ||
@@ -228,7 +226,7 @@ export function BookSettingsButton({ className }: { className?: string }) {
     (!!idDraft && !!formatError) || idStatus.kind === 'taken' || idStatus.kind === 'checking';
   const canSave = dirty && !idBlocked && !updateSettings.isPending;
 
-  const previewAccent = colorDraft || 'var(--primary)';
+  const previewAccent = 'var(--primary)';
   const previewName = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'نام شما';
   // نام کسب‌وکار پروفایل — پیش‌فرض عنوان بنر «دفتر خرید + کسب‌وکار» (خواستهٔ مالک ۱۱-۱۱)
   const previewCompanyName = profile?.profile.companyName?.trim() || '';
@@ -275,7 +273,6 @@ export function BookSettingsButton({ className }: { className?: string }) {
     try {
       await updateSettings.mutateAsync({
         ...(idDraft !== currentBookId ? { bookId: idDraft } : {}),
-        ...(colorDraft !== (settings?.brandColor ?? '') ? { brandColor: colorDraft } : {}),
         ...(logoDraft !== (settings?.logo ?? null) ? { logo: logoDraft } : {}),
         ...((bannerDraft.trim() || null) !== (settings?.bannerTitle ?? null)
           ? { bannerTitle: bannerDraft.trim() }
@@ -499,68 +496,9 @@ export function BookSettingsButton({ className }: { className?: string }) {
                     />
                   </div>
 
-                  {/* رنگ برند */}
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-bold">رنگ برند دفتر</p>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {CATALOG_COLORS.map(({ hex, label }) => (
-                        <button
-                          key={label}
-                          type="button"
-                          title={label}
-                          aria-label={`رنگ ${label}`}
-                          aria-pressed={hex ? colorDraft === hex : colorDraft === ''}
-                          onClick={() => setColorDraft(hex)}
-                          className={cn(
-                            'grid size-8 place-items-center rounded-full border-2 transition-transform hover:scale-110',
-                            hex ? colorDraft === hex : colorDraft === ''
-                              ? 'border-foreground'
-                              : 'border-transparent',
-                          )}
-                          style={hex ? { backgroundColor: hex } : undefined}
-                        >
-                          {!hex && <span className="text-[9px] font-bold text-muted-foreground">پیش‌فرض</span>}
-                          {hex === '' && colorDraft === '' && <Check size={12} className="text-foreground" />}
-                        </button>
-                      ))}
-                      {/* رنگ دلخواه — native color input */}
-                      <label
-                        className={cn(
-                          'relative grid size-8 cursor-pointer place-items-center rounded-full border-2 transition-transform hover:scale-110',
-                          isValidBrandColor(colorDraft) &&
-                            colorDraft &&
-                            !CATALOG_COLORS.some((c) => c.hex === colorDraft)
-                            ? 'border-foreground'
-                            : 'border-transparent',
-                        )}
-                        title="رنگ دلخواه"
-                        style={{
-                          backgroundColor:
-                            isValidBrandColor(colorDraft) && colorDraft && !CATALOG_COLORS.some((c) => c.hex === colorDraft)
-                              ? colorDraft
-                              : 'var(--secondary)',
-                        }}
-                      >
-                        <Palette
-                          size={13}
-                          className={cn(
-                            'text-muted-foreground',
-                            isValidBrandColor(colorDraft) &&
-                              colorDraft &&
-                              !CATALOG_COLORS.some((c) => c.hex === colorDraft) &&
-                              'text-white mix-blend-difference',
-                          )}
-                        />
-                        <input
-                          type="color"
-                          className="absolute inset-0 size-full cursor-pointer opacity-0"
-                          value={isValidBrandColor(colorDraft) && colorDraft ? colorDraft : '#64748b'}
-                          onChange={(e) => setColorDraft(e.target.value)}
-                          aria-label="انتخاب رنگ دلخواه"
-                        />
-                      </label>
-                    </div>
-                  </div>
+                  {/* (۲۸-۱۲) «رنگ برند دفتر» حذف شد — دفترها همیشه هم‌رنگ
+                      برند آیمچ (قرمز دیواری) هستند؛ انتخاب رنگ از کاربر
+                      گرفته شد. */}
 
                   {/* پیش‌نمایش زندهٔ جلد دفتر — طراحی جدید (خواستهٔ مالک ۱۱-۱۱):
                       لوگو روی بنر، تصویر پروفایل در ردیف هویت، «مسوول خرید: نام» */}
@@ -610,7 +548,7 @@ export function BookSettingsButton({ className }: { className?: string }) {
                         <p className="min-w-0 truncate text-[13px] font-extrabold">
                           <span
                             className="text-[10px] font-bold"
-                            style={{ color: colorDraft || 'var(--primary)' }}
+                            style={{ color: 'var(--primary)' }}
                           >
                             مسوول خرید:{" "}
                           </span>

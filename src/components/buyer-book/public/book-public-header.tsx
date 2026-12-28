@@ -5,8 +5,9 @@
  * — قرینهٔ هدر کاتالوگ: به‌جای هدر بزرگ آیمچ، این صفحه سند شخصی خریدار است.
  *  • سمت راست: لوگو (یا حرف اول نام) با رنگ برند + نام خریدار + بج «دفتر خرید»
  *  • سمت چپ: اشتراک‌گذاری (Web Share / کپی) + بازگشت
- * رنگ برند از CSS var ‏--catalog-accent می‌آید که ریشهٔ صفحه ست کرده؛ بدون
- * رنگ دلخواه، همان تم آیمچ برقرار می‌ماند.
+ * (۲۸-۱۲ برندبوک v8) لهجهٔ رنگی همیشه رنگ برند آیمچ است — توکن CSS
+ * ‏--catalog-accent که globals.css روی var(--primary) (قرمز دیواری)
+ * ثابت کرده؛ دیگر رنگ دلخواه خریداری وجود ندارد.
  */
 
 import { ArrowRightIcon } from '@/components/shared/pascal-icons';
@@ -28,7 +29,6 @@ export function BookPublicHeader({
 }) {
   const { toast } = useToast();
   const router = useRouter();
-  const accent = settings.brandColor || undefined;
 
   const share = async () => {
     const url = sharePath ? absoluteUrl(sharePath) : (typeof window !== 'undefined' ? window.location.href : '');
@@ -54,7 +54,6 @@ export function BookPublicHeader({
   return (
     <header
       className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85"
-      style={accent ? { borderColor: `${accent}55` } : undefined}
     >
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 lg:px-6">
         {/* هویت — لوگو/حرف اول + نام خریدار + بج دفتر خرید */}
@@ -67,8 +66,7 @@ export function BookPublicHeader({
             />
           ) : (
             <span
-              className="grid size-9 shrink-0 place-items-center rounded-lg text-lg font-black text-white shadow-sm"
-              style={{ backgroundColor: accent ?? 'var(--primary)' }}
+              className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-lg font-black text-white shadow-sm"
               aria-hidden
             >
               {name.trim().charAt(0) || 'د'}
@@ -79,7 +77,7 @@ export function BookPublicHeader({
             <p
               className="mt-0.5 hidden items-center gap-1 text-[10.5px] font-medium text-muted-foreground sm:inline-flex"
             >
-              <BookOpen size={11} style={accent ? { color: accent } : undefined} />
+              <BookOpen size={11} />
               {/* سمت ثابت مسئول خرید (خواستهٔ مالک ۱۱-۱۱) — قابل ویرایش نیست */}
               مسوول خرید
             </p>
@@ -100,8 +98,7 @@ export function BookPublicHeader({
           <button
             type="button"
             onClick={share}
-            className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white shadow-sm transition-[filter] hover:brightness-95"
-            style={{ backgroundColor: accent ?? 'var(--primary)' }}
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-white shadow-sm transition-[filter] hover:brightness-95"
           >
             <Share2 size={15} />
             <span className="hidden sm:inline">اشتراک گذاری</span>
