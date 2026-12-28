@@ -349,15 +349,17 @@ export async function uploadImageWithProgress(
 /**
  * همگام‌سازی پس‌زمینه به آروان (۲۹-۱۲ — خواستهٔ مالک: «آپلود در پشت صحنه به
  * ابر هم برود و کاربر متوجه نشود»): فقط وقتی سوییچ arvan فعال است، مسیر
- * /uploads فایل تازه را به /api/images-arvan-sync می‌دهیم و فرص می‌رویم؛
+ * /uploads فایل تازه را به /images-arvan-sync می‌دهیم و فرص می‌رویم؛
  * خطا هرگز به کاربر نمی‌رسد — سرور در اولین همگام‌سازی بعدی هم جبران می‌کند.
+ * (۲۹-۱۲ دور ۲) مسیر بیرونِ /api — انجین‌اکسِ پروداکشن /api/* را مستقیم به
+ * بک‌اند NestJS می‌برد و روت فرانت اجرا نمی‌شد؛ الگوی /revalidate (۲۳-۱۲).
  */
 function backgroundArvanSync(uploaded: { url?: string | null }): void {
   try {
     if (typeof window === 'undefined' || imageSourceMode() !== 'arvan') return;
     const p = uploadsPathOf(uploaded?.url);
     if (!p) return;
-    void fetch('/api/images-arvan-sync', {
+    void fetch('/images-arvan-sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: p }),

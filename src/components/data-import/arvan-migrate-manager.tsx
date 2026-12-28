@@ -43,7 +43,9 @@ import { useToast } from '@/hooks/use-toast';
 import { getAdminToken } from '@/lib/admin/api';
 import { imageSourceMode } from '@/lib/image-host';
 
-const API = '/api/admin/images-migrate';
+// (۲۹-۱۲ دور ۲) بیرونِ /api — انجین‌اکسِ پروداکشن /api/* را مستقیم به بک‌اند
+// NestJS می‌برد و روت فرانت اجرا نمی‌شد؛ الگوی /revalidate (۲۳-۱۲).
+const API = '/images-migrate';
 
 type StepResult = {
   ok: boolean;
