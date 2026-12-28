@@ -315,7 +315,9 @@ export async function fetchBascolCookies(): Promise<{ cookies: string[]; unautho
     /* SSR/حالت خصوصی */
   }
   try {
-    const r = await fetch('/api/importer/bascol-cookies', {
+    // (۲۹-۱۲ دور ۲) بیرونِ /api — انجین‌اکسِ پروداکشن /api/* را مستقیم به
+    // بک‌اند NestJS می‌برد و روت فرانت اجرا نمی‌شد؛ الگوی /revalidate (۲۳-۱۲).
+    const r = await fetch('/importer-bascol-cookies', {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       cache: 'no-store',
     });
