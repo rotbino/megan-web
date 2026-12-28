@@ -24,6 +24,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
   BarChart3,
+  BookOpen,
   Eye,
   EyeOff,
   ImageIcon,
@@ -44,7 +45,6 @@ import { PanelCard, PanelEmptyState } from '@/components/panel/panel-parts';
 import { LadderPayDialog } from '@/components/panel/ladder-pay-dialog';
 import { DeleteProductDialog } from '@/components/panel/delete-product-dialog';
 import { QuickPriceModal } from '@/components/panel/quick-price-modal';
-import { CatalogSettingsButton } from '@/components/panel/catalog/catalog-settings-button';
 import { REJECTION_REASONS } from '@/lib/mock/data';
 import { priceFa, stockFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -290,9 +290,14 @@ function MyProductsPageInner() {
               </Link>
             </Button>
           )}
-          {/* تنظیمات کاتالوگ (خواستهٔ ۱۰-۱۱ دور ۳) — آیدی لینک/برند/رنگ/آیکون
-              کاتالوگ (همان صفحهٔ عمومی فروشنده) */}
-          <CatalogSettingsButton />
+          {/* (۲۸-۱۲) دکمهٔ «کاتالوگ» دیگر مودال تکراری باز نمی‌کند — مستقیم
+              به هاب «کاتالوگ من» می‌رود (خواستهٔ مالک: مودال تکراری حذف شود) */}
+          <Button asChild size="sm" variant="outline" className="rounded-md text-xs h-9">
+            <Link href="/panel/catalog" title="کاتالوگ من — لینک اشتراک، استعلام‌ها و دفتر مشتریان">
+              <BookOpen size={15} />
+              کاتالوگ
+            </Link>
+          </Button>
           {/* ثبت محصول — برای همه مستقیم به فرم (خواستهٔ مالک ۱-۲:
               کالاهای ایمپورتی از قبل در پنل است؛ گام ایمپورت حذف شد) */}
           <Button asChild size="sm" className="rounded-md text-xs h-9">

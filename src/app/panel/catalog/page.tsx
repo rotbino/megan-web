@@ -10,6 +10,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import {
+  AlertTriangle,
   BookmarkCheck,
   Copy,
   ExternalLink,
@@ -17,16 +18,19 @@ import {
   FileQuestion,
   Instagram,
   Link2,
+  PenLine,
+  Settings,
   TrendingUp,
   Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CatalogSettingsButton } from '@/components/panel/catalog/catalog-settings-button';
+import { CatalogSettingsDialog } from '@/components/panel/catalog/catalog-settings-dialog';
+import { SendToContactsButton } from '@/components/shared/send-to-contacts';
 import { SellerInquiriesTab } from '@/components/catalog/seller-inquiries-tab';
 import { CustomersTab } from '@/components/catalog/customers-tab';
 import { useAuth } from '@/lib/mock/auth';
-import { useCatalogStats, useSellerInquiries } from '@/lib/mock/hooks';
+import { useCatalogStats, useMyCatalogSettings, useSellerInquiries } from '@/lib/mock/hooks';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { toFa } from '@/lib/format';
@@ -35,6 +39,9 @@ type Tab = 'overview' | 'inquiries' | 'customers';
 
 export default function MyCatalogPage() {
   const [tab, setTab] = useState<Tab>('overview');
+  // (۲۸-۱۲ عصر) دیالوگ تنظیمات کنترل‌شونده است — هم آیکون سربرگ و هم هشدار
+  // «آدرس تصادفی» نمای کلی همان یک دیالوگ را باز می‌کنند
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -43,12 +50,23 @@ export default function MyCatalogPage() {
         <div>
           <h1 className="text-lg font-black">کاتالوگ من</h1>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            سایت اختصاصی محصولات شما — به‌روز نگه دارید، به اشتراک بگذارید و استعلام بگیرید.
+            سایت اختصاصی محصولات شما — به‌روز نگه دارید، به اشتراک بگذارید و به
+            درخواست‌های پیش‌فاکتور رسیدگی کنید.
           </p>
         </div>
+        {/* (خواستهٔ مالک ۲۸-۱۲ عصر) تنظیمات فقط آیکون شد — پنل حرفه‌ای‌تر */}
         <div className="flex items-center gap-2">
           <ViewCatalogLink />
-          <CatalogSettingsButton />
+          <Button
+            size="icon"
+            variant="outline"
+            className="size-9 shrink-0 rounded-md"
+            onClick={() => setSettingsOpen(true)}
+            title="تنظیمات کاتالوگ — آدرس لینک، برند، لوگو و دکمهٔ تماس"
+            aria-label="تنظیمات کاتالوگ"
+          >
+            <Settings size={16} />
+          </Button>
         </div>
       </div>
 
@@ -79,9 +97,12 @@ export default function MyCatalogPage() {
       </div>
 
       {/* بدنهٔ تب */}
-      {tab === 'overview' && <OverviewTab />}
+      {tab === 'overview' && <OverviewTab onOpenSettings={() => setSettingsOpen(true)} />}
       {tab === 'inquiries' && <SellerInquiriesTab />}
       {tab === 'customers' && <CustomersTab />}
+
+      {/* دیالوگ «تنظیمات کاتالوگ» — از آیکون سربرگ و هشدار «آدرس تصادفی» باز می‌شود */}
+      <CatalogSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
 }
@@ -98,27 +119,43 @@ function NewInquiriesBadge() {
   );
 }
 
-/** لینک «مشاهده کاتالوگ عمومی» — مسیر پایدار /c/{userName} */
+/** لینک «مشاهده کاتالوگ» — آدرس سفارشی اگر تعیین شده، وگرنه userName.
+ *  (۲۸-۱۲ عصر) عنوان از «مشاهده کاتالوگ من» به «مشاهده کاتالوگ» کوتاه شد. */
 function ViewCatalogLink() {
   const { user } = useAuth();
+  const { data: settings } = useMyCatalogSettings(!!user);
   if (!user) return null;
+  const catalogId = settings?.catalogId || user.userName;
   return (
     <Button asChild variant="outline" size="sm" className="h-9 rounded-md">
-      <Link href={`/c/${user.userName}`} className="inline-flex items-center gap-1.5">
+      <Link href={`/c/${catalogId}`} className="inline-flex items-center gap-1.5">
         <ExternalLink size={14} />
-        مشاهده کاتالوگ من
+        مشاهده کاتالوگ
       </Link>
     </Button>
   );
 }
 
 /** نمای کلی — لینک اشتراک + آمار + نمودار روزانه + پربازدیدها */
-function OverviewTab() {
+function OverviewTab({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { data, isLoading } = useCatalogStats();
   const { user } = useAuth();
+  const { data: settings } = useMyCatalogSettings(!!user);
   const { toast } = useToast();
-  const shareUrl = user ? `https://imach.ir/c/${user.userName}` : 'https://imach.ir';
+
+  // آدرس عمومی کاتالوگ — آدرس سفارشی (اگر کاربر تعیین کرده) وگرنه userName؛
+  // اشتراک‌گذاری و «مشاهده کاتالوگ» همه از همین آدرس واحد می‌روند
+  const catalogId = settings?.catalogId || user?.userName || '';
+  const shareUrl = catalogId ? `https://imach.ir/c/${catalogId}` : 'https://imach.ir';
   const shareText = `کاتالوگ محصولات ما در آیمچ: ${shareUrl}`;
+
+  // (خواستهٔ مالک ۲۸-۱۲ عصر) آدرس هنوز تصادفی است؟ userName‌های آیمچ همیشه
+  // تصادفی‌اند؛ تا وقتی کاربر آدرس سفارشی انتخاب نکرده، با خط قرمز گوشزد
+  // می‌شود (catalogIdIsAuto از بک‌آپ — فالبک: آدرس = userName)
+  const isAutoAddress =
+    !!user &&
+    !!catalogId &&
+    (settings ? (settings.catalogIdIsAuto ?? settings.catalogId === user.userName) : false);
 
   const copy = async () => {
     try {
@@ -174,6 +211,32 @@ function OverviewTab() {
           این لینک را در واتساپ، تلگرام، بله، روبیکا یا ایتا برای مشتریان‌تان بفرستید — قیمت‌های
           به‌روزِ کاتالوگ‌تان همان‌جا دیده می‌شود.
         </p>
+
+        {/* (خواستهٔ مالک ۲۸-۱۲ عصر) آدرس تصادفی — خط قرمز همان‌جای «لینک
+            کاتالوگ شما» + دکمهٔ اصلاح؛ کاربر باید پیش از اشتراک‌گذاری آدرس
+            گویا (مثل ahmad) تعیین کند */}
+        {isAutoAddress && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2.5">
+            <p className="flex min-w-0 items-start gap-1.5 text-[11px] font-bold leading-5 text-destructive">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              <span>
+                آدرس کاتالوگ شما تصادفی است (‏
+                <span dir="ltr" className="font-mono">{catalogId}</span>‏)؛ پیش از فرستادن لینک
+                برای مشتریان، آدرس گویا و به‌یادماندنی انتخاب کنید — مثلاً{' '}
+                <span dir="ltr" className="font-mono">imach.ir/c/ahmad</span>
+              </span>
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 shrink-0 rounded-md border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={onOpenSettings}
+            >
+              <PenLine size={13} />
+              انتخاب آدرس گویا
+            </Button>
+          </div>
+        )}
         <div className="mt-3 flex gap-2">
           <input
             readOnly
@@ -187,15 +250,21 @@ function OverviewTab() {
             کپی لینک
           </Button>
         </div>
-        {/* پیام‌رسان‌ها — واتساپ/تلگرام + پیام‌رسان‌های ایرانی (خواستهٔ مالک
-            ۲۸-۱۲: بله، روبیکا و ایتا هم اضافه شوند — در ایران با این‌ها هم کار
-            می‌شود) */}
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {/* پیام‌رسان‌ها — واتساپ/تلگرام + بله/روبیکا/ایتا (خواستهٔ مالک ۲۸-۱۲).
+            (۲۸-۱۲ عصر) موبایل: نوار افقی قابل‌اسکرول — نه ردیف‌های روی‌هم
+            (خواستهٔ مالک: «زیر هم اصلا حرفه‌ای نیست»)؛ دسکتاپ: گرید ۳/۵ ستونه.
+            «ارسال به مخاطبین» (خواستهٔ همان روز) اول نوار است — فقط موبایل. */}
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5">
+          <SendToContactsButton
+            shareUrl={shareUrl}
+            shareText={shareText}
+            className="h-9 w-auto shrink-0 whitespace-nowrap rounded-lg"
+          />
           <a
             href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#25D366]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#25D366]/90 px-4 text-xs font-bold text-white transition-filter hover:brightness-95 sm:px-3"
           >
             ارسال در واتساپ
           </a>
@@ -203,7 +272,7 @@ function OverviewTab() {
             href={`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent('کاتالوگ محصولات ما در آیمچ')}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#229ED9]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#229ED9]/90 px-4 text-xs font-bold text-white transition-filter hover:brightness-95 sm:px-3"
           >
             ارسال در تلگرام
           </a>
@@ -211,14 +280,14 @@ function OverviewTab() {
             href={`https://ble.ir/share?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent('کاتالوگ محصولات ما در آیمچ')}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#2962FF]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#2962FF]/90 px-4 text-xs font-bold text-white transition-filter hover:brightness-95 sm:px-3"
           >
             ارسال در بله
           </a>
           <button
             type="button"
             onClick={shareRubika}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#5E46D5]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#5E46D5]/90 px-4 text-xs font-bold text-white transition-filter hover:brightness-95 sm:px-3"
           >
             ارسال در روبیکا
           </button>
@@ -226,7 +295,7 @@ function OverviewTab() {
             href={`https://eitaa.com/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent('کاتالوگ محصولات ما در آیمچ')}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0EA5E9]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0EA5E9]/90 px-4 text-xs font-bold text-white transition-filter hover:brightness-95 sm:px-3"
           >
             ارسال در ایتا
           </a>

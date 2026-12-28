@@ -17,18 +17,22 @@
  * چیدمان (خواستهٔ مالک ۱۰-۱۱ دور ۴): بدنهٔ اسکرول‌شونده + فوتر فیکسِ
  * پایین مودال با دکمه‌های «انصراف» و «ذخیره تغییرات» که با اسکرول
  * حرکت نمی‌کنند؛ بدون اسکرول افقی.
+ * (۲۸-۱۲ عصر) کامپوننت «کنترل‌شونده» شد (open/onOpenChange از والد) —
+ * هم دکمهٔ آیکون تنظیمات سربرگ و هم هشدار «آدرس تصادفی» نمای کلی
+ * همین یک دیالوگ را باز می‌کنند؛ عنوان مودال هم «تنظیمات کاتالوگ» شد
+ * (خواستهٔ مالک ۲۸-۱۲ عصر — حرفه‌ای‌تر شدن پنل کاتالوگ).
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  BookOpen,
   Bookmark,
   Check,
   Copy,
   ExternalLink,
   Loader2,
   PhoneOff,
+  Settings,
   Upload,
   Users,
   X,
@@ -57,10 +61,16 @@ import { cn } from '@/lib/utils';
 
 type IdStatus = { kind: 'idle' } | { kind: 'checking' } | { kind: 'free' } | { kind: 'taken'; by: string } | { kind: 'error'; message: string };
 
-export function CatalogSettingsButton({ className }: { className?: string }) {
+export interface CatalogSettingsDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** دیالوگ «تنظیمات کاتالوگ» — کنترل‌شونده؛ والد (صفحهٔ کاتالوگ من) باز/بسته
+ *  می‌کند تا هشدار «آدرس تصادفی» هم بتواند همین دیالوگ را باز کند. */
+export function CatalogSettingsDialog({ open, onOpenChange }: CatalogSettingsDialogProps) {
   const { toast } = useToast();
   const { user } = useAuth();
-  const [open, setOpen] = useState(false);
 
   const userName = user?.userName ?? '';
   // تنظیمات فعلی — فقط وقتی دیالوگ باز است واکشی می‌شود. بک‌اند بدون
@@ -222,19 +232,7 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
   };
 
   return (
-    <>
-      <Button
-        size="sm"
-        variant="outline"
-        className={cn('h-9 rounded-md text-xs', className)}
-        onClick={() => setOpen(true)}
-        title="آیدی لینک، برند و آیکون صفحهٔ عمومی شما"
-      >
-        <BookOpen size={15} />
-        کاتالوگ
-      </Button>
-
-      <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
         {/* چیدمان ستونی: هدر ثابت + بدنهٔ اسکرول‌شونده (فقط عمودی) + فوتر
             فیکس پایین (خواستهٔ مالک ۱۰-۱۱ دور ۴). بدنهٔ ساده‌شده (۱۸-۱۱ دور ۲
             — مالک: «فرم ساده‌تر»): بخش‌های مو با خط جداکننده به‌جای کارت‌های
@@ -242,11 +240,11 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
         <DialogContent dir="rtl" className="flex max-h-[88dvh] flex-col overflow-hidden sm:max-w-md">
           <DialogHeader className="shrink-0 text-start">
             <DialogTitle className="flex items-center gap-2 text-base">
-              <BookOpen size={18} className="text-primary" />
-              کاتالوگ
+              <Settings size={18} className="text-primary" />
+              تنظیمات کاتالوگ
             </DialogTitle>
             <DialogDescription className="text-start leading-5">
-              صفحهٔ عمومی شما — آیدی لینک، برند و ظاهر آن را شخصی کنید.
+              صفحهٔ عمومی شما — آدرس لینک، برند و ظاهر آن را شخصی کنید.
             </DialogDescription>
           </DialogHeader>
 
@@ -261,7 +259,7 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
               <div className="min-h-0 flex-1 divide-y overflow-y-auto overflow-x-hidden pb-1">
               {/* ── آیدی و لینک ── */}
               <div className="pb-3.5">
-                <p className="mb-2 text-xs font-extrabold">آیدی و لینک کاتالوگ</p>
+                <p className="mb-2 text-xs font-extrabold">آدرس و لینک کاتالوگ</p>
                 <div className="flex items-center gap-2">
                   <span
                     dir="ltr"
@@ -275,9 +273,9 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
                     onChange={(e) => {
                       setIdDraft(e.target.value.trim().toLowerCase());
                     }}
-                    placeholder="my-shop"
+                    placeholder="ahmad"
                     className="h-10 rounded-md font-mono text-xs"
-                    aria-label="آیدی کاتالوگ"
+                    aria-label="آدرس کاتالوگ"
                     autoComplete="off"
                     spellCheck={false}
                   />
@@ -482,7 +480,7 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
-                    onClick={() => setOpen(false)}
+                    onClick={() => onOpenChange(false)}
                     className="h-10 flex-1 rounded-md text-sm sm:flex-none sm:px-6"
                   >
                     انصراف
@@ -506,6 +504,5 @@ export function CatalogSettingsButton({ className }: { className?: string }) {
           )}
         </DialogContent>
       </Dialog>
-    </>
   );
 }

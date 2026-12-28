@@ -1968,3 +1968,96 @@ export function startDaymatTransfer(): Promise<{ jobId: string }> {
 /* (۲۸-۱۲ برندبوک v8) انتخاب رنگ برند از پنل ادمین حذف شد — رنگ برند سایت
  * ثابت «قرمز دیواری» در کد است (src/lib/theme.ts)؛ اندپوینت‌های
  * getBrandTheme/setBrandTheme نیز از بک‌اند حذف شدند. */
+
+// ─── بک‌آپ و همگام‌سازی افزایشی (۲۸-۱۲ عصر — خواستهٔ مالک) ─────────────────────
+
+/** وضعیت دیتابیس/کالکشن‌ها/فایل‌ها + چک‌پوینت — صفحهٔ بک‌آپ */
+export interface AdminBackupSyncInfo {
+  server: { platform: string; node: string; backupDir: string };
+  source: { database: string; ok: boolean; error: string | null; dataBytes: number; objects: number };
+  collections: { name: string; type: 'collection' | 'view'; count: number | null; hasUpdatedAt: boolean | null }[];
+  files: { count: number; totalBytes: number; error: string | null };
+  checkpoint: { at: string; bundleId: string; docs: number } | null;
+  runningJobId: string | null;
+}
+
+/** پیشرفت ساخت باندل */
+export interface AdminBackupPrepareJob {
+  id: string;
+  status: 'running' | 'done' | 'error';
+  phase: 'connecting' | 'scanning' | 'collecting' | 'packaging' | 'done';
+  since: string | null;
+  snapshotAt: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  collectionsTotal: number;
+  collectionsDone: number;
+  currentCollection: string | null;
+  docsFound: number;
+  bundleId: string | null;
+  bundleBytes: number | null;
+  error: string | null;
+}
+
+/** ردیف باندل آماده */
+export interface AdminBackupBundle {
+  id: string;
+  file: string;
+  bytes: number;
+  since: string | null;
+  snapshotAt: string;
+  docs: number;
+  createdAt: string;
+}
+
+export function fetchAdminBackupInfo(): Promise<AdminBackupSyncInfo> {
+  return adminFetch<AdminBackupSyncInfo>('/admin/backup/getSyncInfo', {});
+}
+
+/** ساخت باندل افزایشی — since=null یعنی کامل (بار اول) */
+export function prepareAdminBackup(since: string | null): Promise<{ jobId: string }> {
+  return adminFetch<{ jobId: string }>('/admin/backup/prepare', { since });
+}
+
+export function fetchAdminBackupJob(jobId: string): Promise<AdminBackupPrepareJob> {
+  return adminFetch<AdminBackupPrepareJob>('/admin/backup/getPrepareJob', { jobId });
+}
+
+export function fetchAdminBackupBundles(): Promise<{ items: AdminBackupBundle[] }> {
+  return adminFetch<{ items: AdminBackupBundle[] }>('/admin/backup/listBundles', {});
+}
+
+export function fetchAdminBackupToken(): Promise<{ token: string | null; createdAt: string | null }> {
+  return adminFetch<{ token: string | null; createdAt: string | null }>('/admin/backup/getToken', {});
+}
+
+export function rotateAdminBackupToken(): Promise<{ token: string; createdAt: string }> {
+  return adminFetch<{ token: string; createdAt: string }>('/admin/backup/rotateToken', {});
+}
+
+/** دانلود باندل — پاسخ باینری؛ blob می‌سازد و همان‌جا لینک دانلود می‌زند */
+export async function downloadAdminBackupBundle(id: string, fileName: string): Promise<void> {
+  const token = getAdminToken();
+  const res = await fetch(`${apiBase()}/admin/backup/downloadBundle`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ id }),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    const j = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new ApiError(j?.message || 'دانلود باندل ناموفق بود.', res.status, 'BACKUP_DOWNLOAD');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}

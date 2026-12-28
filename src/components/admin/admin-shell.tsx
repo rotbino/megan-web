@@ -28,6 +28,7 @@ import {
   CloudOff,
   Coins,
   Crown,
+  DatabaseBackup,
   DatabaseZap,
   Headset,
   KeyRound,
@@ -134,6 +135,9 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: 'سیستم',
     items: [
       { href: '/admin/logs', label: 'لاگ عملیات', Icon: ScrollText, superOnly: false },
+      // (۲۸-۱۲ عصر) بک‌آپ افزایشی — دکمهٔ پنل باندل می‌سازد؛ اعمال روی سیستم
+      // مالک با backup:pull/restore. superOnly چون توکن بک‌آپ هم دارد
+      { href: '/admin/backup', label: 'بک‌آپ و همگام‌سازی', Icon: DatabaseBackup, superOnly: true },
       { href: '/admin/admins', label: 'ادمین‌ها', Icon: UserCog, superOnly: true },
       { href: '/admin/settings', label: 'تنظیمات', Icon: Settings, superOnly: false },
       // ایمپورتر پاسکال و مدیریت کاربران ایمپورت‌شده به بخش جدای «دیتا ایمپورت»
