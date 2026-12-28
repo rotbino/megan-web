@@ -2061,3 +2061,201 @@ export async function downloadAdminBackupBundle(id: string, fileName: string): P
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
+
+// ─── ری‌استور لوکال (۲۹-۱۲) — صفحهٔ /admin/backup-restore ─────────────────────
+// بک‌آپ از پنل سایت، ری‌استور روی «سیستم لوکال» با دکمه. توکن بک‌آپ (از پنل
+// سایت ← بک‌آپ و همگام‌سازی) جدا از لاگین ادمین در همین مرورگر نگه داشته
+// می‌شود؛ اگر نشست ادمین لوکال باز باشد JWT خودش کافی است.
+
+const BACKUP_TOKEN_KEY = 'imch:backup-token';
+
+export function getLocalBackupToken(): string | null {
+  if (isServer()) return null;
+  try {
+    return localStorage.getItem(BACKUP_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setLocalBackupToken(token: string): void {
+  if (isServer()) return;
+  try {
+    localStorage.setItem(BACKUP_TOKEN_KEY, token);
+  } catch {
+    /* noop */
+  }
+}
+
+export function clearLocalBackupToken(): void {
+  if (isServer()) return;
+  try {
+    localStorage.removeItem(BACKUP_TOKEN_KEY);
+  } catch {
+    /* noop */
+  }
+}
+
+export interface AdminRestoreStatus {
+  enabled: boolean;
+  message: string | null;
+  api: { url: string | null; tokenConfigured: boolean };
+}
+
+export interface AdminRestoreBundleSummary {
+  since: string | null;
+  snapshotAt: string;
+  full: boolean;
+  collections: number;
+  docs: number;
+}
+
+export interface AdminRestoreInfo extends AdminRestoreStatus {
+  local: {
+    database: string;
+    ok: boolean;
+    error: string | null;
+    objects: number;
+    dataBytes: number;
+    files: { count: number; totalBytes: number };
+    uploadsDir: string;
+  };
+  lastSync: { snapshotAt: string; appliedAt: string; upserted: number; healed: number } | null;
+  bundles: AdminBackupBundle[];
+  bootstrap: boolean;
+}
+
+export interface AdminRestoreJob {
+  id: string;
+  kind: 'restore' | 'files' | 'pull';
+  status: 'running' | 'done' | 'error';
+  phase: string;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+  bundle: { id: string; file: string; full: boolean; snapshotAt: string | null; since: string | null } | null;
+  options: { wipe: boolean; skipFiles: boolean; pruneFiles: boolean; fullPull: boolean } | null;
+  progress: {
+    collectionsDone: number;
+    collectionsTotal: number;
+    currentCollection: string | null;
+    filesDone: number;
+    filesTotal: number;
+    filesErrors: number;
+    remote: {
+      phase: string;
+      currentCollection: string | null;
+      collectionsDone: number;
+      collectionsTotal: number;
+      docsFound: number;
+    } | null;
+    report: Array<{ coll: string; server: number; local: number; upsert: number; dead: number }>;
+  };
+  log: string[];
+  result: { ok: boolean; upserted: number; healed: number; filesDone: number; filesErr: number; wiped: boolean } | null;
+}
+
+/** فراخوانی مسیرهای ری‌استور — JWT ادمین (اگر نشست باز است) + توکن بک‌آپ لوکال */
+export async function restoreFetch<T>(path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const admin = getAdminToken();
+  if (admin) headers.Authorization = `Bearer ${admin}`;
+  const backup = getLocalBackupToken();
+  if (backup) headers['x-backup-token'] = backup;
+  const res = await fetch(`${apiBase()}${path.startsWith('/') ? path : `/${path}`}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body ?? {}),
+    cache: 'no-store',
+  });
+  const json = (await res.json().catch(() => null)) as
+    | { status: true; data: T }
+    | { status: false; message: string; code?: string }
+    | null;
+  // پاسخ خارج از قرارداد (خطای خودِ فستیفای/nginx مثل 413 بدون پاکت status)
+  if (!json || json.status !== true) {
+    const msg = (json as { message?: string } | null)?.message ?? `خطای سرور (${res.status}).`;
+    throw new ApiError(msg, res.status, (json as { code?: string } | null)?.code ?? 'RESTORE_ERROR');
+  }
+  return json.data;
+}
+
+/** وضعیت فعال/غیرفعال — بدون نیاز به لاگین و توکن (بدون دادهٔ حساس) */
+export async function fetchAdminRestoreStatus(): Promise<AdminRestoreStatus> {
+  const res = await fetch(`${apiBase()}/admin/backup/restore/getStatus`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+    cache: 'no-store',
+  });
+  const json2 = (await res.json().catch(() => null)) as
+    | { status: true; data: AdminRestoreStatus }
+    | { status: false; message: string }
+    | null;
+  if (!json2 || json2.status !== true) {
+    const msg = (json2 as { message?: string } | null)?.message ?? `خطای سرور (${res.status}).`;
+    throw new ApiError(msg, res.status, 'RESTORE_STATUS');
+  }
+  return json2.data;
+}
+
+export function fetchAdminRestoreInfo(): Promise<AdminRestoreInfo> {
+  return restoreFetch<AdminRestoreInfo>('/admin/backup/restore/getInfo', {});
+}
+
+/** آپلود باندل tar.gz با پیشرفت واقعی آپلود (XHR — fetch پیشرفت نمی‌دهد) */
+export function uploadAdminRestoreBundle(
+  file: File,
+  onProgress?: (fraction: number) => void,
+): Promise<{ bundle: AdminBackupBundle; manifest: AdminRestoreBundleSummary }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(
+      'POST',
+      `${apiBase()}/admin/backup/restore/uploadBundle?name=${encodeURIComponent(file.name)}`,
+    );
+    const admin = getAdminToken();
+    if (admin) xhr.setRequestHeader('Authorization', `Bearer ${admin}`);
+    const backup = getLocalBackupToken();
+    if (backup) xhr.setRequestHeader('x-backup-token', backup);
+    xhr.setRequestHeader('content-type', 'application/gzip');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      let json: { status: true; data: { bundle: AdminBackupBundle; manifest: AdminRestoreBundleSummary } } | { status: false; message: string } | { message?: string } | null = null;
+      try {
+        json = JSON.parse(xhr.responseText);
+      } catch {
+        json = null;
+      }
+      // پاکت استاندارد یا خطای خود سرور (مثل 413 حجم) — هر دو باید پیام فارسی بدهند
+      if (xhr.status >= 200 && xhr.status < 300 && json && (json as { status?: true }).status === true) {
+        return resolve((json as { data: { bundle: AdminBackupBundle; manifest: AdminRestoreBundleSummary } }).data);
+      }
+      const msg = (json as { message?: string } | null)?.message ?? `آپلود ناموفق بود (HTTP ${xhr.status}).`;
+      reject(new ApiError(msg, xhr.status, 'RESTORE_UPLOAD'));
+    };
+    xhr.onerror = () => reject(new ApiError('ارتباط با سرور برقرار نشد.', 0, 'NETWORK'));
+    xhr.send(file);
+  });
+}
+
+export function startAdminRestore(
+  id: string,
+  opts: { wipe?: boolean; skipFiles?: boolean; pruneFiles?: boolean } = {},
+): Promise<{ jobId: string }> {
+  return restoreFetch<{ jobId: string }>('/admin/backup/restore/start', { id, ...opts });
+}
+
+export function startAdminRestoreFilesSync(pruneFiles = false): Promise<{ jobId: string }> {
+  return restoreFetch<{ jobId: string }>('/admin/backup/restore/startFilesSync', { pruneFiles });
+}
+
+export function startAdminRestorePull(full = false): Promise<{ jobId: string }> {
+  return restoreFetch<{ jobId: string }>('/admin/backup/restore/startPull', { full });
+}
+
+export function fetchAdminRestoreJob(jobId: string): Promise<AdminRestoreJob> {
+  return restoreFetch<AdminRestoreJob>('/admin/backup/restore/getJob', { jobId });
+}

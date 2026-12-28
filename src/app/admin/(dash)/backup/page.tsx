@@ -21,6 +21,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import {
   AlertTriangle,
   Check,
@@ -29,6 +30,7 @@ import {
   DatabaseBackup,
   Download,
   FileImage,
+  HardDriveDownload,
   KeyRound,
   Loader2,
   Package,
@@ -91,13 +93,13 @@ export default function AdminBackupPage() {
   const info = infoQuery.data;
   const bundles = bundlesQuery.data?.items ?? [];
 
-  const startBackup = async () => {
+  const startBackup = async (full: boolean) => {
     if (phase === 'preparing' || phase === 'downloading') return;
     setPhase('preparing');
     setError(null);
     setJob(null);
     try {
-      const since = info?.checkpoint?.at ?? null;
+      const since = full ? null : (info?.checkpoint?.at ?? null);
       const { jobId } = await prepareAdminBackup(since);
       pollRef.current = setInterval(async () => {
         try {
@@ -136,7 +138,7 @@ export default function AdminBackupPage() {
   };
 
   const busy = phase === 'preparing' || phase === 'downloading';
-  const isFull = !info?.checkpoint?.at;
+  const hasCheckpoint = !!info?.checkpoint?.at;
   const collCount = info?.collections.filter((c) => c.type === 'collection').length ?? 0;
 
   return (
@@ -144,7 +146,11 @@ export default function AdminBackupPage() {
       <div>
         <h1 className="text-base font-extrabold">بک‌آپ و همگام‌سازی</h1>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          بک‌آپ افزایشی دیتابیس و تصاویر — باندل بعدی فقط تغییرات را دارد؛ اعمال روی سیستم شما با یک دستور.
+          تهیهٔ بک‌آپ (کامل یا فقط تغییرات) از همین صفحه — ری‌استور روی سیستم لوکال در صفحهٔ{' '}
+          <Link href="/admin/backup-restore" className="font-bold text-primary hover:underline">
+            بک‌آپ و ری‌استور
+          </Link>{' '}
+          با یکی دو دکمه انجام می‌شود.
         </p>
       </div>
 
@@ -197,24 +203,32 @@ export default function AdminBackupPage() {
           حذف‌شده) و ایندکس‌ها. فایل‌ها داخل باندل نیستند — هنگام اعمال، فقط تصاویرِ جدید از سایت دانلود می‌شوند.
         </p>
 
-        {isFull && (
+        {!hasCheckpoint && (
           <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
             <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-            هنوز چک‌پوینتی نیست — این باندل «کامل» است و همهٔ اسناد را دارد؛ ساخت و دانلودش بیشتر طول می‌کشد. باندل‌های
-            بعدی فقط تغییرات خواهند بود.
+            هنوز بک‌آپی تهیه نشده — اولین باندل «کامل» است و همهٔ اسناد را دارد؛ ساخت و دانلودش بیشتر طول
+            می‌کشد. باندل‌های بعدی فقط تغییرات خواهند بود.
           </p>
         )}
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button onClick={() => void startBackup()} disabled={busy} className="h-10 rounded-md px-6 font-bold">
+          <Button
+            onClick={() => void startBackup(false)}
+            disabled={busy || !hasCheckpoint}
+            className="h-10 rounded-md px-6 font-bold"
+            title={!hasCheckpoint ? 'هنوز چک‌پوینتی نیست — اول بک‌آپ کامل بگیرید' : undefined}
+          >
             {busy ? <Loader2 size={16} className="animate-spin" /> : <DatabaseBackup size={16} />}
-            {busy
-              ? phase === 'downloading'
-                ? 'در حال دانلود…'
-                : 'در حال ساخت باندل…'
-              : isFull
-                ? 'تهیه بک‌آپ کامل'
-                : 'تهیه بک‌آپ افزایشی'}
+            {busy ? (phase === 'downloading' ? 'در حال دانلود…' : 'در حال ساخت باندل…') : 'تهیه بک‌آپ افزایشی'}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => void startBackup(true)}
+            disabled={busy}
+            className="h-10 rounded-md font-bold"
+          >
+            <Database size={15} />
+            تهیه بک‌آپ کامل
           </Button>
           <Button
             variant="outline"
@@ -229,6 +243,11 @@ export default function AdminBackupPage() {
             به‌روزرسانی وضعیت
           </Button>
         </div>
+        {!hasCheckpoint && !busy && (
+          <p className="mt-2 text-[10.5px] leading-5 text-muted-foreground">
+            هنوز بک‌آپی تهیه نشده — «بک‌آپ کامل» را بزنید؛ از بک‌آپ بعدی، دکمهٔ افزایشی فعال می‌شود.
+          </p>
+        )}
 
         {/* پیشرفت */}
         {job && busy && (
@@ -247,10 +266,18 @@ export default function AdminBackupPage() {
           </div>
         )}
         {phase === 'done' && job && (
-          <p className="mt-3 flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-[11px] font-bold leading-5 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300">
-            <Check size={14} className="shrink-0" />
-            باندل دانلود شد — {toFa(job.docsFound)} سند تغییر یافته{job.bundleBytes ? `، ${bytesFa(job.bundleBytes)}` : ''}.
-            برای اعمال، فایل را به سیستم‌تان ببرید و دستور پایین را اجرا کنید.
+          <p className="mt-3 flex items-start gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-[11px] font-bold leading-5 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300">
+            <Check size={14} className="mt-0.5 shrink-0" />
+            <span>
+              باندل دانلود شد — {toFa(job.docsFound)} سند تغییر یافته{job.bundleBytes ? `، ${bytesFa(job.bundleBytes)}` : ''}.
+              برای اعمال، فایل را روی سیستم‌تان نگه دارید و در پنل لوکال آپلود/اعمال کنید:
+              <Link
+                href="/admin/backup-restore"
+                className="ms-1 font-extrabold text-primary hover:underline"
+              >
+                localhost/admin/backup-restore
+              </Link>
+            </span>
           </p>
         )}
         {phase === 'error' && error && (
@@ -263,7 +290,12 @@ export default function AdminBackupPage() {
 
       {/* باندل‌های آماده */}
       <div className="rounded-xl border bg-card p-4">
-        <p className="text-sm font-extrabold">باندل‌های آمادهٔ اخیر</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-extrabold">باندل‌های آمادهٔ اخیر</p>
+          <p className="text-[10px] leading-4 text-muted-foreground">
+            روی سرور فقط ۲ باندل آخر نگه داشته می‌شود — با هر بک‌آپ جدید، قبلی‌ها پاک می‌شوند تا دیسک پر نشود.
+          </p>
+        </div>
         {bundles.length === 0 ? (
           <p className="mt-3 text-xs leading-6 text-muted-foreground">هنوز باندلی ساخته نشده است.</p>
         ) : (
@@ -301,51 +333,57 @@ export default function AdminBackupPage() {
         )}
       </div>
 
-      {/* راهنمای اعمال روی سیستم مالک */}
+      {/* راهنمای ری‌استور روی سیستم مالک — دکمه‌ای */}
       <div className="rounded-xl border bg-card p-4">
         <p className="flex items-center gap-1.5 text-sm font-extrabold">
-          <Terminal size={16} className="text-primary" />
-          همگام‌سازی روی سیستم شما (یک‌بار راه‌اندازی، بعدش یک دستور)
+          <HardDriveDownload size={16} className="text-primary" />
+          اعمال روی سیستم شما — با دکمه، بدون ترمینال
         </p>
         <ol className="mt-3 space-y-3 text-[11px] leading-6">
           <li>
-            <b>۱)</b> مونگوی لوکال را نصب/روشن کنید (پیش‌فرض{' '}
-            <span dir="ltr" className="font-mono">
-              mongodb://127.0.0.1:27017
-            </span>
-            ) و ریپوی بک‌اند را روی سیستم‌تان داشته باشید (Node 18+).
+            <b>۱)</b> بک‌آپ را با دکمهٔ بالا بگیرید — فایل <span dir="ltr" className="font-mono">imch-backup-….tar.gz</span>{' '}
+            همان‌جا دانلود می‌شود.
           </li>
           <li>
-            <b>۲)</b> توکن بک‌آپ (کارت پایین) را در فایل{' '}
-            <span dir="ltr" className="font-mono">
-              .env
-            </span>{' '}
-            ریپوی بک‌اند بگذارید:
+            <b>۲)</b> روی سیستم خودتان بک‌اند و فرانت را از گیت بالا بیاورید (مونگوی لوکال روشن). در{' '}
+            <span dir="ltr" className="font-mono">.env</span> بک‌اند:
             <pre dir="ltr" className="mt-1.5 overflow-x-auto rounded-lg border bg-secondary/50 p-2.5 text-left font-mono text-[10.5px] leading-5">
-{`IMCH_BACKUP_TOKEN=<توکن>
-LOCAL_MONGO_URL=mongodb://127.0.0.1:27017
-LOCAL_UPLOADS_DIR=./uploads`}
+{`APP_PROFILE=local
+IMCH_RESTORE_ENABLED=1
+IMCH_API_URL=https://imach.ir/api
+IMCH_BACKUP_TOKEN=<توکن کارت پایین>`}
             </pre>
           </li>
           <li>
-            <b>۳)</b> هر روز فقط این یک دستور — باندل افزایشی را می‌گیرد، روی مونگوی لوکال اعمال می‌کند و
-            تصاویر جدید را دانلود می‌کند:
-            <pre dir="ltr" className="mt-1.5 overflow-x-auto rounded-lg border bg-secondary/50 p-2.5 text-left font-mono text-[10.5px] leading-5">
-{`npm run backup:pull        # فقط تغییرات از آخرین بک‌آپ
-npm run backup:pull -- --full    # بار اول: باندل کامل`}
-            </pre>
-          </li>
-          <li>
-            <b>۴)</b> اگر باندل را از همین صفحه دانلود کردید، به‌جای pull:
-            <pre dir="ltr" className="mt-1.5 overflow-x-auto rounded-lg border bg-secondary/50 p-2.5 text-left font-mono text-[10.5px] leading-5">
-{`npm run backup:restore -- path/to/imch-backup-….tar.gz`}
-            </pre>
+            <b>۳)</b> صفحهٔ{' '}
+            <Link href="/admin/backup-restore" className="font-bold text-primary hover:underline">
+              localhost/admin/backup-restore
+            </Link>{' '}
+            را باز کنید: فایل را آپلود و «اعمال روی دیتابیس لوکال» را بزنید. روزهای بعد فقط دکمهٔ «همگام‌سازی
+            یک‌کلیکی با سرور» همان‌جاست — بدون آپلود فایل.
           </li>
         </ol>
         <p className="mt-3 text-[10.5px] leading-5 text-muted-foreground">
-          اعمال، ایدمپوتنت است: چند بار اجرا کردن ضرری ندارد. اسنادِ حذف‌شده روی سرور از لوکال هم پاک
-          می‌شوند و در پایان شمار اسناد هر کالکشن با سرور راستی‌آزمایی می‌شود.
+          اعمال، ایدمپوتنت است: چند بار اجرا کردن ضرری ندارد. اسنادِ حذف‌شده روی سرور از لوکال هم پاک می‌شوند
+          و در پایان شمار اسناد هر کالکشن با سرور راستی‌آزمایی می‌شود.
         </p>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[10.5px] font-bold text-muted-foreground">
+            <Terminal size={12} className="me-1 inline" />
+            روش پیشرفتهٔ ترمینالی (اختیاری — همان کار را می‌کند)
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p className="text-[10.5px] leading-5">
+              توکن بک‌آپ (کارت پایین) را در <span dir="ltr" className="font-mono">.env</span> ریپوی بک‌اند
+              سیستم‌تان بگذارید، بعد از ریشهٔ ریپو:
+            </p>
+            <pre dir="ltr" className="overflow-x-auto rounded-lg border bg-secondary/50 p-2.5 text-left font-mono text-[10.5px] leading-5">
+{`npm run backup:pull -- --full   # بار اول: باندل کامل + اعمال + تصاویر
+npm run backup:pull             # روزهای بعد: فقط تغییرات
+npm run backup:restore -- <باندل.tar.gz>   # اعمال فایلِ دانلودشده`}
+            </pre>
+          </div>
+        </details>
       </div>
 
       {/* توکن بک‌آپ */}
@@ -398,10 +436,11 @@ function BackupTokenCard({
     <div className="rounded-xl border bg-card p-4">
       <p className="flex items-center gap-1.5 text-sm font-extrabold">
         <KeyRound size={16} className="text-primary" />
-        توکن بک‌آپ (برای <span dir="ltr" className="font-mono text-[11px]">npm run backup:pull</span>)
+        توکن بک‌آپ (پنل لوکال و <span dir="ltr" className="font-mono text-[11px]">npm run backup:pull</span>)
       </p>
       <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-        این توکن فقط به عملیات بک‌آپ دسترسی دارد — نه پنل ادمین. لو رفت؟ همین‌جا بچرخانید.
+        این توکن فقط به عملیات بک‌آپ دسترسی دارد — نه پنل ادمین. آن را در .env بک‌اندِ سیستم خودتان بگذارید
+        (برای دکمهٔ «همگام‌سازی یک‌کلیکی» و خودترمیمی). لو رفت؟ همین‌جا بچرخانید.
       </p>
       {loading ? (
         <Skeleton className="mt-3 h-10 w-full rounded-md" />
