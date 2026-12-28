@@ -1,23 +1,25 @@
 'use client';
 
 /**
- * ─── «مهاجرت تصاویر آروان» — دیتا ایمپورت (۲۹-۱۲ دور ۳ — حرفه‌ای‌سازی) ────────
+ * ─── «مهاجرت تصاویر آروان» — دیتا ایمپورت (۲۹-۱۲ دور ۴ — سند-محور) ────────────
  *
  * معماری «دیمن + واتچ‌داگ» (پاسخ به خواستهٔ مالک):
  *   • مهاجرت «روی سرور» و بی‌وابسته به این صفحه اجرا می‌شود — بستن تب، قطعی
  *     اینترنت کاربر و حتی ری‌استارت سرور فرایند را از بین نمی‌برد؛ روت status
  *     (واتچ‌داگ) هر بار چک می‌کند و اگر ناقص مانده و توقفِ کاربر نبوده، دیمن را
  *     خودکار دوباره بالا می‌آورد — تا «انتقال کامل». اینجا فقط «نمایش» است.
- *   • پیشرفت زنده: هر فایل، state روی دیسک به‌روز می‌شود و این پنل هر ~۳ ثانیه
- *     آن را می‌خواند → نوار پیشرفت واقعی، شمارش «X از Y»، سرعت، ETA، فایل جاری
- *     و لاگ آخرین کارها.
- *   • توقف فقط با دکمهٔ «توقف» (خواست خود کاربر) معنا دارد؛ خطا/قطعی/کرش → خودِ
- *     سیستم ادامه می‌دهد و پنل وضعیت بازآیی را نشان می‌دهد.
+ *   • پیشرفت زنده سند-محور: دیمن کاربر/آگهی‌به‌آگهی از دیتابیس پیش می‌رود و
+ *     آخرین سندِ هر کالکشن را checkpoint می‌کند (بدون هیچ فهرست‌برداری) —
+ *     نوار «X از Y سند» + شمار تصاویر منتقل‌شده + سند جاری + لاگ زنده.
+ *   • توقف فقط با دکمهٔ «توقف» (خواست خود کاربر) معنا دارد؛ خطا/قطعی/کرش →
+ *     خودِ سیستم ادامه می‌دهد و پنل وضعیت بازآیی را نشان می‌دهد.
  *   • قطعی اینترنتِ همین مرورگر: پنل با backoff تلاش می‌کند و به محض وصل شدن
  *     دوباره زنده می‌شود — بدون دست کاربر.
  *
- * بخش «تست کیفیت» همان دور قبل است — حین اجرای دیمن قفل می‌شود (state دو
- * نویسنده نمی‌شود) و بعد از توقف/اتمام آزاد است.
+ * کیفیت (دور ۴ — رفع پرش اسلایدر): اسلایدرها «منبع حقیقت» کاربرند و poll
+ * دیگر آن‌ها را بازنویسی نمی‌کند (فقط بار اول از state مقدار اولیه می‌گیرند).
+ * «اجرای تست» دقیقاً با همین کیفیت‌ها تبدیل می‌کند (بدون ذخیره) و «شروع
+ * مهاجرت» همین کیفیت‌ها را ذخیره می‌کند تا ملاک «همهٔ» تصاویرِ این اجرا باشد.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -53,15 +55,11 @@ type StatusResult = {
   ok: boolean;
   message?: string;
   params?: { mainQ: number; thumbQ: number };
-  counts?: { files?: number; remote?: number; bytesBefore?: number; bytesAfter?: number; dbRewrites?: number; errors?: string[] };
-  collections?: string[];
-  totalFiles?: number;
-  doneFiles?: number;
-  totalRemote?: number;
-  doneRemote?: number;
+  counts?: { files?: number; remote?: number; docs?: number; bytesBefore?: number; bytesAfter?: number; dbRewrites?: number; errors?: string[] };
+  failedCount?: number;
   finishedAt?: number | null;
   userStopped?: boolean;
-  phase?: 'idle' | 'inventory' | 'running' | 'starting' | 'stopped' | 'finished' | 'crashed' | string;
+  phase?: 'idle' | 'starting' | 'running' | 'stopped' | 'finished' | 'crashed' | string;
   running?: boolean;
   watchdogRestarted?: boolean;
   hungKilled?: boolean;
@@ -72,12 +70,13 @@ type StatusResult = {
     startedAt?: number;
     lastAt?: number;
     current?: string | null;
-    processedThisRun?: number;
-    doneCount?: number;
-    failedCount?: number;
-    total?: number;
+    activeColl?: string | null;
     sweeps?: number;
+    scanned?: number;
+    totalDocs?: number;
+    images?: number;
     recent?: RecentItem[];
+    colls?: Record<string, { scanned?: number; total?: number }>;
     lastError?: string;
   } | null;
 };
@@ -85,7 +84,7 @@ type StatusResult = {
 type TestResult = {
   ok: boolean;
   product?: { id: string; title: string };
-  params?: { mainQ: number; thumbQ: number };
+  quality?: { mainQ: number; thumbQ: number };
   main?: TestImage | null;
   thumb?: TestImage | null;
   message?: string;
@@ -175,6 +174,7 @@ export function ArvanMigrateManager() {
   const watchdogToastRef = useRef(false);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backoffRef = useRef(0);
+  const sliderInitRef = useRef(false); // اسلایدر فقط بار اول از server مقدار می‌گیرد — دیگر نمی‌پرد (باگ دور ۳)
 
   // ── poll تکی ─────────────────────────────────────────────────────────────
   const pollOnce = useCallback(async (): Promise<StatusResult | null> => {
@@ -189,7 +189,8 @@ export function ArvanMigrateManager() {
       setNet('ok');
       backoffRef.current = 0;
       setSnap(j);
-      if (j.params) {
+      if (j.params && !sliderInitRef.current) {
+        sliderInitRef.current = true;
         setMainQ(j.params.mainQ);
         setThumbQ(j.params.thumbQ);
       }
@@ -198,10 +199,11 @@ export function ArvanMigrateManager() {
       const prev = phaseRef.current;
       const cur = j.phase ?? 'idle';
       if (prev !== null && prev !== cur) {
-        if (cur === 'finished' && (prev === 'running' || prev === 'starting' || prev === 'inventory' || prev === 'crashed')) {
+        if (cur === 'finished' && (prev === 'running' || prev === 'starting' || prev === 'crashed')) {
+          const imgs = (j.counts?.files ?? 0) + (j.counts?.remote ?? 0);
           toast({
             title: 'مهاجرت کامل شد',
-            description: `همهٔ تصاویر به آروان رفت و DB نسبی شد — ${fa(j.doneFiles ?? 0)} فایل دیسک + ${fa(j.doneRemote ?? 0)} ریموت.`,
+            description: `${fa(imgs)} تصویر به آروان رفت و DB نسبی شد${j.failedCount ? ` — ${fa(j.failedCount)} خطای نهایی (گزارش پایین صفحه)` : ''}.`,
           });
         } else if (cur === 'running' && prev === 'starting') {
           toast({ title: 'دیمن مهاجرت آمد بالا', description: 'انتقال تصاویر در پس‌زمینهٔ سرور ادامه دارد.' });
@@ -211,7 +213,7 @@ export function ArvanMigrateManager() {
         watchdogToastRef.current = true;
         toast({
           title: 'بازآیی خودکار مهاجرت',
-          description: 'فرایند نیم‌کاره بود (کرش/ری‌استارت) — دیمن دوباره آمد بالا و از همان‌جا ادامه می‌دهد.',
+          description: 'فرایند نیم‌کاره بود (کرش/ری‌استارت) — دیمن دوباره آمد بالا و از همان سند ادامه می‌دهد.',
         });
       }
       if (!j.watchdogRestarted) watchdogToastRef.current = false;
@@ -234,7 +236,7 @@ export function ArvanMigrateManager() {
       const j = await pollOnce();
       if (!alive) return;
       if (j) {
-        const busyNow = j.running || j.phase === 'running' || j.phase === 'inventory' || j.phase === 'starting';
+        const busyNow = j.running || j.phase === 'running' || j.phase === 'starting';
         schedule(busyNow ? 2500 : 8000);
       } else {
         // خطا/قطعی — نمیداریم؛ با backoff تا برگشتن اینترنت ادامه بده
@@ -255,20 +257,22 @@ export function ArvanMigrateManager() {
   const startMigration = useCallback(async () => {
     setBusy('start');
     try {
-      const r = await callApi('start');
+      // کیفیتِ همین اسلایدرها ملاک «همهٔ» تصاویر این اجرا می‌شود
+      const r = await callApi('start', { mainQ, thumbQ });
       if (!r.ok) {
         const j = (await r.json().catch(() => null)) as { message?: string } | null;
         toast({ title: 'شروع ناموفق', description: j?.message || `HTTP ${r.status}`, variant: 'destructive' });
         return;
       }
       phaseRef.current = 'starting'; // توستِ «آمد بالا» بعد از poll اول
+      sliderInitRef.current = true; // کیفیت تازه روی سرور ذخیره شد — پرش نکن
       void pollOnce();
     } catch {
       toast({ title: 'شروع ناموفق', description: 'ارتباط با سرور برقرار نشد.', variant: 'destructive' });
     } finally {
       setBusy(null);
     }
-  }, [pollOnce, toast]);
+  }, [mainQ, thumbQ, pollOnce, toast]);
 
   const stopMigration = useCallback(async () => {
     setBusy('stop');
@@ -279,7 +283,7 @@ export function ArvanMigrateManager() {
         toast({ title: 'توقف ناموفق', description: j?.message || `HTTP ${r.status}`, variant: 'destructive' });
         return;
       }
-      toast({ title: 'توقف در راه', description: 'دیمن بین دو فایل تمیز می‌ایستد (چند ثانیه).' });
+      toast({ title: 'توقف در راه', description: 'دیمن فوری و تمیز می‌ایستد؛ برای ادامه «شروع» را بزنید.' });
       setTimeout(() => void pollOnce(), 1500);
     } catch {
       toast({ title: 'توقف ناموفق', description: 'ارتباط با سرور برقرار نشد.', variant: 'destructive' });
@@ -288,17 +292,11 @@ export function ArvanMigrateManager() {
     }
   }, [pollOnce, toast]);
 
-  // ── تست کیفیت (فقط وقتی دیمن پایین است) ────────────────────────────────
+  // ── تست کیفیت — دقیقاً با کیفیتِ همین اسلایدرها (بدون ذخیره؛ حتی حین اجرا) ──
   const runTest = useCallback(async () => {
     setTesting(true);
     try {
-      const pr = await callApi('params', { mainQ, thumbQ });
-      if (!pr.ok) {
-        const j = (await pr.json().catch(() => null)) as { message?: string } | null;
-        toast({ title: 'ذخیرهٔ پارامتر ناموفق', description: j?.message || `HTTP ${pr.status}`, variant: 'destructive' });
-        return;
-      }
-      const r = await callApi('test');
+      const r = await callApi('test', { mainQ, thumbQ });
       const j = (await r.json().catch(() => null)) as TestResult | null;
       if (!r.ok || !j?.ok) {
         toast({ title: 'تست ناموفق', description: j?.message || `HTTP ${r.status}`, variant: 'destructive' });
@@ -314,18 +312,20 @@ export function ArvanMigrateManager() {
 
   // ── مشتقات نمایش ────────────────────────────────────────────────────────
   const phase = snap?.phase ?? (statusErr ? 'err' : 'loading');
-  const running = snap?.running || phase === 'running' || phase === 'starting' || phase === 'inventory';
-  const done = (snap?.doneFiles ?? 0) + (snap?.doneRemote ?? 0);
-  const total = (snap?.totalFiles ?? 0) + (snap?.totalRemote ?? 0);
-  const failed = snap?.run?.failedCount ?? 0;
-  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
-  const remaining = Math.max(0, total - done - failed);
+  const running = snap?.running || phase === 'running' || phase === 'starting';
+  const imagesDone = (snap?.counts?.files ?? 0) + (snap?.counts?.remote ?? 0);
+  const failed = snap?.failedCount ?? 0;
+
+  // پیشرفت سند-محور: «X از Y سند» — قطعی و لحظه‌ای از خود دیتابیس
+  const total = snap?.run?.totalDocs ?? 0;
+  const scanned = snap?.run?.scanned ?? 0;
+  const pct = total > 0 ? Math.min(100, Math.round((scanned / total) * 100)) : 0;
+  const remaining = Math.max(0, total - scanned);
 
   // سرعت/ETA از نشست همین run (تقریبی — به ساعتِ سرور اعتماد نمی‌کنیم، فقط دلتا)
   const runStart = snap?.run?.startedAt ?? null;
-  const processed = snap?.run?.processedThisRun ?? 0;
   const runElapsedS = runStart ? Math.max(1, (now - runStart) / 1000) : 0;
-  const perMin = runStart && processed > 0 ? (processed / runElapsedS) * 60 : 0;
+  const perMin = runStart && scanned > 0 ? (scanned / runElapsedS) * 60 : 0;
   const etaMs = perMin > 0 && remaining > 0 ? (remaining / perMin) * 60_000 : null;
 
   const bytesBefore = snap?.counts?.bytesBefore ?? 0;
@@ -340,7 +340,7 @@ export function ArvanMigrateManager() {
   const startLabel =
     snap?.finishedAt
       ? 'همگام‌سازی تصاویر جدید'
-      : done > 0
+      : imagesDone > 0
         ? 'ادامهٔ مهاجرت'
         : 'شروع مهاجرت';
 
@@ -349,7 +349,6 @@ export function ArvanMigrateManager() {
     loading: { label: 'در حال خواندن…', cls: 'bg-muted text-muted-foreground' },
     err: { label: 'خطای خواندن', cls: 'bg-red-100 text-red-700' },
     idle: { label: 'آماده', cls: 'bg-slate-100 text-slate-600' },
-    inventory: { label: 'در حال فهرست‌برداری تصاویر…', cls: 'bg-blue-100 text-blue-700', pulse: true },
     starting: { label: 'در حال بالا آمدن…', cls: 'bg-blue-100 text-blue-700', pulse: true },
     running: { label: 'در حال انتقال', cls: 'bg-emerald-100 text-emerald-700', pulse: true },
     stopped: { label: 'متوقف (دست شما)', cls: 'bg-amber-100 text-amber-700' },
@@ -357,6 +356,9 @@ export function ArvanMigrateManager() {
     crashed: { label: 'نیمه‌کاره — بازآیی خودکار…', cls: 'bg-red-100 text-red-700', pulse: true },
   };
   const pm = phaseMeta[phase] ?? phaseMeta.idle;
+
+  const colls = snap?.run?.colls ?? {};
+  const collEntries = Object.entries(colls) as [string, { scanned?: number; total?: number }][];
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
@@ -384,26 +386,29 @@ export function ArvanMigrateManager() {
           )}
         </div>
 
-        {/* ── نوار پیشرفت اصلی ── */}
+        {/* ── نوار پیشرفت اصلی (سند-محور — بدون فهرست‌برداری) ── */}
         <div className="rounded-lg border bg-muted/40 p-3">
           {total > 0 || running || snap?.finishedAt ? (
             <>
               <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-1 text-[11px] font-bold">
                 <span className="text-sm">
-                  {fa(done)} <span className="font-normal text-muted-foreground">از</span> {fa(total)} تصویر
+                  {fa(scanned)} <span className="font-normal text-muted-foreground">از</span> {fa(total)} سند —{' '}
+                  <span className="font-normal text-muted-foreground">کاربر، آگهی و فایل</span>
                   {failed > 0 && <span className="ms-2 text-destructive">({fa(failed)} خطا — خودکار تلاش مجدد)</span>}
                 </span>
                 <span className="font-mono text-primary">{fa(pct)}٪</span>
               </div>
               <Progress value={pct} className="h-3" />
               <div className="mt-2 grid grid-cols-2 gap-2 text-[10.5px] text-muted-foreground sm:grid-cols-4">
-                <span>باقی‌مانده: <b className="text-foreground">{fa(remaining)}</b></span>
                 <span>
-                  سرعت: <b className="text-foreground">{perMin > 0 ? `${fa(Math.max(1, Math.round(perMin)))} فایل/دقیقه` : '—'}</b>
+                  تصاویر منتقل‌شده: <b className="text-foreground">{fa(imagesDone)}</b>
+                </span>
+                <span>
+                  سرعت: <b className="text-foreground">{perMin > 0 ? `${fa(Math.max(1, Math.round(perMin)))} سند/دقیقه` : '—'}</b>
                 </span>
                 <span>
                   تخمین پایان:{' '}
-                  <b className="text-foreground">{etaMs ? span(Date.now(), Date.now() + etaMs) : total > done ? '—' : 'تمام'}</b>
+                  <b className="text-foreground">{etaMs ? span(Date.now(), Date.now() + etaMs) : scanned < total ? '—' : 'تمام'}</b>
                 </span>
                 <span>
                   صرفه‌جویی حجم: <b className="text-emerald-700">{kb(savedBytes)}{savedPct > 0 ? ` (−${fa(savedPct)}٪)` : ''}</b>
@@ -412,13 +417,22 @@ export function ArvanMigrateManager() {
               {(running || snap?.run?.current) && (
                 <p className="mt-2 truncate font-mono text-[10px] text-muted-foreground" dir="ltr" title={snap?.run?.current ?? ''}>
                   <RefreshCw size={10} className="me-1 inline animate-spin" />
-                  {snap?.run?.current ? tailPath(snap.run.current, 3) : phase === 'inventory' ? 'در حال فهرست‌برداری دیسک و دیتابیس…' : '…'}
+                  {snap?.run?.current ?? '…'}
                 </p>
               )}
               {snap?.run?.lastAt && (
                 <p className="mt-1 text-[10px] text-muted-foreground">
                   آخرین فعالیت: {ago(snap.run.lastAt)} · بازنویسی‌های DB: <b>{fa(dbRewrites)}</b> · جارو: <b>{fa(snap.run.sweeps ?? 0)}</b>
                 </p>
+              )}
+              {collEntries.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {collEntries.map(([name, c]) => (
+                    <span key={name} className="rounded-full bg-muted px-2 py-0.5 font-mono text-[9.5px] text-muted-foreground" dir="ltr">
+                      {name}: {fa(c.scanned ?? 0)}/{fa(c.total ?? 0)}
+                    </span>
+                  ))}
+                </div>
               )}
             </>
           ) : phase === 'loading' ? (
@@ -427,7 +441,7 @@ export function ArvanMigrateManager() {
             </p>
           ) : (
             <p className="py-1 text-xs text-muted-foreground">
-              هنوز مهاجرتی شروع نشده — تعداد کل تصاویر بعد از شروع فهرست‌برداری می‌آید.
+              هنوز مهاجرتی شروع نشده — تعداد کل سندها چند لحظه بعد از «شروع» از خود دیتابیس می‌آید.
             </p>
           )}
         </div>
@@ -468,23 +482,25 @@ export function ArvanMigrateManager() {
         {(phase === 'crashed' || snap?.hungKilled) && (
           <p className="mt-3 flex items-center gap-2 rounded-lg bg-red-50 p-2.5 text-xs font-bold text-red-700">
             <AlertTriangle size={15} /> فرایند نیمه‌کاره ماند{snap?.run?.lastError ? ` (${snap.run.lastError.slice(0, 120)})` : ''} —
-            تا فرایند خودش دوباره بالا بیاید (واتچ‌داگ) یا بستهٔ تب، همه‌چیز از همان فایل ادامه می‌یابد.
+            تا فرایند خودش دوباره بالا بیاید (واتچ‌داگ) یا بستهٔ تب، همه‌چیز از همان سند ادامه می‌یابد.
           </p>
         )}
 
         {/* ── کارت‌های آمار ── */}
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
           <div className="rounded-lg bg-muted p-2.5">
-            <p className="text-[10px] text-muted-foreground">فایل‌های دیسک</p>
-            <p className="font-bold">{fa(snap?.totalFiles ?? 0)}</p>
+            <p className="text-[10px] text-muted-foreground">تصاویر منتقل‌شده</p>
+            <p className="font-bold">{fa(imagesDone)}</p>
           </div>
           <div className="rounded-lg bg-muted p-2.5">
-            <p className="text-[10px] text-muted-foreground">تامبنیل باکت قدیمی</p>
-            <p className="font-bold">{fa(snap?.totalRemote ?? 0)}</p>
+            <p className="text-[10px] text-muted-foreground">فایل‌های دیسک + ریموت</p>
+            <p className="font-bold" dir="ltr">
+              {fa(snap?.counts?.files ?? 0)} + {fa(snap?.counts?.remote ?? 0)}
+            </p>
           </div>
           <div className="rounded-lg bg-muted p-2.5">
-            <p className="text-[10px] text-muted-foreground">فیلدهای پایش‌شده</p>
-            <p className="font-bold" dir="ltr">{snap?.collections?.length ?? 0}</p>
+            <p className="text-[10px] text-muted-foreground">سندهای بازنویسی‌شده</p>
+            <p className="font-bold">{fa(snap?.counts?.docs ?? 0)}</p>
           </div>
           <div className="rounded-lg bg-muted p-2.5">
             <p className="text-[10px] text-muted-foreground">حجم تبدیل‌شده</p>
@@ -493,10 +509,10 @@ export function ArvanMigrateManager() {
         </div>
 
         <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
-          فایل‌های اصلی روی سرور پارس‌پک <b>حذف نمی‌شوند</b> — نسخهٔ WebP کنارشان نوشته و به
-          باکت آروان آپلود می‌شود (ذخیرهٔ دوگانه = بک‌آپ). URLها در DB به مسیر نسبی
-          <span dir="ltr" className="mx-1 font-mono">/uploads/…webp</span>
-          بازنویسی می‌شوند و سوییچ arvan/local از .env فرانت انجام می‌شود.
+          موتور سند-به‌سند از دیتابیس پیش می‌رود (کاربر → آگهی → فایل) و آخرین سندِ پردازش‌شده را یادداشت می‌کند —
+          بدون هیچ فهرست‌برداری؛ به همین دلیل شروعِ مجدد فقط کارِ مانده را می‌بیند. فایل‌های اصلی روی سرور پارس‌پک{' '}
+          <b>حذف نمی‌شوند</b> — نسخهٔ WebP کنارشان نوشته و به باکت آروان آپلود می‌شود (ذخیرهٔ دوگانه = بک‌آپ). URLها در DB به
+          مسیر نسبی <span dir="ltr" className="mx-1 font-mono">/uploads/…webp</span> بازنویسی می‌شوند و سوییچ arvan/local از .env فرانت انجام می‌شود.
         </p>
       </section>
 
@@ -504,7 +520,7 @@ export function ArvanMigrateManager() {
       <section className="rounded-xl border bg-card p-4">
         <div className="mb-2 flex items-center gap-2">
           <Wifi className={running ? 'text-emerald-600' : 'text-muted-foreground'} size={15} />
-          <h3 className="text-xs font-extrabold">آخرین فایل‌های منتقل‌شده (زنده)</h3>
+          <h3 className="text-xs font-extrabold">آخرین تصاویر منتقل‌شده (زنده)</h3>
           {running && <span className="text-[10px] text-muted-foreground">به‌روزرسانی خودکار هر ~۳ ثانیه</span>}
         </div>
         {recent.length > 0 ? (
@@ -521,7 +537,7 @@ export function ArvanMigrateManager() {
           </ul>
         ) : (
           <p className="rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground">
-            هنوز فایلی منتقل نشده — «{startLabel}» را بزن؛ همین‌جا خط‌به‌خط پر می‌شود.
+            هنوز تصویری منتقل نشده — «{startLabel}» را بزن؛ همین‌جا خط‌به‌خط پر می‌شود.
           </p>
         )}
         {lastErrors.length > 0 && (
@@ -552,35 +568,33 @@ export function ArvanMigrateManager() {
             size="sm"
             variant="outline"
             className="ms-auto h-8 gap-1.5 rounded-md"
-            disabled={testing || running}
+            disabled={testing}
             onClick={() => void runTest()}
-            title={running ? 'در حین اجرای مهاجرت ممکن نیست — اول توقف' : undefined}
           >
             {testing ? <Loader2 className="size-3.5 animate-spin" /> : <ImageDown className="size-3.5" />}
             اجرای تست
           </Button>
         </div>
 
-        <div className={`grid gap-4 md:grid-cols-2 ${running ? 'opacity-50' : ''}`}>
+        <div className="grid gap-4 md:grid-cols-2">
           <div>
             <label className="mb-1 flex items-center justify-between text-[11px] font-bold">
               <span>کیفیت تصویر اصلی (٪)</span>
               <span className="font-mono text-primary">{mainQ}</span>
             </label>
-            <Slider min={30} max={100} step={1} value={[mainQ]} onValueChange={([v]) => setMainQ(v)} disabled={running} />
+            <Slider min={30} max={100} step={1} value={[mainQ]} onValueChange={([v]) => setMainQ(v)} />
           </div>
           <div>
             <label className="mb-1 flex items-center justify-between text-[11px] font-bold">
               <span>کیفیت تامبنیل‌ها (٪) — فشرده‌تر، برای لیست‌ها</span>
               <span className="font-mono text-primary">{thumbQ}</span>
             </label>
-            <Slider min={30} max={100} step={1} value={[thumbQ]} onValueChange={([v]) => setThumbQ(v)} disabled={running} />
+            <Slider min={30} max={100} step={1} value={[thumbQ]} onValueChange={([v]) => setThumbQ(v)} />
           </div>
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          {running
-            ? 'در حین اجرای مهاجرت قفل است — اگر می‌خواهید کیفیت عوض کنید اول «توقف» را بزنید.'
-            : 'بعد از جابه‌جا کردن اسلایدرها، «اجرای تست» را دوباره بزنید — عدد ذخیره و ملاک مهاجرت می‌شود.'}
+          «اجرای تست» دقیقاً با همین اعداد تبدیل می‌کند و «{startLabel}» همین‌ها را برای «همهٔ» تصاویرِ اجرا
+          ملاک قرار می‌دهد — تست حین اجرای مهاجرت هم مجاز است (چیزی ذخیره نمی‌کند).
         </p>
 
         {test && (
@@ -619,10 +633,6 @@ export function ArvanMigrateManager() {
                 </div>
               );
             })}
-            <p className="text-[11px] text-muted-foreground">
-              تصویرِ «بعد» مستقیم از باکت آروان می‌آید — کیفیت چشمی را همین‌جا مقایسه کنید؛ اگر افت
-              محسوس بود کیفیت را بالا ببرید و دوباره تست کنید.
-            </p>
           </div>
         )}
       </section>

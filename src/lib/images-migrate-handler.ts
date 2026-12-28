@@ -21,10 +21,12 @@ import { resolveBackendUrl } from '@/lib/backend-url';
  *
  * actionها:
  *  • status — خواندن state + واتچ‌داگ (سبک؛ برای poll هر ۳ ثانیه)
- *  • start  — spawn دیمن (اگر زنده است → noop)
- *  • stop  — فلگ توقفِ کاربر (دیمن بین دو فایل تمیز می‌ایستد)
- *  • test   — تبدیلِ آخرین آگهی (بدون تغییر DB) برای قضاوت چشمیِ WebP
- *  • params — ذخیرهٔ کیفیت اصلی/تامبنیل (٪) — فقط وقتی دیمن پایین است
+ *  • start  — spawn دیمن (اگر زنده است → noop) + ذخیرهٔ کیفیت انتخابی
+ *  • stop  — فلگ توقف + سیگنال TERM به دیمن → توقف فوری (حتی اگر دیمنِ
+ *    قدیمی/گیرکرده در حالتی بدون چکِ توقف باشد)
+ *  • test   — تبدیلِ آخرین آگهی با «کیفیت ارسالی کاربر» (بدون تغییر DB/state)
+ *    — حین اجرای دیمن هم مجاز است (هیچ نوشتنی ندارد)
+ *  • params — ذخیرهٔ کیفیت (٪) — فقط وقتی دیمن پایین است
  *  • step   — گام Nتایی (سازگاری قدیمی؛ UI جدید از آن استفاده نمی‌کند)
  *
  * دو مسیر آن را اجرا می‌کنند:
@@ -84,32 +86,29 @@ function hbAgeMs(run?: MigrateState['run']): number {
 }
 
 type MigrateState = {
+  version?: number;
   params?: { mainQ: number; thumbQ: number };
-  counts?: { files?: number; remote?: number; bytesBefore?: number; bytesAfter?: number; dbRewrites?: number; errors?: string[] };
-  done?: Record<string, number>;
+  counts?: { files?: number; remote?: number; docs?: number; bytesBefore?: number; bytesAfter?: number; dbRewrites?: number; errors?: string[] };
   failed?: Record<string, unknown>;
-  inv?: {
-    files?: string[];
-    remoteUrls?: string[];
-    collections?: string[];
-    builtAt?: number;
-  } | null;
   finishedAt?: number | null;
+  userStopped?: boolean;
   run?: {
     pid?: number;
-    phase?: 'inventory' | 'running' | 'stopped' | 'finished' | 'crashed' | string;
+    phase?: 'starting' | 'running' | 'stopped' | 'finished' | 'crashed' | string;
     startedAt?: number;
     lastAt?: number;
     current?: string | null;
-    processedThisRun?: number;
-    doneCount?: number;
-    failedCount?: number;
-    total?: number;
+    activeColl?: string | null;
     sweeps?: number;
+    scanned?: number;
+    totalDocs?: number;
+    images?: number;
+    workThisSweep?: number;
     recent?: { rel: string; before: number; after: number; at: number }[];
+    colls?: Record<string, { scanned?: number; total?: number }>;
     lastError?: string;
   } | null;
-  userStopped?: boolean;
+  checkpoint?: Record<string, unknown>;
 };
 
 async function readState(): Promise<MigrateState | null> {
@@ -267,9 +266,6 @@ function runEngine(args: string[]): Promise<{ ok: boolean; data?: unknown; messa
   });
 }
 
-const countDone = (list?: string[], done?: Record<string, number>) =>
-  (list ?? []).filter((k) => done?.[k]).length;
-
 export async function imagesMigrateHandler(req: NextRequest) {
   if (!(await requireSuperAdmin(req))) {
     return deny(401, 'ADMIN_AUTH_REQUIRED', 'برای مهاجرت تصاویر ابتدا به پنل مدیریت وارد شوید (فقط مدیر ارشد).');
@@ -297,12 +293,8 @@ export async function imagesMigrateHandler(req: NextRequest) {
             ok: true,
             phase: 'idle',
             params: { mainQ: 78, thumbQ: 62 },
-            counts: { files: 0, remote: 0, bytesBefore: 0, bytesAfter: 0, dbRewrites: 0, errors: [] },
-            collections: [],
-            totalFiles: 0,
-            doneFiles: 0,
-            totalRemote: 0,
-            doneRemote: 0,
+            counts: { files: 0, remote: 0, docs: 0, bytesBefore: 0, bytesAfter: 0, dbRewrites: 0, errors: [] },
+            failedCount: 0,
             finishedAt: null,
             userStopped: false,
             running: false,
@@ -312,11 +304,10 @@ export async function imagesMigrateHandler(req: NextRequest) {
         );
       }
 
-      const inv = st.inv;
       const run = st.run ?? null;
       const rawPhase = run?.phase ?? (st.finishedAt ? 'finished' : 'idle');
       let pidLive = daemonAlive(run?.pid);
-      const phaseBusy = rawPhase === 'running' || rawPhase === 'inventory';
+      const phaseBusy = rawPhase === 'running' || rawPhase === 'starting' || rawPhase === 'inventory';
 
       // دیمن قفل‌شده؟ (heartbeat > ۱۰ دقیقه — fetch گیرکرده/بی‌پاسخ؛ فایل hb
       // نبود به lastAtِ state برمی‌گردد تا دیمنِ تازه‌بوت‌شده قربانی نشود)
@@ -329,7 +320,7 @@ export async function imagesMigrateHandler(req: NextRequest) {
 
       // واتچ‌داگ: ناقص + توقفِ غیرکاربر + دیمن نیست → بازآیی خودکار
       const everStarted =
-        !!run || st.finishedAt != null || Object.keys(st.done ?? {}).length > 0 || Object.keys(st.failed ?? {}).length > 0;
+        !!run || st.finishedAt != null || ((st.counts?.files ?? 0) + (st.counts?.remote ?? 0)) > 0 || Object.keys(st.failed ?? {}).length > 0;
       const userStopped = !!st.userStopped || (stopFlagged && !pidLive);
       const restartNeeded = everStarted && st.finishedAt == null && !userStopped && !pidLive;
       let watchdogRestarted = false;
@@ -349,7 +340,9 @@ export async function imagesMigrateHandler(req: NextRequest) {
       let phase: string;
       if (watchdogRestarted || (restartNeeded && bootingElsewhere)) {
         phase = 'starting';
-      } else if (rawPhase === 'running' || rawPhase === 'inventory') {
+      } else if (userStopped) {
+        phase = 'stopped'; // توقف کاربر بر همه‌چیز مقدم است (حتی اگر state کهنه running بگوید)
+      } else if (rawPhase === 'running' || rawPhase === 'starting' || rawPhase === 'inventory') {
         phase = pidLive ? rawPhase : 'crashed';
       } else {
         phase = rawPhase;
@@ -360,15 +353,11 @@ export async function imagesMigrateHandler(req: NextRequest) {
           ok: true,
           params: st.params ?? { mainQ: 78, thumbQ: 62 },
           counts: st.counts ?? {},
-          collections: inv?.collections ?? [],
-          totalFiles: inv?.files?.length ?? 0,
-          doneFiles: countDone(inv?.files, st.done),
-          totalRemote: inv?.remoteUrls?.length ?? 0,
-          doneRemote: countDone(inv?.remoteUrls, st.done),
+          failedCount: Object.keys(st.failed ?? {}).length,
           finishedAt: st.finishedAt ?? null,
           userStopped,
           phase,
-          running: phase === 'running' || phase === 'inventory' || phase === 'starting',
+          running: phase === 'running' || phase === 'starting' || phase === 'inventory',
           watchdogRestarted,
           hungKilled,
           daemonError,
@@ -378,7 +367,7 @@ export async function imagesMigrateHandler(req: NextRequest) {
       );
     }
 
-    // ── شروع/ادامه — spawn دیمن (اگر زنده است → noop) ─────────────────────
+    // ── شروع/ادامه — ذخیرهٔ کیفیت انتخابی + spawn دیمن ────────────────────
     case 'start': {
       const st = await readState();
       if (daemonAlive(st?.run?.pid)) {
@@ -388,28 +377,45 @@ export async function imagesMigrateHandler(req: NextRequest) {
       if (spawnLockAgeMs() < 10_000) {
         return NextResponse.json({ ok: true, starting: true }, { headers: NO_STORE });
       }
+      // کیفیت انتخابی کاربر — ملاک «همهٔ» تصاویر این اجرا (دیمن پایین است)
+      const qMain = Number(body.mainQ);
+      const qThumb = Number(body.thumbQ);
+      if (Number.isFinite(qMain) || Number.isFinite(qThumb)) {
+        const args = ['params'];
+        if (Number.isFinite(qMain)) args.push('--main-q', String(Math.round(qMain)));
+        if (Number.isFinite(qThumb)) args.push('--thumb-q', String(Math.round(qThumb)));
+        await runEngine(args);
+      }
       const sp = spawnDaemon();
       if (!sp.ok) return deny(500, 'DAEMON_SPAWN_FAIL', sp.message || 'راه‌اندازی دیمن مهاجرت ناموفق بود.');
       return NextResponse.json({ ok: true, started: true }, { headers: NO_STORE });
     }
 
-    // ── توقف کاربر — فلگ؛ دیمن بین دو فایل تمیز می‌ایستد (ثانیه‌ای) ──────────
+    // ── توقف کاربر — فلگ (توقف تمیز بین فایل) + سیگنال TERM (توقف فوری) ────
+    // سیگنال برای دیمنِ گیرکرده/قدیمی ضروری است؛ دیمنِ تازه فلگ را بین دو
+    // تصویر مصرف می‌کند (چند ثانیه) و TERM ممکن است قبلش برسد — هر دو تمیزند.
     case 'stop': {
       try {
         writeFileSync(stopPath(), String(Date.now()));
       } catch {
         return deny(500, 'STOP_FAIL', 'نوشتن فلگ توقف ممکن نشد.');
       }
+      const st = await readState();
+      const pid = st?.run?.pid;
+      if (daemonAlive(pid)) {
+        try { process.kill(pid!, 'SIGTERM'); } catch { /* همین حالا مرده */ }
+      }
       return NextResponse.json({ ok: true, stopping: true }, { headers: NO_STORE });
     }
 
+    // ── تست کیفیت با «کیفیت ارسالی» — بدون تغییر DB/state؛ حتی حین اجرا ────
     case 'test': {
-      // در حین اجرای دیمن state دو نویسنده می‌شد — تست فقط در حالت سکون
-      const st = await readState();
-      if (daemonAlive(st?.run?.pid)) {
-        return deny(409, 'DAEMON_RUNNING', 'ابتدا مهاجرت را متوقف کنید؛ تغییر کیفیت حین اجرا ممکن نیست.');
-      }
-      const r = await runEngine(['test']);
+      const args = ['test'];
+      const qMain = Number(body.mainQ);
+      const qThumb = Number(body.thumbQ);
+      if (Number.isFinite(qMain)) args.push('--main-q', String(Math.round(qMain)));
+      if (Number.isFinite(qThumb)) args.push('--thumb-q', String(Math.round(qThumb)));
+      const r = await runEngine(args);
       if (!r.ok) return deny(500, 'ENGINE_FAIL', r.message || 'خطای موتور');
       return NextResponse.json(r.data, { headers: NO_STORE });
     }
