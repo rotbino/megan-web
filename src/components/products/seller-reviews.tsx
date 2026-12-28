@@ -29,6 +29,7 @@ import { useAuth } from '@/lib/mock/auth';
 import { useAddSellerReview, useSellerReviews } from '@/lib/mock/hooks';
 import { useToast } from '@/hooks/use-toast';
 import { toFa } from '@/lib/format';
+import { imgSrc } from '@/lib/image-host';
 import { cn } from '@/lib/utils';
 import type { SellerReviewRow } from '@/lib/mock/api';
 
@@ -62,7 +63,7 @@ function ReviewCard({ review, mine = false }: { review: SellerReviewRow; mine?: 
         <div className="flex min-w-0 items-center gap-2.5">
           {review.author.avatarUrl ? (
             <img
-              src={review.author.avatarUrl}
+              src={imgSrc(review.author.avatarUrl)}
               alt={name}
               className="size-9 shrink-0 rounded-full object-cover"
               loading="lazy"

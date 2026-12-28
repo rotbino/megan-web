@@ -26,6 +26,7 @@ import { RelativeTime } from '@/components/shared/relative-time';
 import { useAuth } from '@/lib/mock/auth';
 import { useCatalogSavers } from '@/lib/mock/hooks';
 import { toFa } from '@/lib/format';
+import { imgSrc } from '@/lib/image-host';
 import type { CatalogSaverRow } from '@/lib/types';
 
 /** یک ذخیره‌کننده — ردیف لیست؛ دکمه‌های تماس/چت فقط برای صاحب کاتالوگ */
@@ -34,7 +35,7 @@ function SaverRow({ saver, canContact }: { saver: CatalogSaverRow; canContact: b
   return (
     <li className="flex items-center gap-3 rounded-lg border bg-card p-3">
       {saver.avatarUrl ? (
-        <img src={saver.avatarUrl} alt={name} className="size-10 shrink-0 rounded-full object-cover" loading="lazy" />
+        <img src={imgSrc(saver.avatarUrl)} alt={name} className="size-10 shrink-0 rounded-full object-cover" loading="lazy" />
       ) : (
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--catalog-accent)/10 text-sm font-bold text-(--catalog-accent)">
           {saver.firstName?.[0] ?? '؟'}

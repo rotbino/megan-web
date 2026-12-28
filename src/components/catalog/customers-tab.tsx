@@ -27,6 +27,7 @@ import {
 import { ApiError } from '@/lib/api/client';
 import { useToast } from '@/hooks/use-toast';
 import { toFa } from '@/lib/format';
+import { imgSrc } from '@/lib/image-host';
 import type { CatalogCustomer } from '@/lib/mock/api';
 
 /**
@@ -147,7 +148,7 @@ export function CustomersTab() {
               <li key={c.id} className="flex items-center gap-3 rounded-lg border bg-card p-3">
                 <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-sm font-black text-primary">
                   {c.memberAvatarUrl ? (
-                    <img src={c.memberAvatarUrl} alt="" className="size-full object-cover" loading="lazy" />
+                    <img src={imgSrc(c.memberAvatarUrl)} alt="" className="size-full object-cover" loading="lazy" />
                   ) : (
                     title.trim().charAt(0) || '؟'
                   )}

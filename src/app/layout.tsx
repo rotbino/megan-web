@@ -9,6 +9,7 @@ import { GoogleTagManager } from "@/components/shared/google-tag-manager";
 import { SiteChatWidget } from "@/components/shared/site-chat-widget";
 import { BaseDataProvider } from "@/lib/base-data";
 import { getCategoryTreeSSR, getProvincesSSR, slimCategoryTreeForSeed } from "@/lib/mock/api";
+import { imageSourceMode } from "@/lib/image-host";
 import { SITE_URL } from "@/lib/site";
 import { makeBootScript } from "@/lib/theme";
 import "./globals.css";
@@ -108,6 +109,12 @@ export default async function RootLayout({
   ]);
   const treeSeed = tree ? slimCategoryTreeForSeed(tree) : undefined;
 
+  // (۲۹-۱۲) مود سوییچ تصاویر (arvan/local) برای سمت کلاینت — چون
+  // IMAGE_SOURCE فقط سمت سرورِ runtime خوانده می‌شود (سوییچ = .env + ری‌استارت،
+  // بدون rebuild)، مقدارش با همین اسکریپت به HTML تزریق می‌شود تا رزالور
+  // تصاویر (lib/image-host) در HTML سرور و کلاینت هم‌ارزش بماند.
+  const imgMode = imageSourceMode();
+
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body className="font-sans antialiased bg-background text-foreground">
@@ -116,6 +123,11 @@ export default async function RootLayout({
             پوشش داده شده است. پیاده‌سازی واحد پالت داخل خود اسکریپت است.
             (۲۸-۱۲) رنگ برند ثابت «قرمز دیواری» — هاردکد در lib/theme. */}
         <script id="theme-boot" dangerouslySetInnerHTML={{ __html: makeBootScript() }} />
+        {/* (۲۹-۱۲) مود منبع تصاویر — تزریق پیش از رندر برای هم‌ارزنی SSR/کلاینت */}
+        <script
+          id="image-source-boot"
+          dangerouslySetInnerHTML={{ __html: `window.__IMACH_IMAGE_SOURCE__=${JSON.stringify(imgMode)};` }}
+        />
         {/* Google Tag Manager (GTM-TRT5W3J3) — یک‌جا برای همهٔ صفحات */}
         <GoogleTagManager />
         <Providers>

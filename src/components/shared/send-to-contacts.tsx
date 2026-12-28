@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { BottomSheet } from '@/components/shared/bottom-sheet';
 import { useAuth } from '@/lib/mock/auth';
 import { useImportPhoneContacts, useMyPhoneContacts } from '@/lib/mock/hooks';
+import { imgSrc } from '@/lib/image-host';
 import type { PhoneContact } from '@/lib/mock/api';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -106,7 +107,7 @@ function ContactRow({ c, msg }: { c: PhoneContact; msg: string }) {
     <li className="flex items-center gap-2.5 px-3 py-2.5">
       <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-sm font-extrabold text-primary">
         {c.memberAvatarUrl ? (
-          <img src={c.memberAvatarUrl} alt="" className="size-full object-cover" loading="lazy" />
+          <img src={imgSrc(c.memberAvatarUrl)} alt="" className="size-full object-cover" loading="lazy" />
         ) : (
           title.trim().charAt(0)
         )}

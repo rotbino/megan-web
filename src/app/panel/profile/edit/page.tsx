@@ -17,6 +17,7 @@
  */
 
 import { useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -705,7 +706,7 @@ export default function EditProfilePage() {
             {form.gallery.map((img, i) => (
               <div key={img.id ?? img.url} className="relative size-20 overflow-hidden rounded-md border bg-secondary">
                 {/* تصویر ذخیره‌شده سروری یا پیش‌نمایش محلی آپلود تازه */}
-                <img src={img.url} alt="تصویر مربطه" className="size-full object-cover" />
+                <img src={imgSrc(img.url)} alt="تصویر مربطه" className="size-full object-cover" />
                 {img.file && (
                   <span className="absolute bottom-1 start-1 rounded-full bg-primary px-1.5 text-[9px] font-bold text-primary-foreground">جدید</span>
                 )}
@@ -777,7 +778,7 @@ export default function EditProfilePage() {
             {form.certificates.map((img, i) => (
               <div key={img.id ?? img.url} className="relative size-20 overflow-hidden rounded-md border bg-secondary">
                 {/* گواهی ذخیره‌شده سروری یا پیش‌نمایش محلی آپلود تازه */}
-                <img src={img.url} alt="گواهی" className="size-full object-cover" />
+                <img src={imgSrc(img.url)} alt="گواهی" className="size-full object-cover" />
                 {img.file && (
                   <span className="absolute bottom-1 start-1 rounded-full bg-primary px-1.5 text-[9px] font-bold text-primary-foreground">جدید</span>
                 )}

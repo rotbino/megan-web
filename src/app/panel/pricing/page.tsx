@@ -25,6 +25,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Link from 'next/link';
 import {
   BadgeCheck,
@@ -940,7 +941,7 @@ export default function PricingPage() {
                 >
                   {receipt ? (
                     <>
-                      <img src={receipt.url} alt="فیش واریزی" className="max-h-24 rounded-md border" />
+                      <img src={imgSrc(receipt.url)} alt="فیش واریزی" className="max-h-24 rounded-md border" />
                       <span className="mt-1.5 max-w-full truncate text-[10px] text-muted-foreground">{receipt.name}</span>
                       <span className="text-[10px] text-primary">برای تغییر، کلیک کنید</span>
                     </>
@@ -1008,7 +1009,7 @@ function PackageOrderRow({ o }: { o: MyPackageOrder }) {
         {o.receipt ? (
           <a href={o.receipt.url} target="_blank" rel="noreferrer" className="shrink-0" aria-label="مشاهده فیش">
             <img
-              src={o.receipt.thumbUrl || o.receipt.url}
+              src={imgSrc(o.receipt.thumbUrl || o.receipt.url)}
               alt="فیش واریزی"
               className="size-14 rounded-md border object-cover transition-opacity hover:opacity-80"
             />

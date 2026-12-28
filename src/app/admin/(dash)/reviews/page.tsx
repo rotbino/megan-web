@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
@@ -89,7 +90,7 @@ function PersonCell({
   return (
     <div className="flex min-w-0 items-center gap-2">
       {person.avatarUrl ? (
-        <img src={person.avatarUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+        <img src={imgSrc(person.avatarUrl)} alt="" className="size-8 shrink-0 rounded-full object-cover" />
       ) : (
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-extrabold text-primary">
           {name.charAt(0)}

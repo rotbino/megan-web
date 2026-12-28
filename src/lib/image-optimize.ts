@@ -10,7 +10,11 @@
  *  • decode با createImageBitmap (جهت‌دار EXIF با from-image) — fallback به <img>.
  *  • ضلع به حداکثر maxEdge (پیش‌فرض ۱۲۰۰px) کوچک می‌شود؛ تصویر خیلی ریز به
  *    ≥minEdge بزرگ می‌شود (بک‌اند عکس با عرض کم را رد می‌کند — uploads.service).
- *  • خروجی JPEG؛ کیفیت پله‌ای کم می‌شود تا زیر maxBytes بیاید؛ اگر از ۴.۵KB
+ *  • (۲۹-۱۲) خروجی پیش‌فرض WebP — اگر مرورگر encoder وبپی canvas داشته باشد
+ *    (کروم/فایرفوکس/سافاری ۱۶.۴+)؛ وگرنه JPEG قدیمی. بک‌اند webp را می‌پذیرد،
+ *    پس بدون تغییر بک‌اند، همهٔ تصاویر تازه (آگهی/آواتار/مدارک/گالری/چت)
+ *    از این پس WebP ذخیره می‌شوند (خواستهٔ مالک ۲۹-۱۲).
+ *  • کیفیت پله‌ای کم می‌شود تا زیر maxBytes بیاید؛ اگر از ۴.۵KB
  *    هم کم شد (بک حداقل ۴KB می‌خواهد) با کیفیت بالاتر دوباره کد می‌شود.
  *  • فایلِ کوچک و سالمِ فرمت‌مجاز (jpeg/png/webp، ≤maxBytes، ابعاد در بازه)
  *    دست‌نخورده می‌ماند تا کیفیت فدای فشرده‌سازی نشود.
@@ -118,6 +122,26 @@ function encodeJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob | 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
 }
 
+function encodeWebp(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+}
+
+/** آیا مرورگر encode وبپی canvas دارد؟ (۲۹-۱۲) — نتیجه کش می‌شود */
+let webpEncoderSupport: Promise<boolean> | null = null;
+function supportsWebpEncode(): Promise<boolean> {
+  if (webpEncoderSupport) return webpEncoderSupport;
+  webpEncoderSupport = new Promise<boolean>((resolve) => {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      c.toBlob((b) => resolve(!!b && b!.type === 'image/webp'), 'image/webp', 0.8);
+    } catch {
+      resolve(false);
+    }
+  });
+  return webpEncoderSupport;
+}
+
 /**
  * بهینه‌سازی تصویر — همیشه فایلی برمی‌گردد؛ اگر decode ممکن نشد فایل اصلی
  * fail-open برمی‌گردد (فرم‌ها با isBackendFriendlyImage تصمیم می‌گیرند چه
@@ -152,11 +176,19 @@ export async function optimizeImage(file: File, opts: OptimizeImageOptions = {})
     const th = Math.max(1, Math.round(h * scale));
     const canvas = drawScaled(src, tw, th);
 
-    // پله‌های کیفیت — از بهترین شروع تا زیر سقف بیاید
-    const qualityLadder = [0.85, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5, 0.44];
+    // (۲۹-۱۲) WebP پیش‌فرض — در همان حجم، کیفیت بهتر از JPEG
+    const useWebp = await supportsWebpEncode();
+    const encode = useWebp ? encodeWebp : encodeJpeg;
+    const mime = useWebp ? 'image/webp' : 'image/jpeg';
+    const ext = useWebp ? 'webp' : 'jpg';
+
+    // پله‌های کیفیت — از بهترین شروع تا زیر سقف بیاید (وبپی در q برابر تمیزتر است)
+    const qualityLadder = useWebp
+      ? [0.9, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5]
+      : [0.85, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5, 0.44];
     let best: Blob | null = null;
     for (const q of qualityLadder) {
-      best = await encodeJpeg(canvas, q);
+      best = await encode(canvas, q);
       if (best && best.size <= maxBytes) break;
     }
     // باز هم بزرگ؟ عرض را هم پله‌ای کم کن (آخرین راه)
@@ -164,14 +196,14 @@ export async function optimizeImage(file: File, opts: OptimizeImageOptions = {})
       for (const frac of [0.83, 0.7, 0.58, 0.47]) {
         const width = Math.max(minEdge, Math.round(canvas.width * frac));
         const small = drawScaled(src, width, Math.max(1, Math.round((h * width) / w)));
-        best = await encodeJpeg(small, 0.6);
+        best = await encode(small, 0.6);
         if (best && best.size <= maxBytes) break;
       }
     }
     // خیلی کوچک شد (بک حداقل ۴KB می‌خواهد)؟ با کیفیت بالا دوباره کد کن
     if (best && best.size < MIN_BYTES_TARGET) {
       for (const q of [0.95, 0.9, 0.85]) {
-        const richer = await encodeJpeg(canvas, q);
+        const richer = await encode(canvas, q);
         if (richer && richer.size >= MIN_BYTES_TARGET) {
           best = richer;
           break;
@@ -183,7 +215,7 @@ export async function optimizeImage(file: File, opts: OptimizeImageOptions = {})
     if (best.size >= file.size && backendOk) return file; // فشرده‌سازی سودی نداشت
 
     const name = (file.name || 'photo').replace(/\.[^.]+$/, '') || 'photo';
-    return new File([best], `${name}.jpg`, { type: 'image/jpeg' });
+    return new File([best], `${name}.${ext}`, { type: mime });
   } finally {
     src.release();
   }

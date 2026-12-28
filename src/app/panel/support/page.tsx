@@ -24,6 +24,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, HelpCircle, LifeBuoy, Loader2, Paperclip, Send, Users, X } from 'lucide-react';
 import { usePanelProfile, useChatSocketEvents } from '@/lib/mock/hooks';
@@ -390,7 +391,7 @@ function SupportChatSection({ onOpenFaq }: { onOpenFaq: () => void }) {
       {attachment && (
         <div className="mt-3 flex items-center gap-2.5 rounded-md border bg-secondary/40 p-2">
           {attachment.kind === 'image' ? (
-            <img src={attachment.url} alt="" className="size-11 shrink-0 rounded-md object-cover" />
+            <img src={imgSrc(attachment.url)} alt="" className="size-11 shrink-0 rounded-md object-cover" />
           ) : (
             <span className="grid size-11 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
               {attachment.kind === 'video' ? '🎬' : '📄'}

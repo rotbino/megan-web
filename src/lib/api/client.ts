@@ -10,6 +10,7 @@
  */
 
 import { resolveBackendUrl } from '@/lib/backend-url';
+import { imageSourceMode, uploadsPathOf } from '@/lib/image-host';
 
 const TOKEN_KEY = 'imach:tokens';
 
@@ -319,6 +320,9 @@ export async function uploadImageWithProgress(
           reject(new ApiError(json.message, xhr.status, json.code));
           return;
         }
+        // (۲۹-۱۲) ذخیرهٔ دوگانهٔ پس‌زمینه: آپلود روی پارس‌پک نشست؛ نسخهٔ ابری
+        // را بی‌صدا و بدون انتظار کاربر به آروان هم بفرست (فقط در مود arvan).
+        void backgroundArvanSync(json.data);
         resolve(json.data);
       };
       xhr.onerror = () => reject(new ApiError('ارتباط با سرور قطع شد.', 0, 'NETWORK'));
@@ -339,6 +343,28 @@ export async function uploadImageWithProgress(
       }
     }
     throw err;
+  }
+}
+
+/**
+ * همگام‌سازی پس‌زمینه به آروان (۲۹-۱۲ — خواستهٔ مالک: «آپلود در پشت صحنه به
+ * ابر هم برود و کاربر متوجه نشود»): فقط وقتی سوییچ arvan فعال است، مسیر
+ * /uploads فایل تازه را به /api/images-arvan-sync می‌دهیم و فرص می‌رویم؛
+ * خطا هرگز به کاربر نمی‌رسد — سرور در اولین همگام‌سازی بعدی هم جبران می‌کند.
+ */
+function backgroundArvanSync(uploaded: { url?: string | null }): void {
+  try {
+    if (typeof window === 'undefined' || imageSourceMode() !== 'arvan') return;
+    const p = uploadsPathOf(uploaded?.url);
+    if (!p) return;
+    void fetch('/api/images-arvan-sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: p }),
+      keepalive: true,
+    }).catch(() => {/* پشت صحنه — بی‌صدا */});
+  } catch {
+    /* هیچ‌وقت آپلود اصلی را خراب نکن */
   }
 }
 

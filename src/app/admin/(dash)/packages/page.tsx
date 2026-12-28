@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -360,7 +361,7 @@ function ReviewDialog({
           >
             <div className="relative aspect-[16/10] w-full">
               <Image
-                src={target.receipt.thumbUrl || target.receipt.url}
+                src={imgSrc(target.receipt.thumbUrl || target.receipt.url)}
                 alt="فیش واریزی"
                 fill
                 sizes="(min-width: 640px) 448px, 100vw"

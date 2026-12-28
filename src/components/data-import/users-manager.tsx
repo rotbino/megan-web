@@ -77,13 +77,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import {
   ADMIN_PHONE,
-  API_BASE,
   importedUsersApi,
   type ImportedUserDetail,
   type ImportedUserRow,
   type ImportedUsersParams,
 } from '@/lib/importer/client';
 import { dateFa, priceFa, timeAgoFa, toFa } from '@/lib/format';
+import { imgSrc } from '@/lib/image-host';
 import { cn } from '@/lib/utils';
 import { DateRangeFilter } from './date-range-filter';
 
@@ -92,9 +92,8 @@ import { DateRangeFilter } from './date-range-filter';
 const PKG_LABELS = ['رایگان', 'دوماهه', 'شش‌ماهه', 'یک‌ساله'];
 const ANY = '__any__';
 
-function imgSrc(url: string): string {
-  return url.startsWith('http') ? url : `${API_BASE}${url}`;
-}
+// imgSrc — از رزالور مشترک تصاویر (lib/image-host): مطلق دست‌نخورده، نسبی
+// /uploads در مود arvan به باکت آروان می‌رود و در local از خود اپ (ری‌رایت).
 
 function fullName(u: { firstName: string; lastName: string; userName: string }): string {
   const n = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim();

@@ -30,6 +30,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import type { ChatMessage } from '@/lib/mock/api';
 import { toFa } from '@/lib/format';
+import { imgSrc } from '@/lib/image-host';
 import { cn } from '@/lib/utils';
 
 /** حجم خوانا — کیلوبایت/مگابایت فارسی */
@@ -90,7 +91,7 @@ export function MessageBubble({
           >
             { }
             <img
-              src={message.file.url}
+              src={imgSrc(message.file.url)}
               alt={message.file.name}
               loading="lazy"
               className="max-h-64 w-auto max-w-full rounded-xl object-cover sm:max-h-72"
@@ -101,7 +102,7 @@ export function MessageBubble({
         {/* ویدئو */}
         {message.kind === 'video' && message.file && (
           <video
-            src={message.file.url}
+            src={imgSrc(message.file.url)}
             controls
             preload="metadata"
             className="max-h-64 w-full max-w-[280px] rounded-xl sm:max-h-72 sm:max-w-[340px]"
@@ -207,7 +208,7 @@ export function MessageBubble({
             <>
               { }
               <img
-                src={message.file.url}
+                src={imgSrc(message.file.url)}
                 alt={message.file.name}
                 className="max-h-[75vh] w-auto rounded-lg object-contain"
               />

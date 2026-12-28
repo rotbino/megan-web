@@ -25,6 +25,7 @@ import { RelativeTime } from '@/components/shared/relative-time';
 import { useMySavedBuyerBooks, useToggleBuyerBookSave } from '@/lib/mock/hooks';
 import { useToast } from '@/hooks/use-toast';
 import { dateFa, toFa } from '@/lib/format';
+import { imgSrc } from '@/lib/image-host';
 import type { SavedBuyerBookRow } from '@/lib/types';
 
 /** یک دفتر ذخیره‌شده — کارت مشتری بالقوه: هویت + مشاهده + چت + حذف */
@@ -45,7 +46,7 @@ function SavedBookCard({ row }: { row: SavedBuyerBookRow }) {
       <div className="flex items-center gap-3">
         {row.avatarUrl ? (
           <img
-            src={row.avatarUrl}
+            src={imgSrc(row.avatarUrl)}
             alt={row.buyerName}
             className="size-12 shrink-0 rounded-xl object-cover"
             loading="lazy"

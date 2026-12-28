@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bug,
@@ -200,7 +201,7 @@ export default function AdminSurveysPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           {row.user.avatarUrl ? (
-                            <img src={row.user.avatarUrl} alt="" className="size-9 shrink-0 rounded-full object-cover" />
+                            <img src={imgSrc(row.user.avatarUrl)} alt="" className="size-9 shrink-0 rounded-full object-cover" />
                           ) : (
                             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-extrabold text-primary">
                               {row.isStaff ? <ShieldCheck size={15} /> : initials(row)}

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { imgSrc, imgSrcAbsolute } from '@/lib/image-host';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -113,10 +114,10 @@ async function getProduct(id: number): Promise<Product | null> {
   }
 }
 
-/** آدرس مطلق برای OG/JSON-LD — عکس‌های نسبی به دامنهٔ سایت وصل می‌شوند */
+/** آدرس مطلق برای OG/JSON-LD — از رزالور مشترک (lib/image-host): نسبی‌ها در
+ * مود arvan به باکت آروان و در local به دامنهٔ سایت وصل می‌شوند؛ مطلق‌ها دست‌نخورده */
 function absoluteUrl(url: string): string {
-  if (url.startsWith('http')) return url;
-  return `${SITE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+  return imgSrcAbsolute(url);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -515,7 +516,7 @@ export default async function ProductViewPage({ params }: Props) {
                 {product.seller.avatarUrl ? (
                   <span className="relative size-12 shrink-0 overflow-hidden rounded-md border bg-primary/5">
                     <img
-                      src={product.seller.avatarUrl}
+                      src={imgSrc(product.seller.avatarUrl)}
                       alt={`تصویر ${sellerName}`}
                       loading="lazy"
                       className="size-full object-cover"

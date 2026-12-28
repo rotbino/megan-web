@@ -9,6 +9,7 @@
  */
 
 import Link from 'next/link';
+import { imgSrc } from '@/lib/image-host';
 import {
   BookMarked,
   ExternalLink,
@@ -47,7 +48,7 @@ function SavedCatalogCard({ row }: { row: SavedCatalogRow }) {
         {/* آواتار/نام‌نویسهٔ فروشنده */}
         {row.avatarUrl ? (
           <img
-            src={row.avatarUrl}
+            src={imgSrc(row.avatarUrl)}
             alt={row.sellerName}
             className="size-12 shrink-0 rounded-xl object-cover"
             loading="lazy"

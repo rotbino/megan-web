@@ -23,6 +23,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, MessageSquare } from 'lucide-react';
@@ -605,7 +606,7 @@ export default function PanelMessagesPage() {
                 <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-xs font-extrabold text-primary">
                   {active.counterpart.avatarUrl ? (
                      
-                    <img src={active.counterpart.avatarUrl} alt="" className="size-full object-cover" />
+                    <img src={imgSrc(active.counterpart.avatarUrl)} alt="" className="size-full object-cover" />
                   ) : (
                     nameOf(active).charAt(0)
                   )}
@@ -699,7 +700,7 @@ function ThreadRow({
         <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-xs font-extrabold">
           {thread.counterpart.avatarUrl ? (
              
-            <img src={thread.counterpart.avatarUrl} alt="" className="size-full object-cover" loading="lazy" />
+            <img src={imgSrc(thread.counterpart.avatarUrl)} alt="" className="size-full object-cover" loading="lazy" />
           ) : (
             nameOf(thread).charAt(0)
           )}

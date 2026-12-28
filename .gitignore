@@ -73,3 +73,6 @@ package-lock.json
 .env
 .env.local
 public/sitemaps/
+
+# (۲۹-۱۲) state موتور مهاجرت تصاویر (پنل دیتا ایمپورت) — لوکال سرور
+.imach-image-migrate-state.json*

@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -1386,7 +1387,7 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
             (خواستهٔ مالک ۲۱-۱۲ — نه placeholder). عکس مرده هم فقط پنهان می‌شود. */}
         {row.photo && (
           <img
-            src={row.photo}
+            src={imgSrc(row.photo)}
             alt={row.product_name}
             className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             loading="lazy"

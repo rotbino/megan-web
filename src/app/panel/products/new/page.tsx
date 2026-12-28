@@ -16,6 +16,7 @@
  */
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -620,7 +621,7 @@ export default function RegisterProductPage() {
                 {ph.status === 'ready' && ph.url ? (
                   <>
                     {/* پیش‌نمایش محلی آپلود */}
-                    <img src={ph.url} alt="تصویر محصول" className="size-full object-cover" />
+                    <img src={imgSrc(ph.url)} alt="تصویر محصول" className="size-full object-cover" />
                     <button
                       type="button"
                       aria-label="حذف تصویر"

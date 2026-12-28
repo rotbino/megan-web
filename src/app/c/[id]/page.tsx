@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { imgSrc } from '@/lib/image-host';
 import { notFound } from 'next/navigation';
 import {
   BadgeCheck,
@@ -373,7 +374,7 @@ export default async function CatalogPage({ params }: Props) {
                         title="مشاهده تصویر کامل"
                       >
                         <img
-                          src={g.thumbUrl ?? g.url}
+                          src={imgSrc(g.thumbUrl ?? g.url)}
                           alt={`مجوز و تصویر کسب‌وکار ${i + 1}`}
                           className="size-full object-cover transition-transform group-hover:scale-105"
                           loading="lazy"

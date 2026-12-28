@@ -4,6 +4,7 @@ import { RatingStars } from '@/components/shared/rating-stars';
 import { RelativeTime } from '@/components/shared/relative-time';
 import { getSellerReviews } from '@/lib/mock/api';
 import { toFa } from '@/lib/format';
+import { imgSrc } from '@/lib/image-host';
 import type { SellerReviewRow } from '@/lib/mock/api';
 
 /**
@@ -18,7 +19,7 @@ async function ReviewCard({ review }: { review: SellerReviewRow }) {
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           {review.author.avatarUrl ? (
-            <img src={review.author.avatarUrl} alt={name} className="size-9 shrink-0 rounded-full object-cover" loading="lazy" />
+            <img src={imgSrc(review.author.avatarUrl)} alt={name} className="size-9 shrink-0 rounded-full object-cover" loading="lazy" />
           ) : (
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">
               {review.author.firstName?.[0] ?? '؟'}

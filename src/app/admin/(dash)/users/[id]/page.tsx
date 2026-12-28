@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -733,7 +734,7 @@ export default function AdminUserDetailPage() {
                         {doc ? (
                            
                           <img
-                            src={doc.thumbUrl ?? doc.url}
+                            src={imgSrc(doc.thumbUrl ?? doc.url)}
                             alt={label}
                             loading="lazy"
                             className="h-44 w-full bg-secondary object-cover"

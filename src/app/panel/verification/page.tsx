@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -320,7 +321,7 @@ export default function VerificationPage() {
                 <figure key={key} className="overflow-hidden rounded-lg border">
                   <div className="relative h-32 w-full bg-secondary">
                     <Image
-                      src={doc.thumbUrl ?? doc.url}
+                      src={imgSrc(doc.thumbUrl ?? doc.url)}
                       alt={label}
                       fill
                       sizes="220px"

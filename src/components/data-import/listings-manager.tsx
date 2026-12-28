@@ -41,11 +41,11 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  API_BASE,
   importedListingsApi,
   type ImportedListingRow,
   type ImportedListingsParams,
 } from '@/lib/importer/client';
+import { imgSrc } from '@/lib/image-host';
 import { dateFa, priceFa, priceFreshLabel, timeAgoFa, toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { DateRangeFilter, type DateRangeField } from './date-range-filter';
@@ -60,9 +60,10 @@ const STATUS_LABELS: Record<string, string> = {
   deleted: 'حذف',
 };
 
-function imgSrc(url: string): string {
-  return url.startsWith('http') ? url : `${API_BASE}${url}`;
-}
+// imgSrc — از رزالور مشترک تصاویر (lib/image-host): مطلق دست‌نخورده، نسبی
+// /uploads در مود arvan به باکت آروان می‌رود و در local از خود اپ (ری‌رایت) —
+// پیش‌تر API_BASE لوکالِ سرور بود که از مرورگر ادمین بیرون از سرور خراب بود.
+
 
 /** چیپ منبع آگهی — فروشنده‌اش از پاسکال آمده یا خودش ثبت‌نام کرده */
 function SourceChip({ row }: { row: ImportedListingRow }) {

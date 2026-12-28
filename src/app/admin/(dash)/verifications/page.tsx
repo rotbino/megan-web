@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -266,7 +267,7 @@ function ReviewDocsDialog({
                 <div className="relative aspect-[16/11] w-full">
                   {doc ? (
                     <Image
-                      src={doc.url}
+                      src={imgSrc(doc.url)}
                       alt={label}
                       fill
                       sizes="(min-width: 640px) 224px, 45vw"

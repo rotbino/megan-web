@@ -69,6 +69,7 @@ import {
   type ProductFilesParams,
 } from '@/lib/importer/client';
 import { toFa } from '@/lib/format';
+import { imgSrc } from '@/lib/image-host';
 import { cn } from '@/lib/utils';
 
 /** سورت بر تاریخ خودِ آگهی (پاسکال) — زمان ثبت (پیش‌فرض) / آخرین ویرایش */
@@ -837,7 +838,7 @@ function ProductImagesManagerInner() {
                 >
                   {/* کامل و بدون برش (object-contain) — واترمارک گوشه‌ها قطع نشود */}
                   <img
-                    src={f.thumbUrl ?? f.url}
+                    src={imgSrc(f.thumbUrl ?? f.url)}
                     alt={`تصویر فایل ${f.id}`}
                     loading="lazy"
                     className="size-full object-contain"
@@ -1071,7 +1072,7 @@ function ProductImagesManagerInner() {
                       className="group relative block aspect-square bg-secondary"
                     >
                       <img
-                        src={f.thumbUrl ?? f.url}
+                        src={imgSrc(f.thumbUrl ?? f.url)}
                         alt={`تصویر فایل ${f.id}`}
                         loading="lazy"
                         className="size-full object-contain"
@@ -1240,7 +1241,7 @@ function ProductImagesManagerInner() {
                   {/* فقط وقتی هدف هست رندر شود — src خالی هنگام بسته‌شدن، خطای کنسول می‌دهد */}
                   {pasteTarget ? (
                     <img
-                      src={pasteTarget.thumbUrl ?? pasteTarget.url}
+                      src={imgSrc(pasteTarget.thumbUrl ?? pasteTarget.url)}
                       alt="تصویر فعلی"
                       className="size-full object-contain"
                     />

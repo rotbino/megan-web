@@ -19,6 +19,7 @@
  */
 
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -428,7 +429,7 @@ function MyProductsPageInner() {
                     {/* بدون عکس → هیچ تصویری؛ فقط بک‌گراند سادهٔ کادر (۲۱-۱۲) */}
                     {p.photos[0] ? (
                       <img
-                        src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0]}
+                        src={imgSrc((p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0])}
                         alt={p.productName}
                         className="size-full object-cover"
                         onError={(e) => {
@@ -441,7 +442,7 @@ function MyProductsPageInner() {
                   <div className="relative size-20 shrink-0 overflow-hidden rounded-md border bg-secondary sm:size-24">
                     {p.photos[0] ? (
                       <img
-                        src={(p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0]}
+                        src={imgSrc((p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0])}
                         alt={p.productName}
                         className="size-full object-cover"
                         onError={(e) => {

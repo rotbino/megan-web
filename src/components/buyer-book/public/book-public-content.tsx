@@ -55,6 +55,7 @@ import { PhoneReveal } from '@/components/shared/phone-reveal';
 import { ProfileScrollNav } from '@/components/products/profile-scroll-nav';
 import { useAuth } from '@/lib/mock/auth';
 import { fallbackBusinessDesc } from '@/lib/seller-text';
+import { imgSrc } from '@/lib/image-host';
 import {
   useBuyerBookPublic,
   useBuyerBookSaved,
@@ -511,7 +512,7 @@ export function BookPublicContent({
             <div className="relative -mt-12 size-24 shrink-0 sm:-mt-14 sm:size-28">
               {buyer.avatarUrl ? (
                 <img
-                  src={buyer.avatarUrl}
+                  src={imgSrc(buyer.avatarUrl)}
                   alt={`تصویر ${buyerName}`}
                   className="size-full rounded-2xl border-4 border-card object-cover shadow-md"
                 />
@@ -808,7 +809,7 @@ export function BookPublicContent({
                   title="مشاهده تصویر کامل"
                 >
                   <img
-                    src={g.thumbUrl ?? g.url}
+                    src={imgSrc(g.thumbUrl ?? g.url)}
                     alt={`مجوز و تصویر کسب‌وکار ${i + 1}`}
                     className="size-full object-cover transition-transform group-hover:scale-105"
                     loading="lazy"

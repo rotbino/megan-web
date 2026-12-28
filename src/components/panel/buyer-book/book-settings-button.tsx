@@ -46,6 +46,7 @@ import {
 import { useAuth } from '@/lib/mock/auth';
 import { useMyBuyerBookSettings, usePanelProfile, useUpdateBuyerBookSettings } from '@/lib/mock/hooks';
 import { resolveBuyerBookPublicId } from '@/lib/mock/api';
+import { imgSrc } from '@/lib/image-host';
 import { useToast } from '@/hooks/use-toast';
 import { uploadImage } from '@/lib/api/client';
 import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
@@ -533,7 +534,7 @@ export function BookSettingsButton({ className }: { className?: string }) {
                       <div className="flex items-center gap-2.5 bg-card px-3 py-2.5">
                         {user?.avatarUrl ? (
                           <img
-                            src={user.avatarUrl}
+                            src={imgSrc(user.avatarUrl)}
                             alt="تصویر پروفایل"
                             className="size-9 shrink-0 rounded-lg border object-cover"
                           />

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { imgSrc } from '@/lib/image-host';
 
 /**
  * تصویر محصول — next/image (الزام پروژه: بهینه‌سازی + lazy + preload هوشمند).
@@ -33,7 +34,7 @@ export function ProductImage({
 }) {
   const [failed, setFailed] = useState(false);
   const hasThumb = !!(thumbs && thumbs.length > 0);
-  const src = (hasThumb ? thumbs[0] : null) ?? (photos && photos.length > 0 ? photos[0] : null);
+  const src = imgSrc((hasThumb ? thumbs[0] : null) ?? (photos && photos.length > 0 ? photos[0] : null));
 
   if (src && !failed) {
     return (
@@ -47,6 +48,8 @@ export function ProductImage({
             // F5: تامبنیل ۴۰۰px از قبل با sharp بهینه شده و با Cache-Control:
             // immutable از CDN آروان سرو می‌شود — پاس مستقیم به‌جای hop بهینه‌ساز
             // (ـ300-500ms سرد به‌ازای هر تصویر) = LCP سریع‌تر در لیست‌ها.
+            // (۲۹-۱۲) در مود local تامبنیل نسبی از خود اپ سرو می‌شود (ری‌رایت
+            // /uploads) — همان پاس مستقیم درست است.
             unoptimized={hasThumb}
             className={cn('bg-muted object-cover', className)}
         />

@@ -29,6 +29,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { imgSrc } from '@/lib/image-host';
 import { useAuth } from '@/lib/mock/auth';
 
 interface MenuItem {
@@ -101,7 +102,7 @@ export function HeaderUserMenu() {
 
   const avatar = user.avatarUrl ? (
     // آواتار واقعی — آپلودی از ویرایش پروفایل (uploads/uploadImage)
-    <img src={user.avatarUrl} alt="" className="size-full rounded-full object-cover" />
+    <img src={imgSrc(user.avatarUrl)} alt="" className="size-full rounded-full object-cover" />
   ) : (
     <span className="grid size-full place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">
       {initial}

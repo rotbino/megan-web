@@ -17,6 +17,7 @@ import { PasswordBanner } from '@/components/panel/password-banner';
 import { TasksBell } from '@/components/shared/tasks-bell';
 import { usePanelProfile, useMyPackage, useChatSocketEvents } from '@/lib/mock/hooks';
 import { useAuth } from '@/lib/mock/auth';
+import { imgSrc } from '@/lib/image-host';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -199,7 +200,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
               >
                 <span className="max-w-[180px] truncate">{profile ? `${profile.userInfo.firstName} ${profile.userInfo.lastName}` : 'کاربر آیمچ'}</span>
                 {profile?.userInfo.avatarUrl ? (
-                  <img src={profile.userInfo.avatarUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+                  <img src={imgSrc(profile.userInfo.avatarUrl)} alt="" className="size-8 shrink-0 rounded-full object-cover" />
                 ) : (
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-extrabold text-primary">
                     {profile ? profile.userInfo.firstName.charAt(0) : '؟'}

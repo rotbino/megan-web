@@ -20,6 +20,7 @@
  */
 
 import { useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import { useQuery } from '@tanstack/react-query';
 import {
   Area,
@@ -197,7 +198,7 @@ function UsersCell({ user }: { user: ReportUserRow }) {
   return (
     <div className="flex items-center gap-2">
       <Avatar className="size-8">
-        {user.avatarUrl ? <AvatarImage src={user.avatarUrl} alt={user.name} /> : null}
+        {user.avatarUrl ? <AvatarImage src={imgSrc(user.avatarUrl)} alt={user.name} /> : null}
         <AvatarFallback className="text-[11px]">{initial}</AvatarFallback>
       </Avatar>
       <div className="min-w-0">

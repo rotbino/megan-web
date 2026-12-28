@@ -15,6 +15,7 @@
  */
 
 import { useMemo, useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import {
   ChevronDown,
   CheckCircle2,
@@ -477,7 +478,7 @@ export default function WalletPage() {
                       {receipt ? (
                         <>
                           {/* پیش‌نمایش فیش بارگذاری‌شده */}
-                          <img src={receipt.url} alt="فیش واریزی" className="max-h-28 rounded-md border" />
+                          <img src={imgSrc(receipt.url)} alt="فیش واریزی" className="max-h-28 rounded-md border" />
                           <span className="mt-2 max-w-full truncate text-[11px] text-muted-foreground">{receipt.name}</span>
                           <span className="mt-0.5 text-[10px] text-primary">برای تغییر، کلیک کنید</span>
                         </>
@@ -646,7 +647,7 @@ function ChargeOrderRow({ c }: { c: MyChargeOrder }) {
         {c.receipt ? (
           <a href={c.receipt.url} target="_blank" rel="noreferrer" className="shrink-0" aria-label="مشاهده فیش">
             <img
-              src={c.receipt.thumbUrl || c.receipt.url}
+              src={imgSrc(c.receipt.thumbUrl || c.receipt.url)}
               alt="فیش واریزی"
               className="size-14 rounded-md border object-cover transition-opacity hover:opacity-80"
             />

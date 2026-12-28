@@ -117,11 +117,19 @@ const nextConfig: NextConfig = {
       : {}),
   // ── پروکسی API — بدون CORS، هم‌مبدأ ─────────────────────────────────────
   // درخواست‌های /api/** فرانت به بک‌اند مگان (NestJS :4000/api/v1) می‌روند.
+  // (۲۹-۱۲) /uploads/** هم همین‌طور: URLهای «نسبیِ» تصاویر مهاجرت‌شده در مود
+  // local از خودِ اپ سرو می‌شوند — روی سرور nginx قبل از این می‌رسد (بی‌اثر)؛
+  // در dev/preview این ری‌رایت، فایل را مستقیم از بک‌اند می‌گیرد و تازه‌سازِ
+  // next/image هم همین‌طور به فایل می‌رسد.
   async rewrites() {
     return [
       {
         source: "/api/:path*",
         destination: `${BACKEND_URL}/api/v1/:path*`,
+      },
+      {
+        source: "/uploads/:path*",
+        destination: `${BACKEND_URL}/uploads/:path*`,
       },
     ];
   },

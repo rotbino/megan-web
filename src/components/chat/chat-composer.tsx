@@ -25,6 +25,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
+import { imgSrc } from '@/lib/image-host';
 import type { ChatFileMeta, ChatMessage } from '@/lib/mock/api';
 
 /** سقف حجم پیوست چت — ۵MB (سمت سرور هم همین سقف چک می‌شود) */
@@ -234,13 +235,13 @@ export function ChatComposer({
               {pendingKind === 'image' ? (
                 // eslint-disable-next-line @next/next/no-img-element -- blob محلی، نه asset
                 <img
-                  src={pending.url}
+                  src={imgSrc(pending.url)}
                   alt={pending.file.name}
                   className="max-h-[45vh] w-auto max-w-full rounded-sm object-contain"
                 />
               ) : pendingKind === 'video' ? (
                 <video
-                  src={pending.url}
+                  src={imgSrc(pending.url)}
                   controls
                   playsInline
                   className="max-h-[45vh] w-full rounded-sm"

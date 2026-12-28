@@ -15,6 +15,7 @@ import { useRef, useState } from 'react';
 import { Camera, Loader2 } from 'lucide-react';
 import { uploadImageWithProgress } from '@/lib/api/client';
 import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
+import { imgSrc } from '@/lib/image-host';
 import { toFa } from '@/lib/format';
 import { useUpdatePanelProfile } from '@/lib/mock/hooks';
 import { useAuth } from '@/lib/mock/auth';
@@ -85,7 +86,7 @@ export function AvatarUpload({
         className={cn('group relative grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full', className)}
       >
         {avatarUrl ? (
-          <img src={avatarUrl} alt="تصویر پروفایل" className="size-full rounded-full object-cover" />
+          <img src={imgSrc(avatarUrl)} alt="تصویر پروفایل" className="size-full rounded-full object-cover" />
         ) : (
           <span className={cn('grid size-full place-items-center rounded-full bg-primary/10 font-extrabold text-primary', initialClass)}>
             {(name || 'ک').charAt(0)}

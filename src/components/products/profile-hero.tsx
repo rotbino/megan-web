@@ -26,6 +26,7 @@ import { PresenceDot } from '@/components/shared/presence-dot';
 import { RatingStars } from '@/components/shared/rating-stars';
 import { ArrowRightIcon } from '@/components/shared/pascal-icons';
 import { findPresence, usePresenceStatus } from '@/lib/api/presence';
+import { imgSrc } from '@/lib/image-host';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -136,7 +137,7 @@ export function ProfileHero({
           <div className="relative -mt-[46px] size-[85px] shrink-0 lg:-mt-[80px] lg:size-[130px] lg:self-start">
             {user.avatarUrl ? (
               <img
-                src={user.avatarUrl}
+                src={imgSrc(user.avatarUrl)}
                 alt={`تصویر ${name}`}
                 className={cn(
                   'size-full rounded-full border-2 object-cover shadow-[0_2px_10px_rgba(0,0,0,0.08)] lg:border-[5px]',

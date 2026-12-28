@@ -16,6 +16,7 @@
  */
 
 import Link from 'next/link';
+import { imgSrc } from '@/lib/image-host';
 import {
   Bookmark,
   BookMarked,
@@ -133,7 +134,7 @@ export default function PanelDashboard() {
           aria-label="مشاهده صفحه پروفایل"
         >
           {u.avatarUrl ? (
-            <img src={u.avatarUrl} alt="" className="size-12 shrink-0 rounded-full object-cover" />
+            <img src={imgSrc(u.avatarUrl)} alt="" className="size-12 shrink-0 rounded-full object-cover" />
           ) : (
             <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary/10 text-base font-extrabold text-primary">
               {u.firstName.charAt(0)}

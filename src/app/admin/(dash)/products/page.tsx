@@ -10,6 +10,7 @@
  */
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -230,7 +231,7 @@ function ProductsPageInner() {
                     <div className="flex items-center gap-2.5">
                       {p.photo ? (
                          
-                        <img src={p.photo} alt="" className="size-10 shrink-0 rounded-md border object-cover" loading="lazy" />
+                        <img src={imgSrc(p.photo)} alt="" className="size-10 shrink-0 rounded-md border object-cover" loading="lazy" />
                       ) : (
                         <span className="grid size-10 shrink-0 place-items-center rounded-md border bg-secondary text-muted-foreground/50">
                           <Boxes size={15} />
@@ -320,7 +321,7 @@ function ProductsPageInner() {
                 <div className="flex items-center gap-2.5">
                   {p.photo ? (
                      
-                    <img src={p.photo} alt="" className="size-12 shrink-0 rounded-md border object-cover" loading="lazy" />
+                    <img src={imgSrc(p.photo)} alt="" className="size-12 shrink-0 rounded-md border object-cover" loading="lazy" />
                   ) : (
                     <span className="grid size-12 shrink-0 place-items-center rounded-md border bg-secondary text-muted-foreground/50">
                       <Boxes size={16} />

@@ -14,6 +14,7 @@ import {
 import { PresenceDot } from '@/components/shared/presence-dot';
 import { ChatWidget } from '@/components/products/chat-widget';
 import { findPresence, usePresenceStatus } from '@/lib/api/presence';
+import { imgSrc } from '@/lib/image-host';
 import { cn } from '@/lib/utils';
 
 /**
@@ -113,7 +114,7 @@ export function ChatDialog({
         <div className="flex shrink-0 items-center gap-3 border-b bg-card px-3 py-2.5 nav-desktop:px-4">
           <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10 text-sm font-extrabold text-primary">
             {sellerAvatarUrl ? (
-              <img src={sellerAvatarUrl} alt={sellerName} className="size-full object-cover" />
+              <img src={imgSrc(sellerAvatarUrl)} alt={sellerName} className="size-full object-cover" />
             ) : (
               initial
             )}

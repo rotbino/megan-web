@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { findCategoryPath } from '@/lib/categories';
@@ -697,7 +698,7 @@ export default function EditProductPage() {
             >
               {existingPhotos.map((ph) => (
                 <div key={ph.id} className="relative size-20 overflow-hidden rounded-md border bg-secondary">
-                  <img src={ph.url} alt="تصویر فعلی محصول" className="size-full object-cover" />
+                  <img src={imgSrc(ph.url)} alt="تصویر فعلی محصول" className="size-full object-cover" />
                   <button
                     type="button"
                     aria-label="حذف تصویر"
@@ -722,7 +723,7 @@ export default function EditProductPage() {
                 >
                   {ph.status === 'ready' && ph.url ? (
                     <>
-                      <img src={ph.url} alt="تصویر جدید محصول" className="size-full object-cover" />
+                      <img src={imgSrc(ph.url)} alt="تصویر جدید محصول" className="size-full object-cover" />
                       <button
                         type="button"
                         aria-label="حذف تصویر جدید"

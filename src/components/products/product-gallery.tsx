@@ -18,6 +18,7 @@ import Image from 'next/image';
 import useEmblaCarousel from 'embla-carousel-react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { LadderBadge } from '@/components/shared/badges';
+import { imgSrc } from '@/lib/image-host';
 import { cn } from '@/lib/utils';
 
 /** دکمهٔ فلش شفاف روی تصویر — لمسیِ راحت، بدون متن */
@@ -141,7 +142,7 @@ export function ProductGallery({
             {photos.map((ph, i) => (
                 <div key={i} className="relative h-full min-w-0 flex-[0_0_100%]">
                   <Image
-                      src={ph}
+                      src={imgSrc(ph)}
                       alt={`${alt} — ${i + 1}`}
                       fill
                       sizes={sizes}
@@ -400,7 +401,7 @@ function GalleryLightbox({
                         style={dims[i] ? { width: dims[i].w, height: dims[i].h } : { width: '100%', height: '100%' }}
                     >
                       <Image
-                          src={ph}
+                          src={imgSrc(ph)}
                           alt={`${alt} — ${i + 1}`}
                           fill
                           sizes="100vw"

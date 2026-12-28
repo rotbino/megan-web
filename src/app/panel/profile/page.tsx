@@ -14,6 +14,7 @@
  */
 
 import { useState } from 'react';
+import { imgSrc } from '@/lib/image-host';
 import Link from 'next/link';
 import {
   BadgeCheck,
@@ -224,7 +225,7 @@ export default function PanelProfilePage() {
                 className="size-20 shrink-0 overflow-hidden rounded-md border bg-secondary transition-opacity hover:opacity-85"
                 aria-label="نمایش تصویر"
               >
-                <img src={img.thumbUrl ?? img.url} alt="تصویر کسب‌وکار" className="size-full object-cover" loading="lazy" />
+                <img src={imgSrc(img.thumbUrl ?? img.url)} alt="تصویر کسب‌وکار" className="size-full object-cover" loading="lazy" />
               </button>
             ))}
           </div>
@@ -256,7 +257,7 @@ export default function PanelProfilePage() {
                 className="size-20 shrink-0 overflow-hidden rounded-md border bg-secondary transition-opacity hover:opacity-85"
                 aria-label="نمایش گواهی"
               >
-                <img src={img.thumbUrl ?? img.url} alt="گواهی" className="size-full object-cover" loading="lazy" />
+                <img src={imgSrc(img.thumbUrl ?? img.url)} alt="گواهی" className="size-full object-cover" loading="lazy" />
               </button>
             ))}
           </div>
@@ -306,7 +307,7 @@ export default function PanelProfilePage() {
           <DialogTitle className="sr-only">{preview?.alt}</DialogTitle>
           {preview && (
             <a href={preview.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg bg-secondary">
-              <img src={preview.url} alt={preview.alt} className="max-h-[70vh] w-full object-contain" />
+              <img src={imgSrc(preview.url)} alt={preview.alt} className="max-h-[70vh] w-full object-contain" />
             </a>
           )}
           <p className="text-center text-[11px] text-muted-foreground">برای دیدن اندازهٔ اصلی، روی تصویر کلیک کنید</p>
