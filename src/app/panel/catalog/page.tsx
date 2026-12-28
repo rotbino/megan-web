@@ -11,9 +11,11 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   BookmarkCheck,
+  Copy,
   ExternalLink,
   Eye,
   FileQuestion,
+  Instagram,
   Link2,
   TrendingUp,
   Users,
@@ -116,6 +118,7 @@ function OverviewTab() {
   const { user } = useAuth();
   const { toast } = useToast();
   const shareUrl = user ? `https://imach.ir/c/${user.userName}` : 'https://imach.ir';
+  const shareText = `کاتالوگ محصولات ما در آیمچ: ${shareUrl}`;
 
   const copy = async () => {
     try {
@@ -123,6 +126,37 @@ function OverviewTab() {
       toast({ description: 'لینک کاتالوگ کپی شد.' });
     } catch {
       toast({ description: 'کپی نشد؛ لینک را دستی انتخاب و کپی کنید.', variant: 'destructive' });
+    }
+  };
+
+  // (خواستهٔ مالک ۲۸-۱۲) روبیکا لینک وبِ اشتراک‌گذاری رسمی ندارد — در موبایل
+  // شیت اشتراک سیستمی باز می‌شود (روبیکا هم جزو مقصدهاست) و در دسکتاپ متن
+  // آماده کپی می‌شود تا کاربر در روبیکای وب پیست کند.
+  const shareRubika = async () => {
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ title: 'کاتالوگ ما در آیمچ', text: shareText });
+        return;
+      } catch {
+        return; // کاربر شیت را بست
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      toast({ description: 'متن آماده کپی شد — در روبیکا پیست و ارسال کنید.' });
+    } catch {
+      toast({ description: 'کپی نشد؛ لینک را دستی کپی کنید.', variant: 'destructive' });
+    }
+  };
+
+  // (خواستهٔ مالک ۲۸-۱۲) کپشن آماده برای اینستاگرام (بیو/کپشن پست/استوری)
+  const copyInstagramCaption = async () => {
+    const caption = `قیمت‌های به‌روز محصولات ما را همیشه این‌جا ببینید:\n${shareUrl}`;
+    try {
+      await navigator.clipboard.writeText(caption);
+      toast({ description: 'کپشن آماده کپی شد — در بیو، استوری یا کپشن اینستاگرام پیست کنید.' });
+    } catch {
+      toast({ description: 'کپی نشد؛ لینک را دستی کپی کنید.', variant: 'destructive' });
     }
   };
 
@@ -137,8 +171,8 @@ function OverviewTab() {
           لینک کاتالوگ شما
         </p>
         <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-          این لینک را در واتساپ/تلگرام برای مشتریان‌تان بفرستید — قیمت‌های به‌روزِ کاتالوگ‌تان
-          همان‌جا دیده می‌شود.
+          این لینک را در واتساپ، تلگرام، بله، روبیکا یا ایتا برای مشتریان‌تان بفرستید — قیمت‌های
+          به‌روزِ کاتالوگ‌تان همان‌جا دیده می‌شود.
         </p>
         <div className="mt-3 flex gap-2">
           <input
@@ -153,12 +187,15 @@ function OverviewTab() {
             کپی لینک
           </Button>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* پیام‌رسان‌ها — واتساپ/تلگرام + پیام‌رسان‌های ایرانی (خواستهٔ مالک
+            ۲۸-۱۲: بله، روبیکا و ایتا هم اضافه شوند — در ایران با این‌ها هم کار
+            می‌شود) */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <a
-            href={`https://wa.me/?text=${encodeURIComponent(`کاتالوگ محصولات ما در آیمچ: ${shareUrl}`)}`}
+            href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25D366]/90 px-4 text-xs font-bold text-white transition-filter hover:brightness-95"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#25D366]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
           >
             ارسال در واتساپ
           </a>
@@ -166,10 +203,52 @@ function OverviewTab() {
             href={`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent('کاتالوگ محصولات ما در آیمچ')}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#229ED9]/90 px-4 text-xs font-bold text-white transition-filter hover:brightness-95"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#229ED9]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
           >
             ارسال در تلگرام
           </a>
+          <a
+            href={`https://ble.ir/share?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent('کاتالوگ محصولات ما در آیمچ')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#2962FF]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
+          >
+            ارسال در بله
+          </a>
+          <button
+            type="button"
+            onClick={shareRubika}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#5E46D5]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
+          >
+            ارسال در روبیکا
+          </button>
+          <a
+            href={`https://eitaa.com/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent('کاتالوگ محصولات ما در آیمچ')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0EA5E9]/90 px-3 text-xs font-bold text-white transition-filter hover:brightness-95"
+          >
+            ارسال در ایتا
+          </a>
+        </div>
+        {/* اینستاگرام (خواستهٔ مالک ۲۸-۱۲) — تشویق: لینک کاتالوگ را در بیو یا
+            استوری اینستاگرام بگذارید؛ کپشن آماده هم با یک کلیک کپی می‌شود */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary-line bg-primary-soft/60 px-3 py-2.5">
+          <p className="flex min-w-0 items-center gap-1.5 text-[11px] leading-5 text-foreground">
+            <Instagram size={14} className="shrink-0 text-primary" />
+            <span>
+              لینک کاتالوگ‌تان را در <b>بیو</b> یا <b>استوری اینستاگرام</b>‌تان هم بگذارید تا
+              دنبال‌کنندگان‌تان همیشه قیمت‌های به‌روز شما را ببینند.
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={copyInstagramCaption}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-primary-line bg-card px-3 text-[11px] font-bold text-primary transition-colors hover:bg-primary-soft"
+          >
+            <Copy size={13} />
+            کپی کپشن آماده
+          </button>
         </div>
       </div>
 
