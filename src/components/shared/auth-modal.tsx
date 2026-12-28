@@ -29,7 +29,7 @@ import { flushPendingRfq, takeAfterAuthRedirect, PANEL_RFQ_DEST } from '@/lib/pe
  * (خواسته مالک ۱-۱۱: به‌جای جملهٔ ثابت «فقط با شماره موبایل…»،
  * جمله‌ای که همان لحظه برای کاربر معنا دارد).
  */
-export type AuthIntent = 'login' | 'register' | 'price' | 'call' | 'rfq' | 'save' | 'save-catalog' | 'save-book' | 'chat' | 'review' | 'offer' | 'service-signup';
+export type AuthIntent = 'login' | 'register' | 'price' | 'call' | 'rfq' | 'save' | 'save-catalog' | 'save-book' | 'chat' | 'review' | 'offer' | 'service-signup' | 'inquiry';
 
 /** جملهٔ مرحله شماره موبایل بر اساس نیات ورود */
 export function AuthModal({

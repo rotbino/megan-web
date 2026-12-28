@@ -40,7 +40,7 @@ export function Hero() {
                     آیمچ | بازار خرید و فروش عمده
                 </h1>
                 <h2 className="mt-4 max-w-xl text-2xl font-normal leading-9 text-white/85">
-                    تطبیق هوشمند تامین کنندگان و خریداران عمده
+                    با امکان ساخت کاتالوگ شخصی محصولات
                 </h2>
                 
                 <Link

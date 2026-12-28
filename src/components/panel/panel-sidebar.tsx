@@ -18,6 +18,8 @@ import { usePathname } from 'next/navigation';
 import {
   Bookmark,
   BookMarked,
+  BookOpenText,
+  FileQuestion,
   FileText,
   Medal,
   MessageSquare,
@@ -52,6 +54,7 @@ interface PanelNavItem {
 export const SELLER_NAV: PanelNavItem[] = [
   { href: '/panel', label: 'آیمچ من', icon: UserRound, exact: true },
   { href: '/panel/products', label: 'محصولات من', icon: Package },
+  { href: '/panel/catalog', label: 'کاتالوگ من', icon: BookOpenText },
   { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare, exact: true },
   { href: '/panel/buyers', label: 'خریداران', icon: Users },
   { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
@@ -70,6 +73,7 @@ export const SELLER_NAV: PanelNavItem[] = [
 export const BUYER_NAV: PanelNavItem[] = [
   { href: '/panel', label: 'آیمچ من', icon: UserRound, exact: true },
   { href: '/panel/my-requests', label: 'درخواست های خرید من', icon: FileText },
+  { href: '/panel/inquiries', label: 'استعلام‌های من', icon: FileQuestion },
   { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare, exact: true },
   { href: '/panel/saved-catalogs', label: 'کاتالوگ های ذخیره شده', icon: BookMarked },
   { href: '/panel/saved', label: 'سرنخ‌های خرید', icon: Bookmark },

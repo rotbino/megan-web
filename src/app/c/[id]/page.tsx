@@ -16,11 +16,11 @@ import { CatalogHeader } from '@/components/products/catalog-header';
 import { ProfileHero } from '@/components/products/profile-hero';
 import { ProfileScrollNav } from '@/components/products/profile-scroll-nav';
 import { SellerReviews } from '@/components/products/seller-reviews';
-import { ProductCard } from '@/components/products/product-card';
 import { ShareBox } from '@/components/shared/share-box';
 import { RatingStars } from '@/components/shared/rating-stars';
 import { CatalogSaversBox } from '@/components/products/catalog-savers';
 import { CatalogViewPing } from '@/components/shared/catalog-view-ping';
+import { CatalogProducts } from '@/components/catalog/catalog-products';
 import { apiBase } from '@/lib/api/client';
 import { stockFa, toFa } from '@/lib/format';
 import { fallbackBusinessDesc } from '@/lib/seller-text';
@@ -159,6 +159,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description:
       `${brandName}${location ? ` — ${location}` : ''} — کاتالوگ آنلاین محصولات، قیمت و موجودی روز؛ تماس مستقیم و گفتگو با فروشنده.`,
     alternates: { canonical: `/c/${settings.catalogId}` },
+    // (۲۸-۱۲ کاتالوگ حرفه‌ای) Open Graph — عنوان/تصویر مناسب هنگام اشتراک‌گذاری لینک در واتساپ/تلگرام
+    openGraph: {
+      title: `کاتالوگ محصولات ${brandName} در آیمچ`,
+      description: `کاتالوگ آنلاین ${brandName}${location ? ` — ${location}` : ''} — قیمت و موجودی روز، استعلام یکجا و تماس مستقیم.`,
+      url: `/c/${settings.catalogId}`,
+      type: 'website',
+      locale: 'fa_IR',
+      siteName: 'آیمچ',
+    },
   };
 }
 
@@ -332,21 +341,13 @@ export default async function CatalogPage({ params }: Props) {
               </div>
             </section>
 
-            {/* محصولات — مهم‌ترین بخش کاتالوگ؛ لیست کالاها پیش از گالری/گواهی‌ها
-                می‌آید (خواستهٔ مالک ۱۰-۱۱ دور ۵) */}
+            {/* محصولات — مهم‌ترین بخش کاتالوگ (خواستهٔ مالک ۱۰-۱۱ دور ۵)؛
+                از ۲۸-۱۲: جستجو/سورت/گروه + سبد استعلام چندکالایی (کاتالوگ حرفه‌ای) */}
             <section id="products" aria-labelledby="products-title" className="scroll-mt-[120px]">
               <h2 id="products-title" className="mb-3 text-base font-extrabold">
                 محصولات ({toFa(user.productCount ?? products.length)})
               </h2>
-              {products.length === 0 ? (
-                <p className="rounded-md border bg-card p-10 text-center text-sm text-muted-foreground">
-                  این فروشنده هنوز آگهی فعالی ثبت نکرده است.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
-                  {products.map((p) => <ProductCard key={p.id} product={p} />)}
-                </div>
-              )}
+              <CatalogProducts sellerUserName={user.userName} products={products} />
             </section>
 
             {/* نظرات کاربران — بلافاصله بعد از محصولات (خواستهٔ مالک ۱۱-۱۱):

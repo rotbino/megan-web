@@ -1286,3 +1286,144 @@ export function useUpdateBuyerBookSettings() {
     },
   });
 }
+
+/* ─── استعلام/پیش‌فاکتور کاتالوگ (۲۸-۱۲ «کاتالوگ حرفه‌ای») ─────────────────── */
+
+/** استعلام‌های دریافتی من (فروشنده) + شمار جدید */
+export function useSellerInquiries(enabled = true) {
+  return useQuery({
+    queryKey: ['seller-inquiries'],
+    queryFn: api.getSellerInquiries,
+    staleTime: 15_000,
+    enabled,
+  });
+}
+
+/** استعلام‌های ارسالی من (خریدار) */
+export function useBuyerInquiries(enabled = true) {
+  return useQuery({
+    queryKey: ['buyer-inquiries'],
+    queryFn: api.getBuyerInquiries,
+    staleTime: 15_000,
+    enabled,
+  });
+}
+
+/** صدور/بازصدور پیش‌فاکتور — کش هر دو سمت را تازه می‌کند */
+export function useQuoteProforma() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.quoteProforma,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['seller-inquiries'] });
+      queryClient.invalidateQueries({ queryKey: ['buyer-inquiries'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog-stats'] });
+    },
+  });
+}
+
+/** تأیید پیش‌فاکتور (خریدار) */
+export function useAcceptProforma() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.acceptProforma,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['buyer-inquiries'] });
+      queryClient.invalidateQueries({ queryKey: ['seller-inquiries'] });
+    },
+  });
+}
+
+/** درخواست اصلاح پیش‌فاکتور (خریدار) */
+export function useRequestProformaEdit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { inquiryId: string; note: string }) => api.requestProformaEdit(v.inquiryId, v.note),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['buyer-inquiries'] });
+      queryClient.invalidateQueries({ queryKey: ['seller-inquiries'] });
+    },
+  });
+}
+
+/** لغو استعلام (خریدار) */
+export function useCancelInquiry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.cancelInquiry,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['buyer-inquiries'] });
+      queryClient.invalidateQueries({ queryKey: ['seller-inquiries'] });
+    },
+  });
+}
+
+/** بستن استعلام (فروشنده) */
+export function useDeclineInquiry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.declineInquiry,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['seller-inquiries'] });
+      queryClient.invalidateQueries({ queryKey: ['buyer-inquiries'] });
+    },
+  });
+}
+
+/** آمار کاتالوگ من — پنل «کاتالوگ من» */
+export function useCatalogStats(enabled = true) {
+  return useQuery({
+    queryKey: ['catalog-stats'],
+    queryFn: api.getMyCatalogStats,
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+/* ─── دفتر مشتریان (۲۸-۱۲) ─────────────────────────────────────────────────── */
+
+/** دفتر مشتریان من + سوابق تعامل */
+export function useMyCustomers(enabled = true) {
+  return useQuery({
+    queryKey: ['my-customers'],
+    queryFn: api.listMyCustomers,
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
+/** افزودن مشتری دستی */
+export function useAddCustomer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.addMyCustomer,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-customers'] }),
+  });
+}
+
+/** افزودن مشتری از مخاطبین گوشی (Contact Picker) */
+export function useImportCustomers() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.importMyCustomers,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-customers'] }),
+  });
+}
+
+/** ویرایش نام/یادداشت مشتری */
+export function useUpdateCustomer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.updateMyCustomer,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-customers'] }),
+  });
+}
+
+/** برداشتن نشان مشتری */
+export function useUnsetCustomer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.unsetMyCustomer,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-customers'] }),
+  });
+}

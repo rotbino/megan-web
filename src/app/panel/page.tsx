@@ -19,8 +19,10 @@ import Link from 'next/link';
 import {
   Bookmark,
   BookMarked,
+  BookOpenText,
   ChevronLeft,
   Crown,
+  FileQuestion,
   FileText,
   Medal,
   MessageSquare,
@@ -105,11 +107,13 @@ export default function PanelDashboard() {
   const roleMenu = isBuyer
     ? [
         { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare },
+        { href: '/panel/inquiries', label: 'استعلام‌های من', icon: FileQuestion },
         { href: '/panel/saved-catalogs', label: 'کاتالوگ های ذخیره شده', icon: BookMarked },
         { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
       ]
     : [
         { href: '/panel/products', label: 'محصولات من', icon: Package },
+        { href: '/panel/catalog', label: 'کاتالوگ من', icon: BookOpenText },
         { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare },
         { href: '/panel/buyers', label: 'خریداران', icon: Users },
         // «پیشنهادات تامین» حذف شد (خواسته مالک ۶-۱۱) — تب سوم «پیشنهادات

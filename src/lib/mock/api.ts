@@ -2685,3 +2685,174 @@ export async function getOperatorBadge(): Promise<{ awaiting: number }> {
 export async function getMyChatRole(): Promise<{ isOperator: boolean }> {
   return apiFetch<{ isOperator: boolean }>('/site-chat/myRole', {});
 }
+
+// ─── استعلام/پیش‌فاکتور کاتالوگ (۲۸-۱۲ «کاتالوگ حرفه‌ای») ──────────────────
+
+/** قلم استعلام — کالای کاتالوگ + مقدار درخواستی */
+export interface InquiryItem {
+  productId: number | null;
+  productName: string;
+  unit: string;
+  quantity: number;
+}
+
+/** قلم پیش‌فاکتور — فروشنده مقدار/قیمت را نسبت به استعلام تنظیم می‌کند */
+export interface ProformaItem {
+  productName: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface Proforma {
+  items: ProformaItem[];
+  shippingCost: number;
+  validDays: number;
+  paymentTerms: string | null;
+  note: string | null;
+  status: 'sent' | 'accepted' | 'edit_requested';
+  editNote: string | null;
+  number: number;
+  quotedAt: string | null;
+  acceptedAt: string | null;
+  itemsTotal: number;
+  total: number;
+}
+
+export type InquiryStatus = 'new' | 'quoted' | 'accepted' | 'cancelled';
+
+export interface CatalogInquiry {
+  id: string;
+  status: InquiryStatus;
+  note: string | null;
+  threadId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  seller: { id: string; userName: string; firstName: string; lastName: string; avatarUrl: string | null };
+  buyer: { id: string; userName: string; firstName: string; lastName: string; avatarUrl: string | null };
+  items: InquiryItem[];
+  proforma: Proforma | null;
+}
+
+/** ثبت استعلام از صفحهٔ عمومی کاتالوگ — سبد چندکالایی + یادداشت */
+export async function createCatalogInquiry(
+  sellerUserName: string,
+  items: { productId: number; quantity: number }[],
+  note?: string,
+): Promise<CatalogInquiry> {
+  return apiFetch<CatalogInquiry>('/inquiries/create', { sellerUserName, items, note });
+}
+
+/** استعلام‌های دریافتی من (فروشنده) + شمار جدید */
+export async function getSellerInquiries(): Promise<{ items: CatalogInquiry[]; total: number; newCount: number }> {
+  return apiFetch<{ items: CatalogInquiry[]; total: number; newCount: number }>('/inquiries/getForSeller', {});
+}
+
+/** استعلام‌های ارسالی من (خریدار) */
+export async function getBuyerInquiries(): Promise<{ items: CatalogInquiry[]; total: number }> {
+  return apiFetch<{ items: CatalogInquiry[]; total: number }>('/inquiries/getForBuyer', {});
+}
+
+/** صدور/بازصدور پیش‌فاکتور (فروشنده) */
+export async function quoteProforma(input: {
+  inquiryId: string;
+  items: { productName: string; unit: string; quantity: number; unitPrice: number }[];
+  shippingCost?: number;
+  validDays?: number;
+  paymentTerms?: string;
+  note?: string;
+}): Promise<CatalogInquiry> {
+  return apiFetch<CatalogInquiry>('/inquiries/quote', input);
+}
+
+/** تأیید پیش‌فاکتور (خریدار) */
+export async function acceptProforma(inquiryId: string): Promise<CatalogInquiry> {
+  return apiFetch<CatalogInquiry>('/inquiries/accept', { inquiryId });
+}
+
+/** درخواست اصلاح پیش‌فاکتور (خریدار) */
+export async function requestProformaEdit(inquiryId: string, note: string): Promise<CatalogInquiry> {
+  return apiFetch<CatalogInquiry>('/inquiries/requestEdit', { inquiryId, note });
+}
+
+/** لغو استعلام (خریدار) */
+export async function cancelInquiry(inquiryId: string): Promise<CatalogInquiry> {
+  return apiFetch<CatalogInquiry>('/inquiries/cancel', { inquiryId });
+}
+
+/** بستن استعلام (فروشنده) */
+export async function declineInquiry(inquiryId: string): Promise<CatalogInquiry> {
+  return apiFetch<CatalogInquiry>('/inquiries/decline', { inquiryId });
+}
+
+// ─── آمار کاتالوگ من (۲۸-۱۲) ──────────────────────────────────────────────
+
+export interface CatalogStats {
+  views: {
+    total30: number;
+    unique30: number;
+    daily: { day: string; count: number }[];
+  };
+  savers: number;
+  inquiries: { total: number; newCount: number };
+  topProducts: { productId: number; productName: string; slug: string | null; views: number }[];
+  productCount: number;
+}
+
+/** بازدید/ذخیره/استعلام/پربازدیدهای کاتالوگ — پنل «کاتالوگ من»؛ برای همه */
+export async function getMyCatalogStats(): Promise<CatalogStats> {
+  return apiFetch<CatalogStats>('/catalog/getMyStats', {});
+}
+
+// ─── دفتر مشتریان (۲۸-۱۲) ─────────────────────────────────────────────────
+
+/** ردیف دفتر مشتریان — مخاطب نشان‌شده + سوابق استعلام */
+export interface CatalogCustomer {
+  id: string;
+  name: string | null;
+  phone: string;
+  note: string | null;
+  isMember: boolean;
+  memberUserName: string | null;
+  memberFirstName: string | null;
+  memberLastName: string | null;
+  memberAvatarUrl: string | null;
+  inquiriesCount: number;
+  lastInquiryAt: string | null;
+}
+
+/** دفتر مشتریان من + سوابق تعامل هر مشتری */
+export async function listMyCustomers(): Promise<{ items: CatalogCustomer[]; total: number }> {
+  return apiFetch<{ items: CatalogCustomer[]; total: number }>('/contacts/listCustomers', {});
+}
+
+/** افزودن مشتری دستی — نام + شماره + یادداشت (upsert) */
+export async function addMyCustomer(input: {
+  name?: string;
+  phone: string;
+  note?: string;
+}): Promise<CatalogCustomer> {
+  return apiFetch<CatalogCustomer>('/contacts/addCustomer', input);
+}
+
+/** افزودن مشتری از مخاطبین گزینش‌شدهٔ گوشی (Contact Picker) */
+export async function importMyCustomers(
+  items: { name?: string; phone: string }[],
+): Promise<{ imported: number }> {
+  return apiFetch<{ imported: number }>('/contacts/importCustomers', { items });
+}
+
+/** ویرایش نام/یادداشت مشتری */
+export async function updateMyCustomer(input: {
+  id: string;
+  name?: string;
+  note?: string;
+}): Promise<CatalogCustomer> {
+  return apiFetch<CatalogCustomer>('/contacts/updateCustomer', input);
+}
+
+/** برداشتن نشان مشتری (مخاطب حذف نمی‌شود) */
+export async function unsetMyCustomer(id: string): Promise<{ isCustomer: boolean }> {
+  return apiFetch<{ isCustomer: boolean }>('/contacts/setCustomerFlag', { id, isCustomer: false });
+}
