@@ -17,12 +17,23 @@
  * اجرا: فقط روی سرور (در همان ماشین megan-back؛ mongodb و sharp از
  * node_modules بک‌اند قرض گرفته می‌شوند). حالت‌ها:
  *   status | test | params --main-q N --thumb-q N | batch --limit N | sync --path /uploads/…
+ *   daemon — چرخهٔ بی‌پایانِ افزایشی در پس‌زمینهٔ سرور (۲۹-۱۲ دور ۳):
+ *     • بی‌وابسته به مرورگر/HTTP — بستن تب یا قطعی اینترنتِ کاربر فرایند را
+ *       نمی‌بندد؛ دیمن تا «انتقال کامل» خودش ادامه می‌دهد.
+ *     • پیشرفت زنده در state.run (هر فایل: شمارش‌ها + فایل جاری + لاگ ۱۵تایی)
+ *       که روت status بی‌سرو‌صدا برای پنل می‌خواند.
+ *     • توقف فقط با فلگ STOP_PATH (که روت «توقف» می‌نویسد و کاربر می‌زند) —
+ *       هر عامل دیگر (کرش/ری‌استارت) → واتچ‌داگ روت دیمن را دوباره بالا می‌آورد.
+ *     • خطاهای گذرا (شبکه/آپلود) هر کلید تا ۳ جارو تلاش می‌شوند؛ فقط بعد از
+ *       آن نهایی می‌شوند — تا «انتقال کامل» واقعا حاصل شود.
+ *     • heartbeat (فایل .hb) هر فایل/هر ۲۰۰۰ سند لمس می‌شود — واتچ‌داگ دیمنِ
+ *       قفل‌شده (fetch بی‌تایم‌اوت) را تشخیص و kill+respawn می‌کند.
  * خروجی: یک JSON در آخرین خط stdout (بقیهٔ لاگ‌ها → stderr).
  */
 
 import { createRequire } from 'node:module';
 import { createHmac, createHash } from 'node:crypto';
-import { promises as fsp } from 'node:fs';
+import { promises as fsp, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -31,15 +42,24 @@ const WEB_DIR = process.env.MIGRATE_WEB_DIR || process.cwd();
 const BACK_DIR = process.env.MIGRATE_BACK_DIR || path.resolve(WEB_DIR, '..', 'megan-back');
 const UPLOADS_DIR = process.env.MIGRATE_UPLOADS_DIR || path.join(BACK_DIR, 'uploads');
 const STATE_PATH = process.env.MIGRATE_STATE || path.join(WEB_DIR, '.imach-image-migrate-state.json');
+const STOP_PATH = STATE_PATH + '.stop'; // «توقف توسط کاربر» — فقط روت می‌نویسد، دیمن مصرف/پاک می‌کند
+const HB_PATH = STATE_PATH + '.hb';    // heartbeat زنده بودن دیمن (واتچ‌داگِ روت)
 const ARVAN_AK = process.env.ARVAN_ACCESS_KEY || '';
 const ARVAN_SK = process.env.ARVAN_SECRET_KEY || '';
 const ARVAN_HOST = process.env.ARVAN_PUBLIC_HOST || 'imach.s3.ir-central1.arvanstorage.ir';
 const ARVAN_REGION = 'ir-central1'; // تست زندهٔ ۲۹-۱۲ ✓
 const CACHE_HDR = 'public, max-age=31536000, immutable';
+const T = {
+  s3head: 12_000,
+  s3put: 120_000,
+  download: 120_000,
+  downloadHead: 15_000,
+};
 
 const log = (...a) => process.stderr.write(a.map(String).join(' ') + '\n');
 const out = (obj) => process.stdout.write(JSON.stringify(obj) + '\n');
 const fail = (code, message) => { out({ ok: false, code, message }); process.exit(0); };
+async function hb() { try { await fsp.writeFile(HB_PATH, String(Date.now())); } catch { /* heartbeats best-effort */ } }
 
 // ── وابستگی‌ها از node_modules بک‌اند (megan-back) ─────────────────────────────
 function backRequire(mod) {
@@ -102,7 +122,7 @@ function s3AuthHeaders(method, key, extraHeaders = {}) {
 
 async function s3Put(key, body) {
   const h = s3AuthHeaders('PUT', key, { 'x-amz-acl': 'public-read', 'cache-control': CACHE_HDR });
-  const res = await fetch(`https://${ARVAN_HOST}/${key}`, { method: 'PUT', headers: h, body });
+  const res = await fetch(`https://${ARVAN_HOST}/${key}`, { method: 'PUT', headers: h, body, signal: AbortSignal.timeout(T.s3put) });
   if (res.status !== 200 && res.status !== 201) {
     const txt = (await res.text().catch(() => '')).slice(0, 200);
     throw new Error(`آپلود آروان HTTP ${res.status}: ${txt}`);
@@ -112,7 +132,7 @@ async function s3Put(key, body) {
 
 async function s3Exists(key) {
   const h = s3AuthHeaders('HEAD', key);
-  const res = await fetch(`https://${ARVAN_HOST}/${key}`, { method: 'HEAD', headers: h });
+  const res = await fetch(`https://${ARVAN_HOST}/${key}`, { method: 'HEAD', headers: h, signal: AbortSignal.timeout(T.s3head) });
   return res.status === 200;
 }
 
@@ -138,16 +158,22 @@ function classifyUrl(u) {
 }
 
 // ── state (فایل JSON با نوشتن اتمی) ─────────────────────────────────────────
+// نکتهٔ همزمانی: در حین اجرای دیمن، «دیمن» تنها نویسندهٔ state است (روت فقط
+// STOP_PATH می‌نویسد) — params/test فقط وقتی دیمن پایین است اجرا می‌شوند.
 async function loadState() {
   try { return JSON.parse(await fsp.readFile(STATE_PATH, 'utf8')); } catch { /* خالی */ }
   return {
     version: 1,
     params: { mainQ: 78, thumbQ: 62 },
     done: {},          // sourceKey → 1
+    failed: {},        // sourceKey → {msg, tries} (رشته در stateهای قدیمی)
+    tries: {},         // sourceKey → شمار تلاش‌های پایدار (بین requeueها می‌ماند)
     rewrites: {},      // oldVal → newRel (آمار)
     counts: { files: 0, remote: 0, bytesBefore: 0, bytesAfter: 0, dbRewrites: 0, errors: [] },
     inv: null,
     finishedAt: null,
+    run: null,         // وضعیت زندهٔ دیمن (phase/پیشرفت/لاگ اخیر) — دور ۳
+    userStopped: false,
   };
 }
 async function saveState(st) {
@@ -203,8 +229,9 @@ async function detectFields(db) {
 }
 
 /** همهٔ مقادیر URL از DB — {value, fieldSpec, isThumb} */
-async function readAllUrlValues(db, specs) {
+async function readAllUrlValues(db, specs, onTick) {
   const outVals = [];
+  let tick = 0;
   for (const s of specs) {
     const isThumb = /thumb|تامب/i.test(s.field);
     const proj = { [s.field]: 1 };
@@ -213,6 +240,7 @@ async function readAllUrlValues(db, specs) {
       if (s.arr && Array.isArray(v)) {
         for (const x of v) if (typeof x === 'string' && x) outVals.push({ value: x, spec: s, isThumb });
       } else if (typeof v === 'string' && v) outVals.push({ value: v, spec: s, isThumb });
+      if (onTick && ++tick % 2000 === 0) onTick();
     });
   }
   return outVals;
@@ -252,9 +280,9 @@ async function rewriteRefs(db, specs, oldVal, newVal) {
 /** پردازش یک فایل لوکال (rel مثل /uploads/products/1/abc.jpg) */
 async function processFileItem(ctx, rel, isThumb, oldVals, limitBytes = 25 * 1024 * 1024) {
   const { sharp, db, specs, st } = ctx;
-  const srcAbs = path.join(UPLOADS_DIR, rel.replace(/^\//, ''));
+  const srcAbs = path.join(UPLOADS_DIR, rel.replace(/^\/uploads\//i, '').replace(/^\//, ''));
   const targetRel = webpTargetFor(rel);
-  const targetAbs = path.join(UPLOADS_DIR, targetRel.replace(/^\//, ''));
+  const targetAbs = path.join(UPLOADS_DIR, targetRel.replace(/^\/uploads\//i, '').replace(/^\//, ''));
   const quality = isThumb ? st.params.thumbQ : st.params.mainQ;
   const arvanKey = targetRel.replace(/^\//, '');
 
@@ -285,7 +313,10 @@ async function processFileItem(ctx, rel, isThumb, oldVals, limitBytes = 25 * 102
 
 async function markFailed(st, key, e) {
   st.failed = st.failed || {};
-  st.failed[key] = e.message.slice(0, 160);
+  st.tries = st.tries || {}; // شمارندهٔ پایدار تلاش‌ها — requeue از failed حذف می‌کند اما حقِ تلاش نمی‌پرد
+  const tries = (st.tries[key] || 0) + 1;
+  st.tries[key] = tries;
+  st.failed[key] = { msg: e.message.slice(0, 160), tries };
   st.counts.errors = [...st.counts.errors.slice(-49), `${key}: ${e.message}`.slice(0, 200)];
 }
 
@@ -296,14 +327,14 @@ async function processRemoteItem(ctx, url, isThumb) {
   const safe = decodeURIComponent(u.pathname).replace(/^\/+/, '').replace(/[^a-zA-Z0-9/._-]/g, '_');
   const stem = safe.replace(IMG_EXT, '');
   const targetRel = `/uploads/migrated/${stem}.webp`;
-  const targetAbs = path.join(UPLOADS_DIR, targetRel.replace(/^\//, ''));
+  const targetAbs = path.join(UPLOADS_DIR, targetRel.replace(/^\/uploads\//i, '').replace(/^\//, ''));
   const quality = isThumb ? st.params.thumbQ : st.params.mainQ;
   const arvanKey = targetRel.replace(/^\//, '');
 
   let after, before = 0;
-  const head = await fetch(url, { method: 'HEAD' }).catch(() => null);
+  const head = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(T.downloadHead) }).catch(() => null);
   if (head && head.ok) before = Number(head.headers.get('content-length') || 0);
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(T.download) });
   if (!res.ok) throw new Error(`دانلود HTTP ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   before = before || buf.length;
@@ -321,15 +352,16 @@ async function processRemoteItem(ctx, url, isThumb) {
 }
 
 // ── ساخت اینونتوری (دیسک + DB) ─────────────────────────────────────────────
-async function walkImages(dir, base = '') {
+async function walkImages(dir, base = '', onTick) {
   const found = [];
   let entries = [];
   try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return found; }
   for (const e of entries) {
     if (e.name.startsWith('.') || e.name === 'migrated') continue;
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) found.push(...(await walkImages(p, '/uploads' + base + '/' + e.name)));
+    if (e.isDirectory()) found.push(...(await walkImages(p, base + '/' + e.name, onTick)));
     else if (IMG_EXT.test(e.name)) found.push(('/uploads' + base + '/' + e.name));
+    if (onTick && found.length % 500 === 0) onTick();
   }
   return found;
 }
@@ -338,7 +370,7 @@ async function buildInventory(ctx) {
   const { db } = ctx;
   const specs = await detectFields(db);
   ctx.specs = specs;
-  const vals = await readAllUrlValues(db, specs);
+  const vals = await readAllUrlValues(db, specs, () => void hb());
   // نگاشت rel فایل → مجموعهٔ URLهای مطلقی که به آن اشاره می‌کنند
   const relToOlds = new Map();
   const remoteUrls = new Set();
@@ -354,17 +386,206 @@ async function buildInventory(ctx) {
       if (isThumb) relIsThumb.set(value, true);
     }
   }
-  const diskFiles = (await walkImages(UPLOADS_DIR)).filter((r) => !r.startsWith('/uploads/.test'));
+  const diskFiles = (await walkImages(UPLOADS_DIR, '', () => void hb())).filter((r) => !r.startsWith('/uploads/.test'));
   const files = [...new Set([...diskFiles, ...relToOlds.keys()])];
   ctx.inv = {
     files,
     relToOlds: Object.fromEntries([...relToOlds].map(([r, s]) => [r, [...s]])),
     relIsThumb: [...relIsThumb.keys()],
     remoteUrls: [...remoteUrls],
+    collections: (ctx.specs || []).map((s) => `${s.coll}.${s.field}${s.arr ? '[]' : ''}`),
     builtAt: Date.now(),
   };
   ctx.st.inv = ctx.inv;
   return ctx.inv;
+}
+
+// ── دیمن مهاجرت (۲۹-۱۲ دور ۳) ──────────────────────────────────────────────
+// چرخهٔ افزایشیِ بی‌وابسته به مرورگر: هر فایل → WebP → آپلود آروان → بازنویسی
+// DB → ذخیرهٔ اتمی state با پیشرفت زنده (st.run). فقط فلگ STOP_PATH (دست کاربر)
+// می‌بنددش؛ کرش/ری‌استارت → واتچ‌داگ روت دوباره بالا می‌آوردش (همان state،
+// از همان فایل ادامه — idempotent). خطاهای گذرا هر کلید تا ۳ جارو تلاش می‌شوند.
+async function runDaemon(ctx) {
+  const st = ctx.st;
+  const doneCountNow = () =>
+    ctx.inv.files.filter((r) => st.done[r]).length + ctx.inv.remoteUrls.filter((u) => st.done[u]).length;
+  const failedCountNow = () => Object.keys(st.failed || {}).length;
+  const pendingFiles = () => ctx.inv.files.filter((r) => !st.done[r] && !st.failed[r]);
+  const pendingRemote = () => ctx.inv.remoteUrls.filter((u) => !st.done[u] && !st.failed[u]);
+  const stopRequested = () => existsSync(STOP_PATH);
+  const touchRun = (patch) => { st.run = { ...(st.run || {}), lastAt: Date.now(), ...patch }; };
+
+  // بوت: state قدیمی/ناقص را با نشست تازه بازنویسی — userStopped پاک می‌شود چون
+  // این spawn خودِ «ادامه» است (شروع دکمه‌ای/واتچ‌داگ) نه ادامهٔ خودکار توقفِ کاربر.
+  st.userStopped = false;
+  st.finishedAt = null;
+  st.run = {
+    pid: process.pid,
+    phase: 'inventory',
+    startedAt: Date.now(),
+    lastAt: Date.now(),
+    current: null,
+    processedThisRun: 0,
+    doneCount: 0,
+    failedCount: 0,
+    total: 0,
+    sweeps: 0,
+    recent: [],
+  };
+  await saveState(st);
+  await hb();
+  log(`دیمن مهاجرت آمد بالا (pid ${process.pid})`);
+
+  let sweep = 0;
+  try {
+    await buildInventory(ctx);
+    st.run.phase = 'running';
+    st.run.total = ctx.inv.files.length + ctx.inv.remoteUrls.length;
+    st.run.doneCount = doneCountNow();
+    st.run.failedCount = failedCountNow();
+    await saveState(st);
+    await hb();
+    log(`اینونتوری: ${ctx.inv.files.length} فایل دیسک + ${ctx.inv.remoteUrls.length} ریموت — ${st.run.doneCount} از قبل انجام‌شده`);
+
+    for (;;) {
+      // ۱) توقف کاربر؟ — بین فایل‌ها چک می‌شود (پاسخ‌گو در حد ثانیه)
+      if (stopRequested()) {
+        try { rmSync(STOP_PATH); } catch { /* حذف best-effort */ }
+        touchRun({ phase: 'stopped', current: null });
+        st.userStopped = true;
+        await saveState(st);
+        log('توقف به درخواست کاربر — خروج تمیز.');
+        process.exit(0);
+      }
+
+      // ۲) در آغاز جاروهای تازه، خطاهای گذرایی که هنوز حق تلاش دارند دوباره صف شوند
+      if (sweep > 0) {
+        let requeued = 0;
+        for (const k of Object.keys(st.failed || {})) {
+          const f = st.failed[k];
+          const tries = f && typeof f === 'object' ? f.tries || 1 : 1;
+          if (tries < 3) { delete st.failed[k]; requeued++; }
+        }
+        if (requeued > 0) {
+          touchRun({ failedCount: failedCountNow() });
+          await saveState(st);
+          log(`جاروی ${sweep}: ${requeued} خطای گذرا دوباره صف شد`);
+        }
+      }
+
+      // ۳) جارو: همهٔ فایل‌های لوکال و بعد همهٔ ریموت‌ها — یکی‌یکی، با heartbeat
+      let processedInSweep = 0;
+      for (const rel of pendingFiles()) {
+        if (stopRequested()) break;
+        try {
+          touchRun({ current: rel });
+          await saveState(st);
+          await hb();
+          const isThumb = ctx.inv.relIsThumb.includes(rel);
+          const oldVals = [rel, ...(ctx.inv.relToOlds[rel] || [])];
+          const r = await processFileItem(ctx, rel, isThumb, oldVals);
+          st.done[rel] = 1;
+          // دوقلوی .webp همین الان ساخته و آپلود شده — علامت بزن تا بازسازی
+          // اینونتوری آن را «کار جدید» نبیند و نوار پیشرفت به عقب نپرد
+          if (r.rel !== rel) st.done[r.rel] = 1;
+          delete (st.failed || {})[rel];
+          delete (st.tries || {})[rel];
+          delete (st.failed || {})[r.rel];
+          delete (st.tries || {})[r.rel];
+          processedInSweep++;
+          touchRun({
+            processedThisRun: (st.run.processedThisRun || 0) + 1,
+            doneCount: (st.run.doneCount || 0) + 1,
+            recent: [...(st.run.recent || []).slice(-14), { rel: r.rel, before: r.before, after: r.after, at: Date.now() }],
+            current: null,
+          });
+          await saveState(st);
+          await hb();
+          log(`✓ ${r.rel} — ${Math.round(r.before / 1024)}KB → ${Math.round(r.after / 1024)}KB`);
+        } catch (e) {
+          await markFailed(st, rel, e);
+          touchRun({ failedCount: failedCountNow(), current: null });
+          await saveState(st);
+          log(`✗ ${rel}: ${e.message}`);
+        }
+      }
+      for (const u of pendingRemote()) {
+        if (stopRequested()) break;
+        try {
+          touchRun({ current: u });
+          await saveState(st);
+          await hb();
+          const r = await processRemoteItem(ctx, u, ctx.inv.relIsThumb.includes(u));
+          st.done[u] = 1;
+          // فایل WebP لوکالی که همین الان نوشتیم/آپلود کردیم — پیش‌علامت
+          st.done[r.rel] = 1;
+          delete (st.failed || {})[u];
+          delete (st.tries || {})[u];
+          delete (st.failed || {})[r.rel];
+          delete (st.tries || {})[r.rel];
+          processedInSweep++;
+          touchRun({
+            processedThisRun: (st.run.processedThisRun || 0) + 1,
+            doneCount: (st.run.doneCount || 0) + 1,
+            recent: [...(st.run.recent || []).slice(-14), { rel: r.rel, before: r.before, after: r.after, at: Date.now() }],
+            current: null,
+          });
+          await saveState(st);
+          await hb();
+          log(`✓ ریموت ${u} → ${r.rel}`);
+        } catch (e) {
+          await markFailed(st, u, e);
+          touchRun({ failedCount: failedCountNow(), current: null });
+          await saveState(st);
+          log(`✗ ${u}: ${e.message}`);
+        }
+      }
+
+      // ۴) پایان جارو — شمارش دقیق و تصمیم ادامه/اتمام
+      touchRun({ current: null, sweeps: sweep + 1, doneCount: doneCountNow(), failedCount: failedCountNow() });
+      await saveState(st);
+      await hb();
+      sweep++;
+      log(`جاروی ${sweep} تمام — ${processedInSweep} آیتم، باقی: ${pendingFiles().length + pendingRemote().length}`);
+
+      // خطاهای هنوز-دارای-حقِ-تلاش (tries<۳) «کار باقی‌مانده» حساب می‌شوند — تا
+      // تسویهٔ کاملشان (توفیق یا اتمام حق تلاش) اتمام اعلام نمی‌شود.
+      const retriableLeft = () =>
+        Object.keys(st.failed || {}).filter((k) => {
+          const f = st.failed[k];
+          return (typeof f === 'object' ? f.tries || 1 : 1) < 3;
+        }).length;
+
+      if (pendingFiles().length + pendingRemote().length + retriableLeft() === 0) {
+        // هیچ نگرو — اینونتوری تازه (فایل‌های تازهٔ ایمپورت/آپلود) و چک نهایی
+        await buildInventory(ctx);
+        touchRun({
+          total: ctx.inv.files.length + ctx.inv.remoteUrls.length,
+          doneCount: doneCountNow(),
+          failedCount: failedCountNow(),
+        });
+        await saveState(st);
+        await hb();
+        if (pendingFiles().length + pendingRemote().length + retriableLeft() === 0) {
+          touchRun({ phase: 'finished', current: null });
+          st.finishedAt = Date.now();
+          await saveState(st);
+          log(`✓ مهاجرت کامل شد — ${doneCountNow()} انجام‌شده، ${failedCountNow()} خطای نهایی`);
+          process.exit(0);
+        }
+      }
+
+      // ۵) مکث کوتاه بین جاروها — سرتاسر با ۱ هستهٔ CPU بازی نباشد
+      await sleep(1500);
+      await hb();
+    }
+  } catch (e) {
+    // کرش غیرمنتظره → در state ثبت می‌شود؛ واتچ‌داگ روت در اولین status دوباره بالا می‌آورد
+    touchRun({ phase: 'crashed', current: null, lastError: String(e?.message || e).slice(0, 300) });
+    await saveState(st).catch(() => {});
+    log(`✗✗ کرش دیمن: ${e?.message || e}`);
+    process.exit(1);
+  }
 }
 
 // ── حالت‌های اجرا ───────────────────────────────────────────────────────────
@@ -401,6 +622,12 @@ async function main() {
   const { client, db } = await connectMongo(MongoClient);
   ctx.db = db;
   try {
+    // دیمن — چرخهٔ پس‌زمینه‌ای مهاجرت (بقیهٔ حالت‌ها one-shot برای CLI هستند)
+    if (args.mode === 'daemon') {
+      await runDaemon(ctx);
+      return; // runDaemon همیشه با process.exit تمام می‌شود
+    }
+
     if (args.mode === 'status') {
       if (!ctx.inv || Date.now() - (ctx.inv.builtAt || 0) > 120_000) await buildInventory(ctx);
       const doneFiles = ctx.inv.files.filter((r) => st.done[r]).length;
@@ -431,7 +658,7 @@ async function main() {
         if (c.kind === 'external') return null;
         let buf, before;
         if (c.kind === 'file') {
-          const abs = path.join(UPLOADS_DIR, c.rel.replace(/^\//, ''));
+          const abs = path.join(UPLOADS_DIR, c.rel.replace(/^\/uploads\//i, '').replace(/^\//, ''));
           buf = await fsp.readFile(abs);
           before = buf.length;
         } else {
