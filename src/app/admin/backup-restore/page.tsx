@@ -700,9 +700,15 @@ function JobPanel({ job }: { job: AdminRestoreJob }) {
           }`}
         >
           {result.ok ? <Check size={14} className="shrink-0" /> : <AlertTriangle size={14} className="shrink-0" />}
-          تمام شد — {toFa(result.upserted)} سند اعمال شد
+          {/* جاب «files» سندی upsert نمی‌کند — جمع‌بندی آن باید فایل‌محور باشد
+              نه «0 سند اعمال شد» که مالک را گمراه می‌کرد (گزارش ۲۹-۱۲). */}
+          {job.kind === 'files'
+            ? `تمام شد — ${toFa(result.filesDone)} فایل آماده شد${
+                result.filesErr ? `، ${toFa(result.filesErr)} خطا` : ''
+              }`
+            : `تمام شد — ${toFa(result.upserted)} سند اعمال شد`}
           {result.healed ? `، ${toFa(result.healed)} التیام از سرور` : ''}
-          {result.filesDone ? `، ${toFa(result.filesDone)} فایل` : ''}
+          {job.kind !== 'files' && result.filesDone ? `، ${toFa(result.filesDone)} فایل` : ''}
           {result.wiped ? ' — با پاک‌سازی کامل' : ''}
           {!result.ok && ' — برخی شمار‌ها فرق دارد؛ یک بار دیگر اعمال کنید.'}
         </p>
