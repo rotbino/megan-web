@@ -1,24 +1,27 @@
 'use client';
 
 /**
- * (۳۰-۱۲ خواستهٔ مالک) استقلال کاتالوگ فروشنده از آیمچ — دو قطعه:
+ * (۳۰-۱۲ خواستهٔ مالک) استقلال کاتالوگ فروشنده از آیمچ + (بازنگری همان روز):
  *
- *  ۱) CatalogContactFooter — نوار فیکس موبایل کاتالوگ (عین صفحهٔ جزئیات
- *     محصول): «تماس» + «گفتگو» + «پروفایل آیمچ». نوار ناوبری پایینِ آیمچ
- *     و فوتر آیمچ در این صفحه نیستند؛ تنها پلِ کاتالوگ به آیمچ دکمهٔ
- *     «پروفایل آیمچ» است = پروفایل تجاری فروشنده در آیمچ (/profile/{userName}).
+ *  ۱) CatalogContactFooter — نوار فیکس موبایل کاتالوگ: «گفتگو» + «تماس» +
+ *     «بازار». سومی که قبلاً «پروفایل آیمچ» بود عملاً همان کاتالوگ بود و
+ *     تکراری؛ حالا «بازار» است = صفحهٔ اول آیمچ (بازار عمده) — پل کاتالوگ
+ *     به خود آیمچ. (بازنگری مالک) هر دکمه رنگ خودش را دارد: گفتگو نارنجی،
+ *     تماس سبز، بازار رنگ برند آیمچ — خوانا و خوش‌ساخت؛ نوار آیمچ و فوترش
+ *     در این صفحه نیستند.
  *
- *  ۲) CatalogFloatingChat — آیکون شناور گوشهٔ پایین (جای ویجت پشتیبانی):
- *     به‌جای پشتیبانی آیمچ، همان دکمهٔ «چت با فروشنده» است — مودال چت اپ‌گونه.
+ *  ۲) (حذف شد) آیکون شناور چت — با دکمهٔ «گفتگو» در نوار فیکس، شناورِ
+ *     بالای نار اضافی بود (خواستهٔ مالک ۳۰-۱۲ عصر: «دیگه به نظرم اون آیکون
+ *     شناور چت اضافیه و بهتره حذفش کنی»).
  */
 
 import Link from 'next/link';
-import { ExternalLink, Phone } from 'lucide-react';
+import { MessageCircle, Phone, Store } from 'lucide-react';
 import { ChatDialog } from '@/components/products/chat-dialog';
 import { PhoneReveal } from '@/components/shared/phone-reveal';
 
 export interface CatalogContactProps {
-  /** userName فروشندهٔ صاحب کاتالوگ — کلید تماس/چت/پروفایل */
+  /** userName فروشندهٔ صاحب کاتالوگ — کلید تماس/چت */
   userName: string;
   /** ObjectId فروشنده — برای چت */
   userId: string;
@@ -29,7 +32,11 @@ export interface CatalogContactProps {
   callEnabled: boolean;
 }
 
-/** نوار فیکس موبایل کاتالوگ — تماس + گفتگو + پروفایل آیمچ (۳۰-۱۲) */
+/**
+ * نوار فیکس موبایل کاتالوگ — گفتگو (نارنجی) + تماس (سبز) + بازار (رنگ برند
+ * آیمچ). رنگ‌ها مستقل از لهجهٔ کاتالوگ‌اند (به رنگ برند آیمچ گره خورده‌اند
+ * چون مقصدِ دکمهٔ «بازار» خود آیمچ است) و در تم تاریک هم کنتراست دارند.
+ */
 export function CatalogContactFooter({ userName, userId, name, avatarUrl, callEnabled }: CatalogContactProps) {
   return (
     <div
@@ -37,52 +44,37 @@ export function CatalogContactFooter({ userName, userId, name, avatarUrl, callEn
       role="toolbar"
       aria-label="ارتباط با فروشنده"
     >
+      {/* گفتگو — نارنجی گرم (رنگ مکالمه) */}
       <ChatDialog
         sellerUserName={userName}
         sellerId={userId}
         sellerName={name}
         sellerAvatarUrl={avatarUrl}
         buttonLabel="گفتگو"
-        className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md border border-(--catalog-accent) bg-card px-1 text-[13px] font-bold text-(--catalog-accent) transition-colors hover:bg-(--catalog-accent)/5"
+        className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-orange-500 px-1 text-[13px] font-bold text-white shadow-sm transition-[filter] hover:bg-orange-600"
       />
+      {/* تماس — سبز (رنگ موفقیت/تماس) */}
       {callEnabled && (
         <PhoneReveal sellerName={name} userName={userName}>
           <button
             type="button"
-            className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-(--catalog-accent) px-1 text-[13px] font-bold text-white shadow-sm transition-[filter] hover:brightness-95"
+            className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-success px-1 text-[13px] font-bold text-white shadow-sm transition-[filter] hover:bg-success-deep"
           >
             <Phone size={16} />
             تماس
           </button>
         </PhoneReveal>
       )}
-      {/* پل کاتالوگ به آیمچ — پروفایل تجاری فروشنده (۳۰-۱۲ خواستهٔ مالک) */}
+      {/* بازار — رنگ برند آیمچ؛ صفحهٔ اول آیمچ (بازار عمده) */}
       <Link
-        href={`/profile/${userName}`}
-        aria-label={`پروفایل آیمچ ${name}`}
-        title={`پروفایل آیمچ ${name}`}
-        className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md border border-border bg-card px-1 text-[12.5px] font-bold text-foreground/80 transition-colors hover:border-(--catalog-accent)/40 hover:text-(--catalog-accent)"
+        href="/"
+        aria-label="بازار عمده آیمچ — صفحهٔ اول"
+        title="بازار عمده آیمچ"
+        className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-primary px-1 text-[13px] font-bold text-primary-foreground shadow-sm transition-[filter] hover:brightness-95"
       >
-        <ExternalLink size={15} className="shrink-0" />
-        پروفایل آیمچ
+        <Store size={16} className="shrink-0" />
+        بازار
       </Link>
     </div>
-  );
-}
-
-/** آیکون شناور چت فروشنده در صفحهٔ کاتالوگ — جای ویجت پشتیبانی (۳۰-۱۲):
- *  «آیکونش در صفحهٔ کاتالوگ بمونه ولی به جای پشتیبانی آیمچ، همون دکمهٔ
- *  چت با فروشنده باشه». موبایل: بالای نوار فیکس کاتالوگ؛ دسکتاپ: پایین صفحه. */
-export function CatalogFloatingChat({ userName, userId, name, avatarUrl }: CatalogContactProps) {
-  return (
-    <ChatDialog
-      sellerUserName={userName}
-      sellerId={userId}
-      sellerName={name}
-      sellerAvatarUrl={avatarUrl}
-      buttonLabel="گفتگو با فروشنده"
-      directSubtitle="گفتگوی مستقیم با فروشنده"
-      className="fixed bottom-[88px] right-4 z-40 grid size-13 place-items-center rounded-full bg-(--catalog-accent) text-white shadow-lg transition-transform hover:scale-105 active:scale-95 nav-desktop:bottom-6 nav-desktop:size-14"
-    />
   );
 }

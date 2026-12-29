@@ -36,6 +36,7 @@ import {
   Package,
   SlidersHorizontal,
   Store,
+  TrendingUp,
   Truck,
 } from 'lucide-react';
 import {
@@ -76,6 +77,9 @@ import {
   MoqChips,
   OptionsSheetBody,
   PER_PAGE,
+  parseNum,
+  PROFIT_PRESETS,
+  ProfitSheetBody,
   RangeInputs,
   RangeSheetBody,
   SearchDropdown,
@@ -143,6 +147,7 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
       priceMax: s.priceMax,
       moqMin: s.moqMin,
       moqMax: s.moqMax,
+      profitMin: s.profitMin,
       sellerTypes: s.sellerTypes,
       chequeOnly: s.chequeOnly,
       commissionOnly: s.commissionOnly,
@@ -156,6 +161,9 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
    *  FILTER_SEARCH_SUBMIT پر می‌شود و با چیپ جستجو خالی؛ SYNC آن را به هدر
    *  آینه می‌کند. debounce-state حذف شد — اینترِ هدر نتیجهٔ نهایی است. */
   const [q, setQ] = useState(() => parsePfUrl(sp).q);
+  /** (۳۰-۱۲) ورودی سفارشی درصد سود در سایدبار — جدا از state فیلتر تا «اعمال»
+   *  صریح باشد مثل بقیهٔ ورودی‌های فرم */
+  const [profitInput, setProfitInput] = useState('');
 
   /** تغییر هر فیلتر (صفحه در state نیست — اسکرول بی‌نهایت) */
   const patch = (p: Partial<FilterState>) => setF((cur) => ({ ...cur, ...p }));
@@ -692,6 +700,7 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
     (st.provinceId || st.cityId ? 1 : 0) +
     (st.priceMin || st.priceMax ? 1 : 0) +
     (st.moqMin || st.moqMax ? 1 : 0) +
+    (st.profitMin ? 1 : 0) +
     st.sellerTypes.length +
     (st.chequeOnly ? 1 : 0) +
     (st.commissionOnly ? 1 : 0) +
@@ -725,6 +734,10 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
   if (f.priceMax) chips.push({ label: `قیمت تا ${priceFa(f.priceMax)}`, onClear: () => patch({ priceMax: undefined }) });
   if (f.moqMin) chips.push({ label: `حجم از ${toFa(f.moqMin)} ${uShort}`.trim(), onClear: () => patch({ moqMin: undefined }) });
   if (f.moqMax) chips.push({ label: `حجم تا ${toFa(f.moqMax)} ${uShort}`.trim(), onClear: () => patch({ moqMax: undefined }) });
+  // (۳۰-۱۲ سلام‌تامین) حاشیه سود
+  if (f.profitMin) {
+    chips.push({ label: `سود از ${toFa(f.profitMin)}٪`, onClear: () => patch({ profitMin: undefined }) });
+  }
   // (دور ۵/۷) شرایط معامله
   for (const st of f.sellerTypes) {
     chips.push({ label: st, onClear: () => toggleSellerType(st) });
@@ -1013,6 +1026,63 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
           </button>
         )}
       </SideFilterBox>
+      )}
+
+      {/* (۳۰-۱۲ سلام‌تامین) حاشیه سود — کف درصد سود خرید و فروش خریدار؛
+          آیتم جذاب خرده‌فروش‌ها؛ فقط فیلتر پیشرفته */}
+      {!simple && (
+        <SideFilterBox
+          title="حاشیه سود خرید و فروش"
+          icon={TrendingUp}
+          activeCount={f.profitMin ? 1 : 0}
+        >
+          <p className="px-1 pb-1 text-[10px] leading-4 text-muted-foreground">
+            سود فروش خرده از قیمت مصرف‌کنندهٔ اعلام‌شدهٔ فروشنده
+            {facets?.profit != null ? ` — ${toFa(facets.profit)} آگهی دارای سود` : ''}.
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {PROFIT_PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => patch({ profitMin: f.profitMin === p ? undefined : p })}
+                className={cn(
+                  'rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors',
+                  f.profitMin === p
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'bg-card text-foreground/75 hover:bg-secondary',
+                )}
+              >
+                از {toFa(p)}٪
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex items-center gap-1.5">
+            <input
+              inputMode="numeric"
+              value={profitInput}
+              onChange={(e) => setProfitInput(e.target.value)}
+              placeholder="سفارشی (٪)"
+              className="h-9 min-w-0 flex-1 rounded-xl bg-muted px-3 text-center text-[12.5px] outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => patch({ profitMin: parseNum(profitInput) })}
+              className="h-9 shrink-0 rounded-xl bg-primary px-3 text-[12px] font-extrabold text-primary-foreground"
+            >
+              اعمال
+            </button>
+          </div>
+          {f.profitMin != null && (
+            <button
+              type="button"
+              onClick={() => patch({ profitMin: undefined })}
+              className="mt-1 w-full rounded-lg border border-dashed px-2 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/5"
+            >
+              حذف محدودیت سود
+            </button>
+          )}
+        </SideFilterBox>
       )}
 
       {/* ویژگی‌های تخصصی دستهٔ فعال — (۲۳-۱۲) فیلترهای اصلی (پرچم filter)
@@ -1483,6 +1553,34 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
               current={{ min: f.moqMin, max: f.moqMax }}
               onApply={(min, max) => {
                 patch({ moqMin: min, moqMax: max });
+                close();
+              }}
+            />
+          )}
+        />
+      ),
+    });
+  }
+
+  // (۳۰-۱۲ سلام‌تامین) حاشیه سود — آیتم جذاب خرده‌فروش‌ها؛ فقط فیلتر
+  // پیشرفته؛ چیپ فعال اولِ نوار می‌رود مثل بقیه (barChips ترتیب می‌دهد)
+  if (!simple) {
+    barChips.push({
+      key: 'profit',
+      active: Boolean(f.profitMin),
+      node: (
+        <DualChip
+          mobileOnly
+          label="حاشیه سود"
+          icon={TrendingUp}
+          value={f.profitMin ? `از ${toFa(f.profitMin)}٪` : undefined}
+          active={Boolean(f.profitMin)}
+          sheet={(close) => (
+            <ProfitSheetBody
+              current={f.profitMin}
+              count={facets?.profit}
+              onApply={(min) => {
+                patch({ profitMin: min });
                 close();
               }}
             />
@@ -2072,7 +2170,7 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
 
           {/* کارت‌ها — اسکرول بی‌نهایت؛ لود اولیه/تعویض دسته/پشتیبان = اسکلتون */}
           {(isLoading && !data) || switchingNode || fbLoading ? (
-            <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <CatalogCardSkeleton key={i} />
               ))}
@@ -2143,7 +2241,7 @@ export function ProductFilterClient({ ssr, simple = false }: { ssr?: PfSsr; simp
             <div
               ref={gridRef}
               className={cn(
-                'grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity',
+                'grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 transition-opacity',
                 listFetching && !listFetchingNext && 'opacity-60',
               )}
             >

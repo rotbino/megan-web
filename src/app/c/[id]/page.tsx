@@ -22,7 +22,7 @@ import { RatingStars } from '@/components/shared/rating-stars';
 import { CatalogSaversBox } from '@/components/products/catalog-savers';
 import { CatalogViewPing } from '@/components/shared/catalog-view-ping';
 import { CatalogProducts } from '@/components/catalog/catalog-products';
-import { CatalogContactFooter, CatalogFloatingChat } from '@/components/products/catalog-contact';
+import { CatalogContactFooter } from '@/components/products/catalog-contact';
 import { apiBase } from '@/lib/api/client';
 import { stockFa, toFa } from '@/lib/format';
 import { fallbackBusinessDesc } from '@/lib/seller-text';
@@ -434,10 +434,11 @@ export default async function CatalogPage({ params }: Props) {
         </div>
       </main>
 
-      {/* ─── (۳۰-۱۲ خواستهٔ مالک — استقلال کاتالوگ) ───
-          نوار فیکس موبایل: تماس + گفتگو + «پروفایل آیمچ» — ناوبری/فوتر
-          آیمچ در این صفحه نیستند و تنها پلِ کاتالوگ به آیمچ همین دکمهٔ
-          پروفایل تجاری فروشنده است */}
+      {/* ─── (۳۰-۱۲ خواستهٔ مالک — استقلال کاتالوگ؛ بازنگری عصر) ───
+          نوار فیکس موبایل: گفتگو (نارنجی) + تماس (سبز) + «بازار» (رنگ برند
+          آیمچ، صفحهٔ اول) — ناوبری/فوتر آیمچ در این صفحه نیستند و پلِ
+          کاتالوگ به آیمچ دکمهٔ بازار است؛ آیکون شناور چت هم حذف شد (با
+          گفتگوی نوار، اضافی بود) */}
       <CatalogContactFooter
         userName={user.userName}
         userId={user.id}
@@ -447,14 +448,6 @@ export default async function CatalogPage({ params }: Props) {
       />
       {/* جای نوار فیکس موبایل تا محتوا زیرش نماند (دسکتاپ فیکس ندارد) */}
       <div className="hidden h-[72px] nav-mobile:block" aria-hidden />
-      {/* آیکون شناور چت — به‌جای ویجت پشتیبانی آیمچ، گفتگو با همین فروشنده */}
-      <CatalogFloatingChat
-        userName={user.userName}
-        userId={user.id}
-        name={sellerName}
-        avatarUrl={user.avatarUrl}
-        callEnabled={callEnabled}
-      />
 
       {/* ─── امضای iMach (خواسته مالک ۱۰-۱۱ + بازنگری) — تنها اثر آیمچ در
           صفحهٔ کاتالوگ کاربر؛ (۳۰-۱۲) در موبایل حذف شد تا کاتالوگ کاملاً

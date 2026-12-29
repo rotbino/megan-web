@@ -208,7 +208,9 @@ export function CatalogProducts({ sellerUserName, products }: { sellerUserName: 
                 selected.has(p.id) && 'ring-2 ring-(--catalog-accent) ring-offset-0',
               )}
             >
-              {/* دکمهٔ انتخاب استعلام — بالا-شروعِ کارت (جای بج ویژه که در کاتالوگ نیست) */}
+              {/* (۳۰-۱۲ بازنگری مالک) دکمهٔ انتخاب استعلام — روی عکس نیست (کم‌دید
+                  بود)؛ گوشهٔ پایین-چپ کارت، هم‌جای خودش و هم‌قد نوار قیمت —
+                  کارتِ بازطراحی‌شده همان گوشه را با pe-10 آزاد گذاشته */}
               <button
                 type="button"
                 aria-pressed={selected.has(p.id)}
@@ -216,13 +218,13 @@ export function CatalogProducts({ sellerUserName, products }: { sellerUserName: 
                 title={selected.has(p.id) ? 'حذف از استعلام' : 'افزودن به استعلام'}
                 onClick={() => toggle(p.id)}
                 className={cn(
-                  'absolute start-2 top-2 z-10 grid size-8 place-items-center rounded-full border shadow-sm transition-colors',
+                  'absolute bottom-2.5 left-2.5 z-10 grid size-9 place-items-center rounded-full border-2 shadow-md transition-all active:scale-95',
                   selected.has(p.id)
                     ? 'border-(--catalog-accent) bg-(--catalog-accent) text-white'
-                    : 'border-border bg-card/95 text-foreground hover:border-(--catalog-accent)/60',
+                    : 'border-(--catalog-accent)/50 bg-card text-(--catalog-accent) hover:border-(--catalog-accent)',
                 )}
               >
-                {selected.has(p.id) ? <Check size={16} /> : <Plus size={16} />}
+                {selected.has(p.id) ? <Check size={17} /> : <Plus size={17} />}
               </button>
               <ProductCard product={p} />
             </div>

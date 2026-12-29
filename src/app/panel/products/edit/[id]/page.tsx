@@ -45,6 +45,13 @@ import { CategoryCascade } from '@/components/panel/product-form/category-cascad
 import { PriceValidityPicker } from '@/components/panel/product-form/price-validity-picker';
 import { ProductAttrsCard, useLeafAttrs } from '@/components/panel/product-form/product-attrs';
 import { TradeTermsCard, type TradeTermsValue } from '@/components/panel/product-form/trade-terms';
+import {
+  ConsumerPricingCard,
+  EMPTY_CONSUMER,
+  consumerError,
+  consumerSubmitValue,
+  type ConsumerPricingValue,
+} from '@/components/panel/product-form/consumer-pricing-card';
 import { PanelCard } from '@/components/panel/panel-parts';
 import { UnitInput } from '@/components/shared/unit-input';
 import { isBackendFriendlyImage, isLikelyImageFile, optimizeProductImage } from '@/lib/image-optimize';
@@ -88,6 +95,8 @@ interface EditDraft {
   features: ProductFeature[];
   /** (۲۸-۱۱ دور ۵) شرایط معاملهٔ عمده — نوع فروشنده/پرداخت/گواهی/باربری */
   trade: TradeTermsValue;
+  /** (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده + تخفیف پله‌ای */
+  consumer: ConsumerPricingValue;
 }
 
 /** مسیر دسته در درخت v2 — (۲۶-۱۱) با کلید v2 آگهی حل می‌شود */
@@ -188,6 +197,21 @@ export default function EditProductPage() {
         shippingPayer: p.shippingPayer ?? null,
         commissionSale: p.commissionSale ?? false,
       },
+      // (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — پیش‌پر از رکورد؛
+      // آگهی‌های قدیمی/ایمپورتی خالی می‌آیند (بخش اختیاری)
+      consumer: {
+        consumerUnitAmount:
+          p.consumerUnitAmount && p.consumerUnitAmount > 0
+            ? p.consumerUnitAmount.toLocaleString('en-US')
+            : '',
+        consumerUnit: p.consumerUnit ?? '',
+        consumerPrice:
+          p.consumerPrice && p.consumerPrice > 0 ? p.consumerPrice.toLocaleString('en-US') : '',
+        tiers: (p.tieredDiscounts ?? []).map((t) => ({
+          min: t.min.toLocaleString('en-US'),
+          percent: t.percent.toLocaleString('en-US'),
+        })),
+      },
     });
     setExistingPhotos(detail.photoFiles.map((f) => ({ id: f.id, url: f.thumbUrl ?? f.url })));
   }
@@ -244,7 +268,7 @@ export default function EditProductPage() {
               ? 'حداقل سفارش نمی‌تواند از موجودی بیشتر باشد.'
               : num(d.minSalePrice) < 1000
                 ? 'قیمت صحیح را وارد کنید.'
-                : null,
+                : consumerError(d.consumer) || null,
       photos: existingPhotos.length + readyNewPhotos.length === 0 && !newPhotosPreparing ? 'حداقل یک تصویر برای محصول نگه دارید.' : null,
       description:
         d.description.trim().length < 30 ? 'توضیحات محصول را کامل‌تر بنویسید (حداقل ۳۰ حرف).' : null,
@@ -297,6 +321,9 @@ export default function EditProductPage() {
         shipping: draft.trade.shipping === true,
         shippingPayer: draft.trade.shipping ? (draft.trade.shippingPayer ?? undefined) : undefined,
         commissionSale: draft.trade.commissionSale === true,
+        // (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — مقدار واقعی فرستاده می‌شود
+        // (خالی = پاک‌شدن اعلام قبلی؛ مثل بقیهٔ فیلدهای فرم)
+        ...consumerSubmitValue(draft.consumer, draft.leaf?.unit || 'کیلوگرم'),
       });
       setFailedPhotos(result.failedPhotos);
       setDoneStatus(result.status ?? 'pending');
@@ -851,6 +878,14 @@ export default function EditProductPage() {
                 بعد از این مهلت، اگر قیمت را تازه نکنید روی آگه‌تان «قیمت منقضی شده» نمایش داده می‌شود.
               </p>
             </div>
+            {/* (۳۰-۱۲ سلام‌تامین) قیمت مصرف‌کننده + سود خریدار + تخفیف پله‌ای —
+                بخش اختیاری؛ خالی‌گذاشتن = پاک‌شدن اعلام قبلی */}
+            <ConsumerPricingCard
+              value={draft.consumer}
+              onChange={(consumer) => patch({ consumer })}
+              wholesaleUnit={leaf?.unit ?? 'کیلوگرم'}
+              wholesalePrice={draft.minSalePrice}
+            />
             <SectionError id="pricing" />
           </PanelCard>
         </div>

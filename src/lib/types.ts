@@ -139,6 +139,19 @@ export interface Product {
   shippingPayer?: 'خریدار' | 'فروشنده' | null;
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
+
+  /** (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — null = فروشنده اعلام نکرده.
+   *  قیمت عمده بر واحد مصرف = minSalePrice ÷ consumerUnitAmount و سود خریدار
+   *  از consumerPrice محاسبه می‌شود (lib/consumer-price) */
+  consumerUnitAmount?: number | null;
+  /** واحد مصرف‌کننده — عدد | کیلوگرم | گرم | لیتر | … */
+  consumerUnit?: string | null;
+  /** «قیمت مصرف‌کننده» — قیمت خردهٔ هر واحد مصرف (تومان) */
+  consumerPrice?: number | null;
+  /** تخفیف پله‌ای خرید — [{min, percent}] مرتب‌شده؛ خالی = ندارد */
+  tieredDiscounts?: Array<{ min: number; percent: number }> | null;
+  /** حاشیه سود خریدار (٪) — denorm بک‌اند؛ null = داده ناکافی */
+  profitPercent?: number | null;
 }
 
 export interface BuyRequest {

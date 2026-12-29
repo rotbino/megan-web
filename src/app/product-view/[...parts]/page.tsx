@@ -19,6 +19,7 @@ import {
 import { ProductHeader } from '@/components/products/product-header';
 import { JsonLd } from '@/components/shared/json-ld';
 import { ProductPrice } from '@/components/shared/product-price';
+import { ConsumerPriceBox } from '@/components/shared/consumer-price-box';
 import { PhoneReveal } from '@/components/shared/phone-reveal';
 import { OldAdBadge, PremiumSellerBadge } from '@/components/shared/badges';
 import { SaveFollowButton } from '@/components/panel/follow/save-follow-button';
@@ -432,6 +433,11 @@ export default async function ProductViewPage({ params }: Props) {
                 </ul>
 
                 <ProductPrice product={product} variant="page" />
+
+                {/* (۳۰-۱۲ سلام‌تامین) قیمت مصرف‌کننده + سود خرید و فروش +
+                    جدول تخفیف پله‌ای — فقط وقتی فروشنده اعلام کرده؛ مهمان
+                    همان گیت «مشاهده قیمت» را می‌بیند */}
+                <ConsumerPriceBox product={product} />
 
                 {/* بازدید + ذخیره در پیگیری‌ها و اشتراک‌گذاری — دو آیکون بزرگ ۴۴px کنار هم
                     (خواستهٔ مالک ۲-۱۱: اشتراک از رو‌به‌روی عنوان آمد کنار ذخیره؛

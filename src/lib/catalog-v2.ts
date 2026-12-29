@@ -217,6 +217,14 @@ export interface CatalogV2Row {
   commission_sale?: boolean;
   /** (دور ۷) ویژگی‌های آزادِ واقعیِ آگهی (مثل «تعداد در بسته»ی باسکولی) — برچسب→مقدار */
   extra_attrs?: Record<string, string>;
+  /** (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — null = اعلام‌نشده */
+  consumer_unit_amount?: number | null;
+  consumer_unit?: string | null;
+  consumer_price?: number | null;
+  /** پله‌های تخفیف خرید — [{min, percent}] */
+  tiered_discounts?: Array<{ min: number; percent: number }> | null;
+  /** حاشیه سود خریدار (٪) — denorm بک‌اند */
+  profit_percent?: number | null;
 }
 
 /** related = مرتبط‌ترین (پیش‌فرض): امتیاز تطابق سمت سرور — آگهی‌های شهر/استان
@@ -228,7 +236,9 @@ export type CatalogV2Sort =
   | 'price-asc'
   | 'price-desc'
   | 'moq-asc'
-  | 'stock-desc';
+  | 'stock-desc'
+  /** (۳۰-۱۲ سلام‌تامین) بیشترین حاشیه سود خریدار */
+  | 'profit-desc';
 
 /** شمارش زندهٔ گزینه‌ها — «چند آگهی با این گزینه می‌ماند» */
 export interface CatalogV2Facets {
@@ -240,6 +250,8 @@ export interface CatalogV2Facets {
   moq: { min: number | null; max: number | null };
   /** (۲۸-۱۱ دور ۵) شرایط معامله — شمارش زندهٔ نوع فروشنده/پرداخت/گواهی/باربری */
   trade: CatalogV2TradeFacets;
+  /** (۳۰-۱۲ سلام‌تامین) شمار آگهی‌های با حاشیه سود اعلام‌شده — بقیهٔ فیلترها جز خودِ سود */
+  profit: number;
 }
 
 /** (۲۸-۱۱ دور ۵) فاست شرایط معامله — قرینهٔ PublicCatalogTradeFacets بک */
@@ -282,6 +294,8 @@ export interface CatalogV2Filters {
   shippingOnly?: boolean;
   /** (۲۹-۱۱) هزینه ارسال با چه کسی است؟ — فقط با shippingOnly */
   shippingPayer?: ShippingPayer;
+  /** (۳۰-۱۲ سلام‌تامین) حاشیه سود خریدار — کف درصد (۲ = از ۲٪ به بالا) */
+  profitMin?: number;
   sort?: CatalogV2Sort;
   page?: number;
   perPage?: number;

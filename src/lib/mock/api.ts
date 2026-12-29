@@ -129,6 +129,12 @@ interface RawProduct {
   shippingPayer?: 'خریدار' | 'فروشنده' | null;
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
+  /** (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده */
+  consumerUnitAmount?: number | null;
+  consumerUnit?: string | null;
+  consumerPrice?: number | null;
+  tieredDiscounts?: Array<{ min: number; percent: number }> | null;
+  profitPercent?: number | null;
 }
 
 const toProduct = (p: RawProduct): Product => {
@@ -1143,6 +1149,11 @@ export async function submitProduct(input: {
   shippingPayer?: 'خریدار' | 'فروشنده';
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
+  /** (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — همه اختیاری */
+  consumerUnitAmount?: number;
+  consumerUnit?: string;
+  consumerPrice?: number;
+  tieredDiscounts?: Array<{ min: number; percent: number }>;
   photos?: File[];
   /** پیشرفت برای نوار فرم — فاز create/upload + درصد واقعی آپلود */
   onProgress?: (p: ProductSubmitProgress) => void;
@@ -1168,6 +1179,15 @@ export async function submitProduct(input: {
     ...(input.shipping != null ? { shipping: input.shipping } : {}),
     ...(input.shipping && input.shippingPayer ? { shippingPayer: input.shippingPayer } : {}),
     ...(input.commissionSale != null ? { commissionSale: input.commissionSale } : {}),
+    // (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — فقط مقدار‌دار فرستاده می‌شود
+    ...(input.consumerUnitAmount != null && input.consumerUnitAmount > 0
+      ? { consumerUnitAmount: input.consumerUnitAmount }
+      : {}),
+    ...(input.consumerUnit?.trim() ? { consumerUnit: input.consumerUnit.trim() } : {}),
+    ...(input.consumerPrice != null && input.consumerPrice > 0
+      ? { consumerPrice: input.consumerPrice }
+      : {}),
+    ...(input.tieredDiscounts?.length ? { tieredDiscounts: input.tieredDiscounts } : {}),
   }, { timeoutMs: 45_000 });
 
   // آپلود موازی عکس‌ها به گالری همین آگهی — ناموفق‌ها برای «تلاش دوباره» برمی‌گردند
@@ -1242,6 +1262,12 @@ export async function updateMyProduct(input: {
   shippingPayer?: 'خریدار' | 'فروشنده';
   /** (دور ۷) فروش حق‌العمل‌کاری — محصولات کشاورزی */
   commissionSale?: boolean;
+  /** (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — فرم کل مقادیر را می‌فرستد
+   *  (خالی = پاک‌شدن اعلام قبلی؛ مثل بقیهٔ فیلدهای فرم ویرایش) */
+  consumerUnitAmount?: number;
+  consumerUnit?: string;
+  consumerPrice?: number;
+  tieredDiscounts?: Array<{ min: number; percent: number }>;
   /** اعتبار قیمت به روز (۷-۱۱ دور هفدهم) — پیش‌فرض ۳ روز */
   priceValidityDays?: number;
   newPhotos?: File[];
@@ -1269,6 +1295,12 @@ export async function updateMyProduct(input: {
     ...(input.shipping != null ? { shipping: input.shipping } : {}),
     ...(input.shipping && input.shippingPayer ? { shippingPayer: input.shippingPayer } : {}),
     ...(input.commissionSale != null ? { commissionSale: input.commissionSale } : {}),
+    // (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — مقدار واقعی فرستاده می‌شود
+    // (خالی/۰ = پاک‌شدن اعلام قبلی) تا پاک‌کردن قیمت مصرف‌کننده هم ممکن باشد
+    consumerUnitAmount: input.consumerUnitAmount && input.consumerUnitAmount > 0 ? input.consumerUnitAmount : undefined,
+    consumerUnit: input.consumerUnit?.trim() || undefined,
+    consumerPrice: input.consumerPrice && input.consumerPrice > 0 ? input.consumerPrice : undefined,
+    tieredDiscounts: input.tieredDiscounts?.length ? input.tieredDiscounts : undefined,
     priceValidityDays: input.priceValidityDays,
   }, { timeoutMs: 45_000 });
 
@@ -2783,7 +2815,8 @@ export async function getMyCatalogStats(): Promise<CatalogStats> {
 
 // ─── فاعلان گزارش کاتالوگ (۳۰-۱۲ خواستهٔ مالک) ──────────────────────────────
 
-import type { CatalogSaverRow } from '@/lib/types';
+// (۳۰-۱۲) report-actors از همین ماژول تایپ را می‌خواند — صادرات مجدد
+export type { CatalogSaverRow };
 
 /** یک بازدید — کاربر واردشده یا مهمان */
 export interface CatalogViewerRow {

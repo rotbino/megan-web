@@ -40,6 +40,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ProductAttrsCard, useLeafAttrs } from '@/components/panel/product-form/product-attrs';
 import { TradeTermsCard, type TradeTermsValue } from '@/components/panel/product-form/trade-terms';
+import {
+  ConsumerPricingCard,
+  EMPTY_CONSUMER,
+  consumerError,
+  consumerSubmitValue,
+  type ConsumerPricingValue,
+} from '@/components/panel/product-form/consumer-pricing-card';
 import { ProductStepper } from '@/components/panel/product-form/stepper';
 import { CategoryCascade } from '@/components/panel/product-form/category-cascade';
 import { PanelCard } from '@/components/panel/panel-parts';
@@ -72,6 +79,8 @@ interface Draft {
   features: ProductFeature[];
   /** (۲۸-۱۱ دور ۵) شرایط معاملهٔ عمده — نوع فروشنده/پرداخت/گواهی/باربری */
   trade: TradeTermsValue;
+  /** (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده + تخفیف پله‌ای */
+  consumer: ConsumerPricingValue;
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -88,6 +97,7 @@ const EMPTY_DRAFT: Draft = {
   description: '',
   features: [],
   trade: { sellerType: null, paymentTypes: [], hasAnalysis: false, shipping: false, shippingPayer: null, commissionSale: false },
+  consumer: EMPTY_CONSUMER,
 };
 
 const IMAGE_RULES = [
@@ -212,6 +222,9 @@ export default function RegisterProductPage() {
       if (num(draft.minSaleAmount) < 1) return 'حداقل سفارش را وارد کنید.';
       if (num(draft.minSaleAmount) > num(draft.stock)) return 'حداقل سفارش نمی‌تواند از موجودی بیشتر باشد.';
       if (num(draft.minSalePrice) < 1000) return 'قیمت صحیح را وارد کنید.';
+      // (۳۰-۱۲) قیمت مصرف‌کننده/پله‌ها — فقط وقتی بخش پر شده اعتبارسنجی می‌شود
+      const cErr = consumerError(draft.consumer);
+      if (cErr) return cErr;
     }
     if (s === 3 && readyPhotos.length === 0 && !photosPreparing) return 'حداقل یک تصویر برای محصول بارگذاری کنید.';
     if (s === 4 && draft.description.trim().length < 30) return 'توضیحات محصول را کامل‌تر بنویسید (حداقل ۳۰ حرف).';
@@ -269,6 +282,8 @@ export default function RegisterProductPage() {
         shipping: draft.trade.shipping === true,
         shippingPayer: draft.trade.shipping ? (draft.trade.shippingPayer ?? undefined) : undefined,
         commissionSale: draft.trade.commissionSale === true,
+        // (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده — فقط قیمت‌گذاری اعلام‌شده
+        ...consumerSubmitValue(draft.consumer, draft.leaf!.unit || 'کیلوگرم'),
         // (۲۷-۱۲) پیشرفت واقعی روی دکمه — فاز create/upload + درصد آپلود
         onProgress: (p) => setSubmitProgress(p),
       });
@@ -575,6 +590,14 @@ export default function RegisterProductPage() {
               <p className="text-[11px] text-red-500">قیمت صحیح را وارد کنید.</p>
             )}
           </div>
+          {/* (۳۰-۱۲ سلام‌تامین) قیمت مصرف‌کننده + سود خریدار + تخفیف پله‌ای —
+              بخش اختیاری؛ فقط قیمت مصرف‌کننده پر شود فعال می‌شود */}
+          <ConsumerPricingCard
+            value={draft.consumer}
+            onChange={(consumer) => patch({ consumer })}
+            wholesaleUnit={leaf?.unit ?? 'کیلوگرم'}
+            wholesalePrice={draft.minSalePrice}
+          />
         </PanelCard>
       )}
 
@@ -781,6 +804,34 @@ export default function RegisterProductPage() {
               <p className="mt-1 font-num font-extrabold">{toFa(readyPhotos.length)}</p>
             </div>
           </div>
+
+          {/* ── (۳۰-۱۲ سلام‌تامین) اقتصاد مصرف‌کننده — چیزی که کاربر اعلام کرد ── */}
+          {(num(draft.consumer.consumerPrice) > 0 || draft.consumer.tiers.length > 0) && (
+            <div className="space-y-1.5 rounded-md border border-success/30 bg-success-soft/50 p-3">
+              <p className="text-[12.5px] font-extrabold text-success-deep">قیمت مصرف‌کننده و تخفیف‌ها</p>
+              {num(draft.consumer.consumerPrice) > 0 && (
+                <div className="flex items-center justify-between gap-3 text-[11.5px]">
+                  <span className="shrink-0 text-muted-foreground">قیمت مصرف‌کننده</span>
+                  <span className="font-num font-bold">
+                    {toFa(num(draft.consumer.consumerPrice))} تومان /{' '}
+                    {draft.consumer.consumerUnit.trim() || leaf?.unit || 'واحد'}
+                    {num(draft.consumer.consumerUnitAmount) > 1 &&
+                      ` (هر ${leaf?.unit ?? 'واحد'} ${toFa(num(draft.consumer.consumerUnitAmount))} ${draft.consumer.consumerUnit.trim() || 'واحد'})`}
+                  </span>
+                </div>
+              )}
+              {draft.consumer.tiers.length > 0 && (
+                <div className="flex items-center justify-between gap-3 text-[11.5px]">
+                  <span className="shrink-0 text-muted-foreground">تخفیف پله‌ای</span>
+                  <span className="font-bold">
+                    {draft.consumer.tiers
+                      .map((t) => `از ${toFa(num(t.min))} ${leaf?.unit ?? 'واحد'} → ${toFa(num(t.percent))}٪`)
+                      .join(' ، ')}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* مشخصات آگهی — خواستهٔ مالک ۲۱-۱۲: مشخصات هم در پیش‌نمایش کامل دیده شود */}
           <div className="space-y-1.5 rounded-md border bg-secondary/40 p-3">

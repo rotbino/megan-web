@@ -42,6 +42,8 @@ export interface PfUrlState {
   priceMax?: number;
   moqMin?: number;
   moqMax?: number;
+  /** (۳۰-۱۲ سلام‌تامین) حاشیه سود خریدار — کف درصد */
+  profitMin?: number;
   sellerTypes: string[];
   chequeOnly: boolean;
   commissionOnly: boolean;
@@ -110,6 +112,7 @@ export function parsePfUrl(sp: URLSearchParams): PfUrlState {
     priceMax: numParam(sp.get('pmax')),
     moqMin: numParam(sp.get('mmin')),
     moqMax: numParam(sp.get('mmax')),
+    profitMin: numParam(sp.get('profit')),
     sellerTypes: parseListParam(sp.get('st')),
     chequeOnly: sp.get('cheque') === '1',
     commissionOnly: sp.get('comm') === '1',
@@ -138,6 +141,7 @@ export function pfFilters(state: PfFiltersSource, perPage = PF_PER_PAGE) {
     priceMax: state.priceMax,
     moqMin: state.moqMin,
     moqMax: state.moqMax,
+    profitMin: state.profitMin,
     sellerTypes: state.sellerTypes,
     chequeOnly: state.chequeOnly,
     commissionOnly: state.commissionOnly,
@@ -178,6 +182,7 @@ export function pfCanonicalUrl(state: PfFiltersSource, base = PF_BASE): string {
   if (state.priceMax) qp.set('pmax', String(state.priceMax));
   if (state.moqMin) qp.set('mmin', String(state.moqMin));
   if (state.moqMax) qp.set('mmax', String(state.moqMax));
+  if (state.profitMin) qp.set('profit', String(state.profitMin));
   if (state.sellerTypes.length) qp.set('st', state.sellerTypes.join('|'));
   if (state.chequeOnly) qp.set('cheque', '1');
   if (state.commissionOnly) qp.set('comm', '1');

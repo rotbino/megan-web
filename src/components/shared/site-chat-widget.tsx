@@ -116,8 +116,8 @@ export function SiteChatWidget({ hidden = false }: { hidden?: boolean }) {
   }, [messages, open]);
 
   if (hidden || enabled === false) return null;
-  // (۳۰-۱۲) فقط صفحهٔ اول — بقیهٔ صفحات بی‌ویجت؛ صفحهٔ کاتالوگ آیکون شناور
-  // خودش را دارد که مستقیم به چت «فروشنده» وصل است (CatalogFloatingChat)
+  // (۳۰-۱۲) فقط صفحهٔ اول — بقیهٔ صفحات بی‌ویجت؛ کاتالوگ هم دیگر آیکون
+  // شناور ندارد (بازنگری مالک عصر ۳۰-۱۲: گفتگوی نوار فیکس کافی است)
   if (pathname !== HOME_PATH) return null;
 
   const send = () => {

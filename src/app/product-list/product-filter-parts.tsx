@@ -22,6 +22,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   BadgeCheck,
+  BadgePercent,
   ChevronDown,
   ChevronLeft,
   Layers,
@@ -44,6 +45,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { priceFa, stockFa, toFa } from '@/lib/format';
+import { consumerPricingOf } from '@/lib/consumer-price';
 import { useAuth } from '@/lib/mock/auth';
 import { getCities } from '@/lib/mock/api';
 import { chainOf } from '@/lib/catalog-v2';
@@ -64,6 +66,8 @@ export const SORTS: { key: CatalogV2Sort; label: string }[] = [
   { key: 'price-desc', label: 'گران‌ترین' },
   { key: 'moq-asc', label: 'کمترین حداقل خرید' },
   { key: 'stock-desc', label: 'بیشترین موجودی' },
+  /** (۳۰-۱۲ سلام‌تامین) — فقط بین آگهی‌های با حاشیه سود اعلام‌شده */
+  { key: 'profit-desc', label: 'بیشترین حاشیه سود' },
 ];
 
 export const ROOT_ICONS: Record<string, typeof Layers> = {
@@ -103,6 +107,8 @@ export interface FilterState {
   shippingOnly: boolean;
   /** (۲۹-۱۱) هزینهٔ ارسال با خریدار/فروشنده — فقط با shippingOnly */
   shippingPayer?: 'خریدار' | 'فروشنده';
+  /** (۳۰-۱۲ سلام‌تامین) حاشیه سود خریدار — کف درصد (۲ = از ۲٪ به بالا) */
+  profitMin?: number;
   sort: CatalogV2Sort;
 }
 
@@ -1297,6 +1303,91 @@ export function RangeSheetBody({
   );
 }
 
+// ─── (۳۰-۱۲ سلام‌تامین) شیت حاشیه سود — آیتم جذاب خرده‌فروش‌ها ────────────────
+
+/** چیپ‌های سریع حاشیه سود — درصدهای معنادار برای خریدار عمده‌ای که می‌خواهد
+ *  بفروشد: از ۲٪ (خرده‌فروش نازک) تا از ۱۰۰٪ (واسطه‌گری پرسود) */
+export const PROFIT_PRESETS = [2, 5, 10, 20, 50, 100];
+
+/**
+ * شیت «حاشیه سود» — کف درصد سود خرید و فروش خریدار (از قیمت مصرف‌کنندهٔ
+ * اعلام‌شدهٔ فروشنده). شمارِ آگهی‌های دارای سود (بقیهٔ فیلترها جز خودِ سود)
+ * کنار عنوان می‌آید تا خریدار بداند چند آگهی اصلاً سود اعلام کرده‌اند.
+ * «همه» = برداشتن فیلتر.
+ */
+export function ProfitSheetBody({
+  current,
+  count,
+  onApply,
+}: {
+  current?: number;
+  /** شمار آگهی‌های با حاشیه سود اعلام‌شده — از فاست سرور */
+  count?: number;
+  onApply: (min?: number) => void;
+}) {
+  const [min, setMin] = useState<number | undefined>(current);
+
+  return (
+    <div className="pb-6">
+      <SheetHeader className="px-4 pt-4 pb-1 text-start">
+        <SheetTitle className="text-[14px]">حاشیه سود خرید و فروش</SheetTitle>
+        <SheetDescription className="text-[11px]">
+          سودی که با فروش خرده از قیمت مصرف‌کنندهٔ اعلام‌شدهٔ فروشنده می‌ماند
+          {count != null ? ` — ${toFa(count)} آگهی دارای حاشیه سود` : ''}.
+        </SheetDescription>
+      </SheetHeader>
+      <div className="px-4 pt-2">
+        <div className="flex flex-wrap gap-1.5">
+          {PROFIT_PRESETS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setMin(min === p ? undefined : p)}
+              className={cn(
+                'rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition-colors',
+                min === p
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'bg-card text-foreground/75 hover:bg-secondary',
+              )}
+            >
+              از {toFa(p)}٪
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex items-stretch gap-2">
+          <div className="flex h-11 min-w-0 flex-1 items-center rounded-xl bg-muted px-3">
+            <input
+              inputMode="numeric"
+              value={min != null ? toFa(min) : ''}
+              onChange={(e) => setMin(parseNum(e.target.value))}
+              placeholder="حداقل درصد سود (اختیاری)"
+              className="w-full bg-transparent text-center text-[12.5px] outline-none"
+            />
+          </div>
+        </div>
+      </div>
+      <div className="space-y-2 border-t p-3">
+        <button
+          type="button"
+          onClick={() => onApply(min)}
+          className="h-11 w-full rounded-xl bg-primary text-[13.5px] font-extrabold text-primary-foreground"
+        >
+          تایید
+        </button>
+        {current != null && (
+          <button
+            type="button"
+            onClick={() => onApply(undefined)}
+            className="h-10 w-full rounded-xl border text-[12.5px] font-bold text-muted-foreground transition-colors hover:bg-secondary"
+          >
+            برداشتن فیلتر سود
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── کارت دعوت فروشنده (دور ۴) ─────────────────────────────────────────────
 
 /** کارت دعوت فروشنده — «محصول برای فروش عمده دارید؟» + دکمهٔ ساخت ویترین
@@ -1364,11 +1455,25 @@ export function CatalogCardSkeleton() {
  * کارت آگهی — مینیمال و خلوتر (خواستهٔ مالک ۱۵-۱۲: «کارتها کمی شلوغ‌اند»؛
  * الگو از کارت‌های /product-list ولی نه همه‌چیزش). حذف‌شده‌ها: خط دستهٔ کالا،
  * ویژگی‌های تخصصی/آزاد، تاریخ آپدیت و نام فروشنده. مانده‌ها: عکس (+نردبان)،
- * عنوان، بج‌های شرایط معامله (فقط اگر داده باشد)، قیمت/موجودی، دکمهٔ
- * «مشاهده قیمت» کم‌گردِ قاب‌دار، و شهر قرمز غلیظ + تیک احراز هویت.
+ * عنوان، قیمت/موجودی، دکمهٔ «مشاهده قیمت» کم‌گردِ قاب‌دار، و شهر قرمز غلیظ
+ * + تیک احراز هویت.
+ * (۳۰-۱۲ سلام‌تامین) قیمت مصرف‌کننده‌آگاه: وقتی فروشنده اعلام کرده، قیمت
+ * عمده روی واحد مصرف می‌نشیند + سود خریدار + بج «تخفیف پله‌ای».
  */
 export function CatalogCard({ row }: { row: CatalogV2Row }) {
   const { user, requireAuth } = useAuth();
+  /** (۳۰-۱۲) اقتصاد مصرف‌کنندهٔ همین ردیف — snake_case به شکل lib */
+  const c = user
+    ? consumerPricingOf({
+        unit: row.unit,
+        minSalePrice: row.min_sale_price,
+        consumerUnitAmount: row.consumer_unit_amount,
+        consumerUnit: row.consumer_unit,
+        consumerPrice: row.consumer_price,
+        tieredDiscounts: row.tiered_discounts,
+        profitPercent: row.profit_percent,
+      })
+    : null;
 
   return (
     <Link
@@ -1439,21 +1544,72 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
             و بقیهٔ ویژگی‌های آگهی از کارت حذف شدند — کارتِ ساده می‌ماند و
             جزئیات در صفحهٔ آگهی/فیلتر پیشرفته است؛ «ویژگی‌ها را حذف کن» */}
 
-        {/* موجودی — پررنگ‌تر (خواستهٔ مالک ۲۱-۱۲: «موجودی درشت‌تر شود») */}
-        <p className="flex min-w-0 items-center gap-1.5 text-[11.5px]">
+        {/* (۳۰-۱۲ بازطراحی مینیمال — هم‌زبان با کارت /product-list) موجودی +
+            حداقل سفارش در یک ردیف فشرده بدون برچسبِ «موجودی:» — درشت‌تر و تمیزتر */}
+        <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-5">
           <Package size={13} className="shrink-0 text-primary/70" aria-hidden />
-          <span className="text-muted-foreground">موجودی:</span>
-          <b className="min-w-0 truncate font-num text-[12px] font-extrabold text-foreground">
-            {stockFa(row.stock, row.unit)}
-          </b>
+          <span className="font-num truncate">
+            <b className="text-[12px] font-extrabold text-foreground">
+              {stockFa(row.stock, row.unit)}
+            </b>
+            {row.min_sale_amount > 0 && (
+              <span className="text-muted-foreground">
+                {' '}· حداقل {toFa(row.min_sale_amount.toLocaleString('en-US'))} {row.unit}
+              </span>
+            )}
+          </span>
         </p>
 
-        {/* ── قیمت — درشت، آخرِ کارت؛ «تومان/کیلوگرم» و «حداقل خرید» حذف
-              (خواستهٔ مالک ۲۱-۱۲). دکمهٔ «مشاهده قیمت» مهمان دقیقاً همان
-              جای قیمت می‌نشیند ── */}
+        {/* ── قیمت — درشت، آخرِ کارت. (۳۰-۱۲ سلام‌تامین) اگر فروشنده قیمت
+              مصرف‌کننده اعلام کرده باشد: قیمت عمده روی واحد مصرف + ریز خطِ
+              قیمت هر بسته + سود خریدار + بج «تخفیف پله‌ای». دکمهٔ «مشاهده
+              قیمت» مهمان دقیقاً همان جای قیمت می‌نشیند ── */}
         <div className="mt-auto border-t pt-2">
           {user ? (
-            row.min_sale_price > 0 ? (
+            c ? (
+              <div className="min-w-0 text-center">
+                <p className="font-num flex h-9 items-baseline justify-center gap-1 leading-none">
+                  <span className="text-[15.5px] font-black text-foreground">
+                    {priceFa(c.wholesalePerConsumer).replace(' تومان', '')}
+                  </span>
+                  <span className="text-[10.5px] font-medium text-muted-foreground">
+                    تومان / {c.consumerUnit}
+                  </span>
+                </p>
+                {c.amount > 1 && (
+                  <p className="mt-0.5 truncate text-[10px] leading-4 text-muted-foreground">
+                    هر {row.unit} {toFa(c.amount.toLocaleString('en-US'))} {c.consumerUnit}ی
+                  </p>
+                )}
+                {(c.profitPercent != null || c.tiers.length > 0) && (
+                  <p className="mt-1 flex flex-wrap items-center justify-center gap-1">
+                    {c.profitPercent != null && (
+                      <span
+                        suppressHydrationWarning
+                        className={
+                          c.profitPercent >= 0
+                            ? 'inline-flex items-center gap-0.5 rounded-full bg-success-soft px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-success-deep'
+                            : 'inline-flex items-center gap-0.5 rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-destructive'
+                        }
+                        title={`سود خرید و فروش شما از هر ${c.consumerUnit}: ${toFa(String(c.profitPercent))}٪`}
+                      >
+                        <TrendingUp size={10} />
+                        سود {toFa(String(c.profitPercent))}٪
+                      </span>
+                    )}
+                    {c.tiers.length > 0 && (
+                      <span
+                        className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-amber-600 ring-1 ring-amber-500/30"
+                        title="با خرید بیشتر، درصدی ارزان‌تر — جزئیات در صفحهٔ آگهی"
+                      >
+                        <BadgePercent size={10} />
+                        تخفیف پله‌ای
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+            ) : row.min_sale_price > 0 ? (
               <p className="flex h-9 items-center justify-center font-num text-[15.5px] font-black leading-none text-foreground">
                 {priceFa(row.min_sale_price)}
               </p>

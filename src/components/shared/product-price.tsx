@@ -1,10 +1,11 @@
 'use client';
 
-import { History } from 'lucide-react';
+import { BadgePercent, History, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RelativeTime } from '@/components/shared/relative-time';
 import { useAuth } from '@/lib/mock/auth';
-import { parseServerDate, priceFa, priceFreshLabel, priceFreshnessFa } from '@/lib/format';
+import { consumerPricingOf } from '@/lib/consumer-price';
+import { parseServerDate, priceFa, priceFreshLabel, priceFreshnessFa, toFa } from '@/lib/format';
 import type { Product } from '@/lib/types';
 
 /**
@@ -15,10 +16,13 @@ import type { Product } from '@/lib/types';
  *   کارت لیست: زیر قیمت، ریزمتنِ زمان.
  * قیمت فقط برای اعضا: مهمان دکمهٔ «مشاهده قیمت» می‌بیند (مودال ورود نیات‌محور).
  *
+ * (۳۰-۱۲ سلام‌تامین) اقتصاد واحد مصرف‌کننده روی کارت: وقتی فروشنده اعلام
+ * کرده، قیمت عمده روی «واحد مصرف» می‌نشیند (۲۷٬۰۰۰ تومان / عدد) + ریز خطِ
+ * قیمت هر بسته + سود خریدار و تخفیف پله‌ای — مقایسه و محاسبهٔ سود همان‌جا.
+ *
  * برچسب تازگی قیمت (۲۴-۱۲ — خواستهٔ مالک): اعتبارِ قیمت (مهر + پنجرهٔ اعتبار)
  *   • معتبر → «قیمت به روز» (سبز ملایم، مثبت)
  *   • منقضی → «قیمت این محصول ممکن است به روز نباشد» (خنثی — بدون ذکر ماه/سال)
- * جایگزین متن قرمز «بیش از X ماه آپدیت نشده» شد.
  */
 export function ProductPrice({
   product,
@@ -96,14 +100,86 @@ export function ProductPrice({
     );
   }
 
-  // ─── کارت لیست — قیمت؛ دکمه فقط برای CTA مهمان ───
+  // ─── کارت لیست ───
   // خواستهٔ مالک ۹-۱۱: «مشاهده قیمت» دکمه است، اما وقتی قیمت پیدا شد دیگر
-  // شکل دکمه ندارد — متن پررنگ ساده بدون قاب/بکگراند (کادر خاکستری قبلی
-  // شبیه دکمه بود). ردیف زمان به‌روزرسانی هم از اینجا به خود کارت رفت
-  // (زیر قیمت جای خوبی نبود — خواستهٔ مالک ۹-۱۱).
-  // (۲۴-۱۲) برچسب تازگی در کارت هم ریز و خوانا — «قیمت به روز»/«ممکن است به
-  // روز نباشد» زیر قیمت.
-  return user ? (
+  // شکل دکمه ندارد — متن پررنگ ساده بدون قاب/بکگراند. ردیف زمان به‌روزرسانی
+  // زیر قیمت می‌نشیند (خواستهٔ مالک ۲-۱۱) و بج تازگی زیر آن (۲۴-۱۲).
+  if (!user) {
+    return (
+      <Button
+        variant="outline"
+        onClick={() => requireAuth('price')}
+        className="h-9 w-full shrink-0 rounded-md px-3 text-xs font-medium md:h-10 md:text-sm"
+        aria-label={`مشاهده قیمت ${product.productName}`}
+      >
+        مشاهده قیمت
+      </Button>
+    );
+  }
+
+  /** (۳۰-۱۲) اقتصاد مصرف‌کننده — قیمت عمده روی واحد مصرف + سود + پله‌ها */
+  const c = consumerPricingOf(product);
+
+  if (c) {
+    return (
+      <div className="min-w-0">
+        <div className="font-num flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+          <span className="text-[15px] font-extrabold leading-6 text-primary md:text-base">
+            {priceFa(c.wholesalePerConsumer).replace(' تومان', '')}
+          </span>
+          <span className="text-[11px] font-medium text-muted-foreground">
+            تومان / {c.consumerUnit}
+          </span>
+        </div>
+        {/* قیمت هر بستهٔ عمده — ریز خط؛ واحد مصرفِ همان واحد عمده = حذف برای تمیزی */}
+        <p className="mt-0.5 truncate text-[10.5px] leading-4 text-muted-foreground">
+          {c.amount > 1
+            ? `هر ${product.unit} ${toFa(c.amount.toLocaleString('en-US'))} ${c.consumerUnit}ی — ${priceFa(product.minSalePrice)}`
+            : `هر ${product.unit}`}
+        </p>
+        {/* سود خریدار + تخفیف پله‌ای — بج‌های ریز رنگی */}
+        {(c.profitPercent != null || c.tiers.length > 0) && (
+          <p className="mt-1 flex flex-wrap items-center gap-1">
+            {c.profitPercent != null && (
+              <span
+                suppressHydrationWarning
+                className={
+                  c.profitPercent >= 0
+                    ? 'inline-flex items-center gap-0.5 rounded-full bg-success-soft px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-success-deep'
+                    : 'inline-flex items-center gap-0.5 rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-destructive'
+                }
+                title={`سود خرید و فروش شما از هر ${c.consumerUnit}: ${toFa(String(c.profitPercent))}٪`}
+              >
+                <TrendingUp size={10} />
+                سود {toFa(String(c.profitPercent))}٪
+              </span>
+            )}
+            {c.tiers.length > 0 && (
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-amber-600 ring-1 ring-amber-500/30" title="با خرید بیشتر، درصدی ارزان‌تر — جزئیات در صفحهٔ آگهی">
+                <BadgePercent size={10} />
+                تخفیف پله‌ای
+              </span>
+            )}
+          </p>
+        )}
+        {freshLabel && (
+          <p
+            suppressHydrationWarning
+            role="status"
+            className={
+              freshness === 'fresh'
+                ? 'mt-0.5 text-[10.5px] font-bold leading-4 text-success'
+                : 'mt-0.5 text-[10.5px] font-medium leading-4 text-muted-foreground'
+            }
+          >
+            {freshness === 'fresh' ? '✓ قیمت به روز' : 'قیمت ممکن است به روز نباشد'}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
     <div className="min-w-0">
       {product.minSalePrice ? (
         <div className="font-num flex min-w-0 flex-wrap items-baseline gap-x-1.5">
@@ -123,22 +199,13 @@ export function ProductPrice({
           role="status"
           className={
             freshness === 'fresh'
-              ? 'mt-0.5 text-[11px] font-bold leading-4 text-success'
-              : 'mt-0.5 text-[11px] font-medium leading-4 text-muted-foreground'
+              ? 'mt-0.5 text-[10.5px] font-bold leading-4 text-success'
+              : 'mt-0.5 text-[10.5px] font-medium leading-4 text-muted-foreground'
           }
         >
           {freshness === 'fresh' ? '✓ قیمت به روز' : 'قیمت ممکن است به روز نباشد'}
         </p>
       )}
     </div>
-  ) : (
-    <Button
-      variant="outline"
-      onClick={() => requireAuth('price')}
-      className="h-8 shrink-0 rounded-md px-3 text-xs font-medium md:h-10 md:w-full md:text-sm"
-      aria-label={`مشاهده قیمت ${product.productName}`}
-    >
-      مشاهده قیمت
-    </Button>
   );
 }
