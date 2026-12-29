@@ -1,16 +1,19 @@
 'use client';
 
-import { Phone } from 'lucide-react';
+import Link from 'next/link';
+import { BookOpen, Phone } from 'lucide-react';
 import { ChatDialog } from '@/components/products/chat-dialog';
-import { ChatBubbleIcon } from '@/components/shared/pascal-icons';
 import { PhoneReveal } from '@/components/shared/phone-reveal';
 
 /**
  * نوار فیکس چت/تماس موبایل — عین پاسکال (fix-send-message-wrapper):
  * fixed درست بالای نوار ناوبری پایین (bottom: 58px)، ارتفاع ۷۲px،
  * سفید با سایه رو به بالا؛ فقط در موبایل/تبلت (<۹۹۲px) دیده می‌شود.
- * «چت با فروشنده» دکمه سفید با متن/قاب رنگ برند (main-button-alt پاسکال)
- * و «شماره تماس» دکمه پر رنگ برند با متن سفید (main-button پاسکال).
+ *
+ * (۳۰-۱۲ خواستهٔ مالک) سه دکمهٔ هم‌اندازه و جمع‌وجور که از عرض صفحه بیرون
+ * نمی‌زنند: «گفتگو» (قاب روشن برند) + «تماس» (پر برند) + «کاتالوگ»
+ * (لینک کاتالوگ فروشنده). دکمه‌های بدنهٔ صفحه در موبایل حذف شده‌اند و
+ * تنها اقدامات تماس همین‌جاست.
  */
 export function MobileContactBar({
   productId,
@@ -27,7 +30,7 @@ export function MobileContactBar({
 }) {
   return (
     <div
-      className="fixed inset-x-0 bottom-[58px] m-0 z-40 flex h-[72px] items-center gap-4 bg-card px-4 shadow-[0_-1px_8px_rgba(0,0,0,0.1)] nav-desktop:hidden"
+      className="fixed inset-x-0 bottom-[58px] m-0 z-40 flex h-[72px] items-center gap-2 bg-card px-3 shadow-[0_-1px_8px_rgba(0,0,0,0.1)] nav-desktop:hidden"
       role="toolbar"
       aria-label="تماس با فروشنده"
     >
@@ -37,19 +40,30 @@ export function MobileContactBar({
         sellerId={sellerId}
         sellerName={sellerName}
         productName={productName}
-        className="flex h-12 flex-1 items-center justify-center gap-2 rounded-md border border-primary bg-card text-sm font-bold text-primary transition-colors hover:bg-primary/5"
-        buttonLabel="گفتگو با فروشنده"
+        className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md border border-primary bg-card px-1 text-[13px] font-bold text-primary transition-colors hover:bg-primary/5"
+        buttonLabel="گفتگو"
       />
       <PhoneReveal sellerName={sellerName} productId={productId}>
         <button
           type="button"
-          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-md bg-primary text-sm font-bold text-primary-foreground shadow-[0_2px_6px_rgba(166,38,38,0.3)] transition-colors hover:bg-primary-deep"
+          className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-primary px-1 text-[13px] font-bold text-primary-foreground shadow-[0_2px_6px_rgba(166,38,38,0.3)] transition-colors hover:bg-primary-deep"
         >
-          <Phone size={17} />
-          {/* موبایل: «تماس» (خواسته مالک ۱-۱۱ دور هفتم) — این نار فقط موبایل است */}
+          <Phone size={16} />
+          {/* موبایل: «تماس» — این نوار فقط موبایل است */}
           تماس
         </button>
       </PhoneReveal>
+      {sellerUserName && (
+        <Link
+          href={`/c/${sellerUserName}`}
+          aria-label={`کاتالوگ محصولات ${sellerName}`}
+          title={`کاتالوگ محصولات ${sellerName}`}
+          className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md border border-border bg-card px-1 text-[13px] font-bold text-foreground/80 transition-colors hover:border-primary/40 hover:text-primary"
+        >
+          <BookOpen size={16} />
+          کاتالوگ
+        </Link>
+      )}
     </div>
   );
 }

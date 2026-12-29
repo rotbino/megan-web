@@ -200,6 +200,8 @@ export interface CatalogV2Row {
   min_sale_price: number;
   unit: string;
   is_ladder: boolean;
+  /** (۳۰-۱۲ خواستهٔ مالک) بج «فروشنده ویژه» روی کارت بازار — denorm بستهٔ فعال */
+  is_elevated?: boolean;
   view_count: number;
   photo: string | null;
   updated_at: string;

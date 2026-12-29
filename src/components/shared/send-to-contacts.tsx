@@ -1,16 +1,22 @@
 'use client';
 
 /**
- * ارسال به مخاطبین (خواسته مالک ۴-۱۱) — کامپوننت مشترک و قابل‌استفاده مجدد:
- *  • دکمهٔ «ارسال به مخاطبین» — فقط موبایل (دسکتاپ مخفی)؛ اولین دکمهٔ جعبهٔ
- *    «ارسال برای دوستان» است و کارش لود یک‌بارهٔ مخاطبین گوشی در آیمچ است.
- *  • بات‌شیت مخاطبین: اعضای آیمچ متمایز دیده می‌شوند و بقیه دکمهٔ
- *    «دعوت به آیمچ» دارند که پیامک دعوت (sms:) را برای همان مخاطب باز می‌کند.
- *  • خواندن مخاطبین گوشی با Contact Picker مرورگر (Android Chrome) انجام
- *    می‌شود و در جدول Contact بک‌اند ذخیره می‌ماند — از آن پس همیشه در
- *    دسترس است (حتی در مرورگرهای بدون پشتیبانی).
+ * ارسال به مخاطبین (خواسته مالک ۴-۱۱؛ بازطراحی ۳۰-۱۲) — کامپوننت مشترک:
+ *  • دکمهٔ «ارسال به مخاطبین» — فقط موبایل (دسکتاپ مخفی).
+ *  • بات‌شیت مخاطبین: مخاطبینِ ذخیره‌شده + همگام‌سازی از دفترچهٔ گوشی.
  *
- * استفاده در هر جعبهٔ اشتراک: <SendToContactsButton /> (لاگین لازم است).
+ * (۳۰-۱۲ خواستهٔ مالک — سه اشکال، سه تغییر):
+ *  ۱) «فقط ۸ مخاطب نشان می‌دهد»: مرورگر وب اجازهٔ خواندن دفترچهٔ کامل گوشی
+ *     را ندارد — کاربر خودش در پیکر رسمی گوشی مخاطب را انتخاب می‌کند و
+ *     هر بار «افزودن از مخاطبین گوشی» می‌تواند تعداد بیشتری اضافه کند؛
+ *     دکمهٔ همگام‌سازی حالا همیشه در دسترس/در دید است و تعداد مخاطبین
+ *     همیشه گوشزد می‌شود.
+ *  ۲) «فقط عنوان می‌رود نه لینک»: متن پیام همیشه «عنوان + لینک کامل صفحه»
+ *     است (shareMessage) — لینک ارزش اشتراک‌گذاری است.
+ *  ۳) «انتخاب مخاطب بعد پیام‌رسان بعد دوباره پیدا کردن مخاطب»: دیگر هیچ
+ *     پیام‌رسانی وسط نیست — انتخاب مخاطب = باز شدن برنامهٔ پیامک گوشی با
+ *     «شمارهٔ همان مخاطب در گیرنده» و «عنوان + لینک در متن»؛ کاربر فقط
+ *     دکمهٔ ارسال را می‌زند.
  */
 
 import { useMemo, useState } from 'react';
@@ -25,26 +31,35 @@ import type { PhoneContact } from '@/lib/mock/api';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
-/** props دکمهٔ «ارسال به مخاطبین» (۲۸-۱۲ — لینک/متن قابل‌گذاشتنی) */
+/** props دکمهٔ «ارسال به مخاطبین» — لینک/متن قابل‌گذاشتنی */
 export interface SendToContactsProps {
   /** لینک قابل‌اشتراک (مثل /c/{id} یا آدرس آگهی) — خالی = صفحهٔ اول (دعوت) */
   shareUrl?: string;
-  /** متن پیام — پیش‌فرض دعوت عمومی؛ با shareUrl متنِ بافت همان صفحه */
+  /** متن پیام — عنوان/کپشن همان صفحه؛ لینک کامل خودکار کنارش می‌نشیند */
   shareText?: string;
   className?: string;
 }
 
-/** لینک دعوت — هم‌شکل SHARE_LINK جعبه‌های اشتراک */
-const INVITE_URL = 'https://imach.ir';
+/** مطلق‌سازی لینک — نسبی‌ها با دامنهٔ جاری کامل می‌شوند */
+function absoluteUrl(url: string): string {
+  if (url.startsWith('http')) return url;
+  if (typeof window !== 'undefined') return `${window.location.origin}${url}`;
+  return `https://imach.ir${url}`;
+}
 
-/** متن پیام به یک مخاطب — با shareUrl لینک همان صفحه می‌آید، بدون آن دعوت عمومی */
+/** متن پیام (۳۰-۱۲): «عنوان + لینک» — لینک همیشه می‌رود؛ اگر متنِ رسیده
+ *  خودش از قبل لینک را دارد (مثل «کاتالوگ من»)، دیگر دوباره اضافه نمی‌شود.
+ *  بدون عنوان، دعوت عمومی با لینک. لینکِ بدون متن هم متنِ معرفی آیمچ می‌گیرد. */
 function shareMessage(shareUrl?: string, shareText?: string): string {
-  if (shareText) return shareText;
-  if (shareUrl) {
-    const url = shareUrl.startsWith('http') ? shareUrl : `https://imach.ir${shareUrl}`;
-    return `سلام، این را در آیمچ ببین — بازار خرید و فروش عمده: ${url}`;
+  const link = shareUrl ? absoluteUrl(shareUrl) : 'https://imach.ir';
+  if (shareText) {
+    if (shareText.includes(link) || (shareUrl && shareText.includes(shareUrl))) return shareText;
+    return `${shareText}\n${link}`;
   }
-  return `سلام، شما را به آیمچ دعوت می‌کنم — بازار خرید و فروش عمده. عضو شوید: ${INVITE_URL}`;
+  if (shareUrl) {
+    return `سلام، این را در آیمچ ببین — بازار خرید و فروش عمده: ${link}`;
+  }
+  return `سلام، شما را به آیمچ دعوت می‌کنم — بازار خرید و فروش عمده. عضو شوید: ${link}`;
 }
 
 /** شکل خروجی Contact Picker مرورگر */
@@ -80,29 +95,11 @@ function smsInviteHref(phone: string, msg: string): string {
   return isIOS ? `sms:${phone}&body=${body}` : `sms:${phone}?body=${body}`;
 }
 
-/** نمایش یک مخاطب — عضو: دکمهٔ «ارسال» (هم‌پیام/کپی لینک)؛ غیرعضو: پیامک دعوت.
- *  (۲۸-۱۲ خواستهٔ مالک) عضو آیمچ هم حالا اقدام دارد: کلیک «ارسال» متن+لینکِ
- *  همین صفحه را با navigator.share (تلگرام/واتس‌اپ/… خود گوشی) می‌فرستد و
- *  اگر پشتیبانی نشد لینک را کپی می‌کند — مخاطب عضو راحت‌تر از همه می‌رسد. */
+/** نمایش یک مخاطب (۳۰-۱۲) — یک اقدام واحد: «ارسال پیامک» = برنامهٔ پیامک
+ *  گوشی با شمارهٔ مخاطب در گیرنده و «عنوان + لینک» در متن؛ کاربر فقط دکمهٔ
+ *  ارسال را می‌زند. عضو بودن فقط برچسب است. */
 function ContactRow({ c, msg }: { c: PhoneContact; msg: string }) {
-  const { toast } = useToast();
   const title = c.name?.trim() || c.phone;
-  const sendToMember = async () => {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({ text: msg });
-        return;
-      } catch {
-        return; // کاربر بست
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(msg);
-      toast({ description: 'پیام کپی شد؛ در چت خود بچسبانید.' });
-    } catch {
-      toast({ description: 'ارسال ممکن نشد.', variant: 'destructive' });
-    }
-  };
   return (
     <li className="flex items-center gap-2.5 px-3 py-2.5">
       <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-sm font-extrabold text-primary">
@@ -113,36 +110,27 @@ function ContactRow({ c, msg }: { c: PhoneContact; msg: string }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-bold">{title}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[13px] font-bold">{title}</span>
+          {c.isMember && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600">
+              <CheckCircle2 size={11} />
+              عضو
+            </span>
+          )}
+        </span>
         <span dir="ltr" className="block truncate text-[11px] text-muted-foreground">
           {c.phone}
         </span>
       </span>
-      {c.isMember ? (
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="hidden items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-600 sm:inline-flex">
-            <CheckCircle2 size={13} />
-            عضو آیمچ
-          </span>
-          <button
-            type="button"
-            onClick={() => void sendToMember()}
-            title="ارسال پیام به این مخاطب"
-            className="flex shrink-0 items-center gap-1 rounded-md border border-input bg-card px-2.5 py-1.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-          >
-            <Send size={12} />
-            ارسال
-          </button>
-        </div>
-      ) : (
-        <a
-          href={smsInviteHref(c.phone, msg)}
-          className="flex shrink-0 items-center gap-1 rounded-md border border-input bg-card px-2.5 py-1.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-        >
-          <Send size={12} />
-          دعوت به آیمچ
-        </a>
-      )}
+      <a
+        href={smsInviteHref(c.phone, msg)}
+        title={`ارسال پیامک با لینک به ${title}`}
+        className="flex shrink-0 items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground transition-colors hover:bg-primary-deep"
+      >
+        <Send size={12} />
+        ارسال پیامک
+      </a>
     </li>
   );
 }
@@ -161,13 +149,20 @@ function ContactsSheet({ open, onClose, msg }: { open: boolean; onClose: () => v
     return items.filter((c) => (c.name ?? '').includes(t) || c.phone.includes(t));
   }, [items, q]);
 
-  /** همگام‌سازی از گوشی — خود کاربر مخاطبین را در پیکر انتخاب می‌کند */
+  /** همگام‌سازی از گوشی — خود کاربر مخاطبین را در پیکر رسمی گوشی انتخاب
+   *  می‌کند؛ هر بار تعداد دلخواه. مرورگر وب دفترچهٔ کامل را نمی‌دهد — این
+   *  محدودیتِ پلتفرم است؛ دکمه همیشه در دسترس است تا لیست رشد کند. */
   const syncFromPhone = async () => {
     const picked = await pickPhoneContacts();
     if (!picked || picked.length === 0) return;
     try {
       const r = await importContacts.mutateAsync(picked);
-      toast({ description: r.imported > 0 ? `${r.imported.toLocaleString('fa-IR')} مخاطب جدید اضافه شد.` : 'مخاطبین شما به‌روز است.' });
+      toast({
+        description:
+          r.imported > 0
+            ? `${r.imported.toLocaleString('fa-IR')} مخاطب جدید اضافه شد.`
+            : 'مخاطبین شما به‌روز است.',
+      });
     } catch (err) {
       toast({ description: err instanceof Error ? err.message : 'درون‌ریزی مخاطبین ناموفق بود.', variant: 'destructive' });
     }
@@ -175,7 +170,7 @@ function ContactsSheet({ open, onClose, msg }: { open: boolean; onClose: () => v
 
   return (
     <BottomSheet open={open} onClose={onClose} title="ارسال به مخاطبین">
-      {/* جستجو + همگام‌سازی */}
+      {/* جستجو + همگام‌سازی — دکمهٔ همگام‌سازی با متن، همیشه در دید (۳۰-۱۲) */}
       <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2.5">
         <div className="relative min-w-0 flex-1">
           <Search size={14} className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -188,15 +183,16 @@ function ContactsSheet({ open, onClose, msg }: { open: boolean; onClose: () => v
         </div>
         {pickerSupported() && (
           <Button
-            size="icon"
+            size="sm"
             variant="outline"
-            className="size-9 shrink-0 rounded-md"
-            aria-label="همگام‌سازی از مخاطبین گوشی"
-            title="همگام‌سازی از مخاطبین گوشی"
+            className="h-9 shrink-0 rounded-md gap-1 px-2.5 text-[11px] font-bold"
             disabled={importContacts.isPending}
             onClick={() => void syncFromPhone()}
+            aria-label="افزودن مخاطب از دفترچهٔ گوشی"
+            title="مخاطبین بیشتر از دفترچهٔ گوشی انتخاب و اضافه کنید"
           >
-            <RefreshCw size={14} className={cn(importContacts.isPending && 'animate-spin')} />
+            <RefreshCw size={13} className={cn(importContacts.isPending && 'animate-spin')} />
+            افزودن از گوشی
           </Button>
         )}
       </div>
@@ -215,7 +211,7 @@ function ContactsSheet({ open, onClose, msg }: { open: boolean; onClose: () => v
             {pickerSupported() ? (
               <>
                 <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                  مخاطبین گوشی‌تان را یک‌بار در آیمچ لود کنید.
+                  مخاطبین گوشی‌تان را یک‌بار در آیمچ لود کنید — در پیکر رسمی گوشی هر تعداد که بخواهید انتخاب کنید.
                 </p>
                 <Button size="sm" className="mt-3 rounded-md" disabled={importContacts.isPending} onClick={() => void syncFromPhone()}>
                   {importContacts.isPending ? <RefreshCw size={14} className="animate-spin" /> : <Users size={14} />}
@@ -239,11 +235,19 @@ function ContactsSheet({ open, onClose, msg }: { open: boolean; onClose: () => v
         )}
       </div>
 
-      {/* تعداد — تنها متن پانویس */}
+      {/* پانویس — تعداد + نکتهٔ پلتفرم */}
       {items.length > 0 && (
-        <p className="shrink-0 border-t border-border/70 px-3 py-2 text-center text-[11px] text-muted-foreground">
-          {visible.length.toLocaleString('fa-IR')} مخاطب
-        </p>
+        <div className="shrink-0 border-t border-border/70 px-3 py-2">
+          <p className="text-center text-[11px] text-muted-foreground">
+            {visible.length.toLocaleString('fa-IR')} مخاطب
+            {pickerSupported() && (
+              <>
+                {' — '}
+                برای مخاطب بیشتر، «افزودن از گوشی» را بزنید.
+              </>
+            )}
+          </p>
+        </div>
       )}
     </BottomSheet>
   );

@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   AlertTriangle,
+  BellRing,
   BookmarkCheck,
   Copy,
   ExternalLink,
@@ -26,6 +27,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CatalogSettingsDialog } from '@/components/panel/catalog/catalog-settings-dialog';
+import { ReportActorsDialog, StatCardButton } from '@/components/panel/catalog/report-actors';
 import { SendToContactsButton } from '@/components/shared/send-to-contacts';
 import { SellerInquiriesTab } from '@/components/catalog/seller-inquiries-tab';
 import { CustomersTab } from '@/components/catalog/customers-tab';
@@ -97,7 +99,12 @@ export default function MyCatalogPage() {
       </div>
 
       {/* بدنهٔ تب */}
-      {tab === 'overview' && <OverviewTab onOpenSettings={() => setSettingsOpen(true)} />}
+      {tab === 'overview' && (
+        <OverviewTab
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenInquiries={() => setTab('inquiries')}
+        />
+      )}
       {tab === 'inquiries' && <SellerInquiriesTab />}
       {tab === 'customers' && <CustomersTab />}
 
@@ -136,12 +143,20 @@ function ViewCatalogLink() {
   );
 }
 
-/** نمای کلی — لینک اشتراک + آمار + نمودار روزانه + پربازدیدها */
-function OverviewTab({ onOpenSettings }: { onOpenSettings: () => void }) {
+/** نمای کلی — لینک اشتراک + آمار (کلیک‌پذیر → فاعلان) + نمودار روزانه + پربازدیدها */
+function OverviewTab({
+  onOpenSettings,
+  onOpenInquiries,
+}: {
+  onOpenSettings: () => void;
+  onOpenInquiries: () => void;
+}) {
   const { data, isLoading } = useCatalogStats();
   const { user } = useAuth();
   const { data: settings } = useMyCatalogSettings(!!user);
   const { toast } = useToast();
+  // (۳۰-۱۲ خواستهٔ مالک) مودال فاعلان — بازدید/ذخیره روی کارت‌های آمار
+  const [actorsKind, setActorsKind] = useState<null | 'viewers' | 'savers'>(null);
 
   // آدرس عمومی کاتالوگ — آدرس سفارشی (اگر کاربر تعیین کرده) وگرنه userName؛
   // اشتراک‌گذاری و «مشاهده کاتالوگ» همه از همین آدرس واحد می‌روند
@@ -237,6 +252,27 @@ function OverviewTab({ onOpenSettings }: { onOpenSettings: () => void }) {
             </Button>
           </div>
         )}
+        {/* (۳۰-۱۲ خواستهٔ مالک) بج استعلام جدید — در جعبهٔ لینک کاتالوگ، قرمز و
+            جلب‌توجه‌کننده؛ با پاسخ/تعیین‌تکلیف برداشته می‌شود (newCount از سرور) */}
+        {stats && stats.inquiries.newCount > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2.5">
+            <p className="flex min-w-0 items-start gap-1.5 text-[11px] font-bold leading-5 text-primary">
+              <BellRing size={14} className="mt-0.5 shrink-0" />
+              <span>
+                {toFa(stats.inquiries.newCount)} استعلام قیمت جدید برای کاتالوگ‌تان آمده و هنوز پاسخ
+                نداده‌اید — خریدار منتظر است.
+              </span>
+            </p>
+            <Button
+              size="sm"
+              className="h-8 shrink-0 rounded-md font-bold"
+              onClick={onOpenInquiries}
+            >
+              <FileQuestion size={13} />
+              رسیدگی به استعلام‌ها
+            </Button>
+          </div>
+        )}
         <div className="mt-3 flex gap-2">
           <input
             readOnly
@@ -321,7 +357,9 @@ function OverviewTab({ onOpenSettings }: { onOpenSettings: () => void }) {
         </div>
       </div>
 
-      {/* کارت‌های آمار */}
+      {/* کارت‌های آمار — (۳۰-۱۲ خواستهٔ مالک) فقط تعداد کافی نیست؛ کارت‌ها
+          کلیک‌پذیرند و فاعلان را با نام/تاریخ/تماس/چت لیست می‌کنند. بدون
+          بستهٔ فعال، مودال آپ‌سل بسته‌ها را نشان می‌دهد. */}
       {isLoading || !stats ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
@@ -330,17 +368,43 @@ function OverviewTab({ onOpenSettings }: { onOpenSettings: () => void }) {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard icon={Eye} label="بازدید ۳۰ روز اخیر" value={toFa(stats.views.total30)} hint={`${toFa(stats.views.unique30)} بازدیدکنندهٔ یکتا`} />
-          <StatCard icon={BookmarkCheck} label="ذخیره‌کنندگان کاتالوگ" value={toFa(stats.savers)} hint="کاتالوگ شما را ذخیره کرده‌اند" />
-          <StatCard
+          <StatCardButton
+            icon={Eye}
+            label="بازدید ۳۰ روز اخیر"
+            value={toFa(stats.views.total30)}
+            hint="مشاهدهٔ بازدیدکنندگان"
+            onClick={() => setActorsKind('viewers')}
+          />
+          <StatCardButton
+            icon={BookmarkCheck}
+            label="ذخیره‌کنندگان کاتالوگ"
+            value={toFa(stats.savers)}
+            hint="مشاهدهٔ ذخیره‌کنندگان"
+            onClick={() => setActorsKind('savers')}
+          />
+          <StatCardButton
             icon={FileQuestion}
             label="استعلام‌های دریافتی"
             value={toFa(stats.inquiries.total)}
-            hint={stats.inquiries.newCount > 0 ? `${toFa(stats.inquiries.newCount)} پاسخ‌داده‌نشده` : 'همه پاسخ داده شده'}
+            hint={
+              stats.inquiries.newCount > 0
+                ? `${toFa(stats.inquiries.newCount)} پاسخ‌داده‌نشده — رسیدگی`
+                : 'همه پاسخ داده شده — مشاهده'
+            }
             highlight={stats.inquiries.newCount > 0}
+            onClick={onOpenInquiries}
           />
           <StatCard icon={TrendingUp} label="کالاهای فعال" value={toFa(stats.productCount)} hint="آگهی تأییدشده در کاتالوگ" />
         </div>
+      )}
+
+      {/* مودال فاعلان — بازدید/ذخیره (۳۰-۱۲) */}
+      {actorsKind && (
+        <ReportActorsDialog
+          kind={actorsKind}
+          open={actorsKind !== null}
+          onOpenChange={(o) => !o && setActorsKind(null)}
+        />
       )}
 
       {/* نمودار بازدید روزانه + پربازدیدها */}

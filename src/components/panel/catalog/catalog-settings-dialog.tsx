@@ -49,6 +49,7 @@ import {
 } from '@/components/ui/dialog';
 import { useAuth } from '@/lib/mock/auth';
 import { useCatalogSavers, useMyCatalogSettings, useUpdateCatalogSettings } from '@/lib/mock/hooks';
+import { useQueryClient } from '@tanstack/react-query';
 import { resolveCatalogPublicId } from '@/lib/mock/api';
 import { uploadImageWithProgress } from '@/lib/api/client';
 import { isLikelyImageFile, optimizeImage } from '@/lib/image-optimize';
@@ -71,6 +72,7 @@ export interface CatalogSettingsDialogProps {
 export function CatalogSettingsDialog({ open, onOpenChange }: CatalogSettingsDialogProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const userName = user?.userName ?? '';
   // تنظیمات فعلی — فقط وقتی دیالوگ باز است واکشی می‌شود. بک‌اند بدون
@@ -214,14 +216,25 @@ export function CatalogSettingsDialog({ open, onOpenChange }: CatalogSettingsDia
   const save = async () => {
     if (!canSave) return;
     try {
-      await updateSettings.mutateAsync({
+      const saved = await updateSettings.mutateAsync({
         catalogId: idDraft,
         brandName: nameDraft.trim(),
         brandIcon: iconDraft,
         ...(logoDraft !== (settings?.brandLogo ?? null) ? { brandLogo: logoDraft } : {}),
         ...(callsDraft !== (settings.allowCalls !== false) ? { allowCalls: callsDraft } : {}),
       });
-      toast({ description: 'تنظیمات کاتالوگ ذخیره شد.' });
+      // (۳۰-۱۲ باگ‌فیکس خواستهٔ مالک) «به محض تغییر اسلاگ مودال باید بسته
+      // بشه و لینک‌ها به لینک جدید تغییر پیدا کنه» — ذخیرهٔ موفق = بستن
+      // مودال + تازه‌سازی کش تنظیمات؛ نمای کلی (لینک اشتراک، کپی، مشاهده)
+      // همه از همان کش می‌خوانند و بلافاصله آدرس جدید را نشان می‌دهند
+      await queryClient.invalidateQueries({ queryKey: ['my-catalog-settings'] });
+      toast({
+        description:
+          saved?.catalogId && saved.catalogId !== currentCatalogId
+            ? 'آدرس کاتالوگ تغییر کرد؛ لینک جدید اعمال شد.'
+            : 'تنظیمات کاتالوگ ذخیره شد.',
+      });
+      onOpenChange(false);
     } catch (e) {
       // پیام خود بک‌اند (تکراری/ولیدیشن) یا پیام پیش‌فرض
       toast({

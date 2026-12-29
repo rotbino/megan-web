@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Providers } from "./providers";
 import { Toaster } from "@/components/ui/toaster";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
@@ -7,6 +8,7 @@ import { PresenceProvider } from "@/components/shared/presence-provider";
 import { PageViewPing } from "@/components/shared/page-view-ping";
 import { GoogleTagManager } from "@/components/shared/google-tag-manager";
 import { SiteChatWidget } from "@/components/shared/site-chat-widget";
+import { BootSplashHider } from "@/components/shared/boot-splash";
 import { BaseDataProvider } from "@/lib/base-data";
 import { getCategoryTreeSSR, getProvincesSSR, slimCategoryTreeForSeed } from "@/lib/mock/api";
 import { imageSourceMode } from "@/lib/image-host";
@@ -67,7 +69,7 @@ export const viewport: Viewport = {
 /**
  * سرویس‌ورکر (اعلان‌ها و PWA) — فقط در پروداکشن ثبت می‌شود.
  * در dev: خودترمیمی — SWهای به‌جامانده از اجرای قبلیِ پروداکشن (next start)
- * و همه‌ی کش‌هایشان را پاک می‌کند؛ وگرنه SW قدیمی چیپ‌های کهنه سرو می‌کند و
+ * و همهٔ کش‌هایشان را پاک می‌کند؛ وگرنه SW قدیمی چیپ‌های کهنه سرو می‌کند و
  * خطای «module factory is not available» می‌گیرد.
  */
 function ServiceWorkerRegister() {
@@ -91,24 +93,87 @@ function ServiceWorkerRegister() {
   );
 }
 
-export default async function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
-  // داده‌های پایه (درخت دسته + استان‌ها) — یک fetch سرورِ کش‌شده برای کل اپ.
-  // به کلاینت seed می‌شوند تا هیدریشن با HTML سرور یکسان باشد (رفع React #418
-  // و CLS ۰.۴ ناشی از بازتولید کل درخت) و مگامنو/سایدبار از اول پُر رندر شوند.
-  // در صفحات ایستا با revalidate صفحه در build پخته می‌شود؛ در خطا undefined → fetch کلاینت.
-  // (۲۸-۱۲ برندبوک v8) رنگ برند ثابت «قرمز دیواری» در کد است — دیگر از
-  // سرور (SiteSetting.brandTheme) نمی‌آید و fetch حذف شد.
-  // (۲۸-۱۲) درخت به‌صورت «لاغر» seed می‌شود (~۴۰٪ کوچکتر): فیلدهای
-  // example/score/parentId/min/key فقط UI عمومی را سنگین می‌کردند؛
-  // سرور و کلاینت هر دو همین نسخه را می‌بینند → هیدریشن همچنان یکسان.
+/**
+ * (۳۰-۱۲ خواستهٔ مالک) اسپلش شروع سایت — «موقعی که سایت هنوز بالا نیامده
+ * لوگوی کامل آیمچ را نشان بده». به‌جای صفحهٔ سفید، لوگوی کامل + نوار
+ * بارگذاری ظریف وسط صفحه است. همهٔ استایل inline است تا حتی پیش از لود
+ * CSS هم درست دیده شود؛ استایل `var(--background)` تم روشن/تیرهٔ
+ * theme-boot را به ارث می‌برد. SSR رندر می‌شود و BootSplashHider پس از
+ * هیدریشن حذفش می‌کند؛ تایمر پشتیبان اگر هیدریشن نشد محو‌ش می‌کند تا
+ * محتوای SSR هرگز زیرش گروگان نماند.
+ */
+const BOOT_SPLASH = (
+  <div
+    id="imach-boot"
+    aria-hidden="true"
+    style={{
+      position: "fixed",
+      inset: "0",
+      zIndex: 2147483000,
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "14px",
+      background: "var(--background, #ffffff)",
+      transition: "opacity .2s ease",
+    }}
+  >
+    <style
+      dangerouslySetInnerHTML={{
+        __html: `#imach-boot .imach-boot-bar{width:132px;height:4px;border-radius:999px;background:rgba(195,46,46,.12);overflow:hidden;position:relative}#imach-boot .imach-boot-bar::after{content:'';position:absolute;top:0;bottom:0;width:42%;border-radius:999px;background:var(--primary,#c32e2e);animation:imach-boot-slide 1.1s ease-in-out infinite}@keyframes imach-boot-slide{0%{transform:translateX(-160%)}100%{transform:translateX(240%)}}`,
+      }}
+    />
+    <img
+      src="/logo2.svg"
+      alt=""
+      width={143}
+      height={56}
+      style={{ height: 56, width: "auto", display: "block" }}
+    />
+    <span className="imach-boot-bar" />
+  </div>
+);
+
+/** تایمر پشتیبان حذف اسپلش — اگر هیدریشن JS به هر دلیل انجام نشد (خطا/شکست
+ *  باندل)، اسپلش بعد از ~۹ ثانیه به‌هرحال مخفی می‌شود و محتوای SSR دیده می‌شود */
+const BOOT_SPLASH_FALLBACK = (
+  <script
+    id="boot-splash-fallback"
+    dangerouslySetInnerHTML={{
+      __html: `setTimeout(function(){var e=document.getElementById('imach-boot');if(e){e.style.display='none'}},9000)`,
+    }}
+  />
+);
+
+/**
+ * دادهٔ پایهٔ کلاینت (درخت دسته + استان‌ها) — (۳۰-۱۲) به داخل مرز Suspense
+ * منتقل شد: تا resolve شدن این فچ‌های layout، شلِ صفحه (همراه اسپلش) فوراً
+ * flush می‌شود و «صفحهٔ سفید تا رسیدن درخت» دیگر وجود ندارد. کش‌ها همان
+ * قبلی‌اند (revalidate ۳۶۰۰) پس در حالت گرم هزینه‌اش تقریباً صفر است.
+ */
+async function BaseData({ children }: { children: React.ReactNode }) {
   const [tree, provinces] = await Promise.all([
     getCategoryTreeSSR(3600),
     getProvincesSSR(3600),
   ]);
   const treeSeed = tree ? slimCategoryTreeForSeed(tree) : undefined;
+  return (
+    <BaseDataProvider tree={treeSeed} provinces={provinces ?? undefined}>
+      <div className="flex min-h-screen flex-col">{children}</div>
+      <MobileBottomNav />
+      {/* (۲۴-۱۲) چت عمومی سایت — (۳۰-۱۲ خواستهٔ مالک) فقط صفحهٔ اول؛
+          صفحهٔ کاتالوگ آیکون خودش را دارد که به چت فروشنده وصل است */}
+      <SiteChatWidget />
+      <PresenceProvider />
+      <PageViewPing />
+    </BaseDataProvider>
+  );
+}
 
+export default async function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   // (۲۹-۱۲) مود سوییچ تصاویر (arvan/local) برای سمت کلاینت — چون
   // IMAGE_SOURCE فقط سمت سرورِ runtime خوانده می‌شود (سوییچ = .env + ری‌استارت،
   // بدون rebuild)، مقدارش با همین اسکریپت به HTML تزریق می‌شود تا رزالور
@@ -128,21 +193,20 @@ export default async function RootLayout({
           id="image-source-boot"
           dangerouslySetInnerHTML={{ __html: `window.__IMACH_IMAGE_SOURCE__=${JSON.stringify(imgMode)};` }}
         />
+        {/* (۳۰-۱۲) اسپلش شروع + تایمر پشتیبان — اولین چیزی که دیده می‌شود */}
+        {BOOT_SPLASH}
+        {BOOT_SPLASH_FALLBACK}
         {/* Google Tag Manager (GTM-TRT5W3J3) — یک‌جا برای همهٔ صفحات */}
         <GoogleTagManager />
         <Providers>
-          <BaseDataProvider tree={treeSeed} provinces={provinces ?? undefined}>
-            <div className="flex min-h-screen flex-col">{children}</div>
-            <MobileBottomNav />
-            {/* (۲۴-۱۲) چت عمومی سایت — ویجت شناور صفحات عمومی؛ خودش مسیرهای
-                خصوصی (پنل/محصول/ادمین/چت) را تشخیص می‌دهد و مخفی می‌شود */}
-            <SiteChatWidget />
-            {/* کد رفرال بازاریاب از لینک دعوت (?ref=) — کوکی ۹۰ روزه */}
-            <ReferralCapture />
-            <PresenceProvider />
-            <PageViewPing />
-            <Toaster />
-          </BaseDataProvider>
+          <Suspense fallback={null}>
+            <BaseData>{children}</BaseData>
+          </Suspense>
+          {/* (۳۰-۱۲) حذف اسپلش بعد از هیدریشن — کنار بقیهٔ افکت‌های سراسری */}
+          <BootSplashHider />
+          {/* کد رفرال بازاریاب از لینک دعوت (?ref=) — کوکی ۹۰ روزه */}
+          <ReferralCapture />
+          <Toaster />
         </Providers>
         <ServiceWorkerRegister />
       </body>

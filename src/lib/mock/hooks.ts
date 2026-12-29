@@ -1380,6 +1380,17 @@ export function useCatalogStats(enabled = true) {
   });
 }
 
+/** فاعلان گزارش کاتالوگ من (۳۰-۱۲) — بازدید/ذخیره با نام و تاریخ؛ فقط با
+ *  بستهٔ فعال (locked=true → فرانت آپ‌سل بسته‌ها را نشان می‌دهد) */
+export function useMyCatalogActors(enabled = true) {
+  return useQuery({
+    queryKey: ['my-catalog-actors'],
+    queryFn: api.getMyCatalogActors,
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
 /* ─── دفتر مشتریان (۲۸-۱۲) ─────────────────────────────────────────────────── */
 
 /** دفتر مشتریان من + سوابق تعامل */

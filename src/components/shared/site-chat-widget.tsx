@@ -31,16 +31,11 @@ import {
 
 const POLL_MS = 4_000;
 
-/** مسیرهایی که ویجت چت نباید باشد (خواستهٔ مالک): صفحه‌های خصوصی کاربر و پنل‌ها */
-const HIDDEN_PREFIXES = [
-  '/panel',
-  '/admin',
-  '/data-import',
-  '/site-chat',
-  '/payment',
-  '/register',
-  '/invite-login',
-];
+/** (۳۰-۱۲ خواستهٔ مالک) ویجت چت پشتیبانی فقط در صفحهٔ اول سایت رندر می‌شود —
+ *  «کلا برش دار و یا فقط در صفحه اول» → گزینهٔ دوم: کانال پشتیبانی زنده می‌ماند
+ *  ولی در بقیهٔ صفحات (بازار/کاتالوگ/جزئیات و…) دیگر مزاحم نیست. مسیرهای
+ *  خصوصی که قبلاً حذف می‌شدند حالا خودبه‌خود پوشش داده می‌شوند. */
+const HOME_PATH = '/';
 
 export function SiteChatWidget({ hidden = false }: { hidden?: boolean }) {
   const router = useRouter();
@@ -121,11 +116,9 @@ export function SiteChatWidget({ hidden = false }: { hidden?: boolean }) {
   }, [messages, open]);
 
   if (hidden || enabled === false) return null;
-  // مسیر خصوصی → ویجت نیست؛ صفحهٔ محصول هم خواستهٔ مالک ویجت نمی‌خواهد
-  // (چت محصول خودش هست — عکس‌ها/تماس)
-  if (pathname && (HIDDEN_PREFIXES.some((p) => pathname.startsWith(p)) || pathname.startsWith('/product-view'))) {
-    return null;
-  }
+  // (۳۰-۱۲) فقط صفحهٔ اول — بقیهٔ صفحات بی‌ویجت؛ صفحهٔ کاتالوگ آیکون شناور
+  // خودش را دارد که مستقیم به چت «فروشنده» وصل است (CatalogFloatingChat)
+  if (pathname !== HOME_PATH) return null;
 
   const send = () => {
     const t = text.trim();

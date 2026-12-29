@@ -22,6 +22,7 @@ import { RatingStars } from '@/components/shared/rating-stars';
 import { CatalogSaversBox } from '@/components/products/catalog-savers';
 import { CatalogViewPing } from '@/components/shared/catalog-view-ping';
 import { CatalogProducts } from '@/components/catalog/catalog-products';
+import { CatalogContactFooter, CatalogFloatingChat } from '@/components/products/catalog-contact';
 import { apiBase } from '@/lib/api/client';
 import { stockFa, toFa } from '@/lib/format';
 import { fallbackBusinessDesc } from '@/lib/seller-text';
@@ -248,16 +249,30 @@ export default async function CatalogPage({ params }: Props) {
         {/* ─── نوار زبانه‌های بخش‌ها (خواستهٔ مالک ۱۱-۱۱ — «تب‌ویوی واقعی»):
             سفید، سایه‌دار و تمام‌عرض؛ به زیر هدر چسبیده و با اسکرول سر جایش
             می‌ماند — زبانهٔ بخش جاری باز است و نظرات همیشه یک کلیک دور ─── */}
+        {/* (۳۰-۱۲ خواستهٔ مالک) «محصولات» اول — مهم‌ترین چیز کاتالوگ است و
+            فروشنده باید قبل از هر چیز محصولات را ببیند؛ «درباره فروشنده»
+            بعدش می‌آید */}
         <ProfileScrollNav
           productCount={user.productCount ?? products.length}
           hasGallery={gallery.length > 0 || certificates.length > 0}
           className="mt-4 lg:mt-5"
+          activeDefault="products"
         />
 
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 pt-6 pb-12 lg:grid-cols-[1fr_320px] lg:px-6">
           {/* ستون اصلی */}
           <div className="min-w-0 space-y-8">
-            {/* درباره فروشنده */}
+            {/* محصولات — (۳۰-۱۲ خواستهٔ مالک) «در کاتالوگ مهم‌ترین چیز نمایش
+                محصولات است؛ پس قبل از هر چیز فروشنده باید محصولات را ببیند» —
+                از ۲۸-۱۲: جستجو/سورت/گروه + سبد استعلام چندکالایی (کاتالوگ حرفه‌ای) */}
+            <section id="products" aria-labelledby="products-title" className="scroll-mt-[120px]">
+              <h2 id="products-title" className="mb-3 text-base font-extrabold">
+                محصولات ({toFa(user.productCount ?? products.length)})
+              </h2>
+              <CatalogProducts sellerUserName={user.userName} products={products} />
+            </section>
+
+            {/* درباره فروشنده — بعد از محصولات (۳۰-۱۲) */}
             <section id="about" aria-labelledby="about-title" className="scroll-mt-[120px]">
               <h2 id="about-title" className="mb-3 text-base font-extrabold">درباره فروشنده</h2>
               <div className="space-y-3">
@@ -340,15 +355,6 @@ export default async function CatalogPage({ params }: Props) {
               </div>
             </section>
 
-            {/* محصولات — مهم‌ترین بخش کاتالوگ (خواستهٔ مالک ۱۰-۱۱ دور ۵)؛
-                از ۲۸-۱۲: جستجو/سورت/گروه + سبد استعلام چندکالایی (کاتالوگ حرفه‌ای) */}
-            <section id="products" aria-labelledby="products-title" className="scroll-mt-[120px]">
-              <h2 id="products-title" className="mb-3 text-base font-extrabold">
-                محصولات ({toFa(user.productCount ?? products.length)})
-              </h2>
-              <CatalogProducts sellerUserName={user.userName} products={products} />
-            </section>
-
             {/* نظرات کاربران — بلافاصله بعد از محصولات (خواستهٔ مالک ۱۱-۱۱):
                 نظرات برای خریدار از گواهی‌نامه‌ها مهم‌تر است و نباید زیر
                 اسکرول قایم شود */}
@@ -427,10 +433,33 @@ export default async function CatalogPage({ params }: Props) {
           </aside>
         </div>
       </main>
+
+      {/* ─── (۳۰-۱۲ خواستهٔ مالک — استقلال کاتالوگ) ───
+          نوار فیکس موبایل: تماس + گفتگو + «پروفایل آیمچ» — ناوبری/فوتر
+          آیمچ در این صفحه نیستند و تنها پلِ کاتالوگ به آیمچ همین دکمهٔ
+          پروفایل تجاری فروشنده است */}
+      <CatalogContactFooter
+        userName={user.userName}
+        userId={user.id}
+        name={sellerName}
+        avatarUrl={user.avatarUrl}
+        callEnabled={callEnabled}
+      />
+      {/* جای نوار فیکس موبایل تا محتوا زیرش نماند (دسکتاپ فیکس ندارد) */}
+      <div className="hidden h-[72px] nav-mobile:block" aria-hidden />
+      {/* آیکون شناور چت — به‌جای ویجت پشتیبانی آیمچ، گفتگو با همین فروشنده */}
+      <CatalogFloatingChat
+        userName={user.userName}
+        userId={user.id}
+        name={sellerName}
+        avatarUrl={user.avatarUrl}
+        callEnabled={callEnabled}
+      />
+
       {/* ─── امضای iMach (خواسته مالک ۱۰-۱۱ + بازنگری) — تنها اثر آیمچ در
-          صفحهٔ کاتالوگ کاربر: فوتر بزرگ آیمچ حذف شد و فقط «ساخته شده با
-          آیمچ» ماند که به صفحهٔ آیمچ لینک می‌شود (جذب کاربر جدید) ─── */}
-      <footer className="border-t bg-card/60 py-8 text-center">
+          صفحهٔ کاتالوگ کاربر؛ (۳۰-۱۲) در موبایل حذف شد تا کاتالوگ کاملاً
+          سند مستقل فروشنده دیده شود؛ در دسکتاپ ماند (جذب کاربر جدید) ─── */}
+      <footer className="hidden border-t bg-card/60 py-8 text-center lg:block">
         <Link
           href="/"
           className="group inline-flex flex-col items-center gap-1.5"

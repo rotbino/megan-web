@@ -16,8 +16,7 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
-import { Header } from '@/components/layout/header';
-import { Footer } from '@/components/layout/footer';
+import { ProductHeader } from '@/components/products/product-header';
 import { JsonLd } from '@/components/shared/json-ld';
 import { ProductPrice } from '@/components/shared/product-price';
 import { PhoneReveal } from '@/components/shared/phone-reveal';
@@ -319,7 +318,9 @@ export default async function ProductViewPage({ params }: Props) {
 
   return (
     <>
-      <Header backButton />
+      {/* (۳۰-۱۲ خواستهٔ مالک) هدر اختصاصی صفحهٔ آگهی — عنوان + اشتراک‌گذاری؛
+          بدون باکس سرچ هدر آیمچ (این صفحه سند آگهی است، نه صفحهٔ بازار) */}
+      <ProductHeader title={`فروش عمده ${product.productName}`} url={productUrl} />
       {/* بازدید واقعی فقط برای آگهیِ فعال/در دسترس شمرده می‌شود (سمت بک‌اند
           هم گارد دارد — اینجا فقط درخواست اضافه را هم نمی‌زنیم) */}
       {!isHidden && <ProductViewPing productId={product.id} />}
@@ -547,15 +548,15 @@ export default async function ProductViewPage({ params }: Props) {
                 </div>
               </div>
               <Separator className="my-4" />
-              {/* تماس + چت — فقط آگهیِ فعال؛ آگهیِ پنهان تماس نمی‌گیرد
-                  (فروشنده خودش آن را کنار گذاشته — بنر توضیحِ بالای صفحه) */}
+              {/* (۳۰-۱۲ خواستهٔ مالک) تماس/گفتگو فقط دسکتاپ (≥۹۹۲px هم‌قدم با
+                  مخفی‌شدن نوار موبایل — نه lg تا شکاف ۹۹۲–۱۰۲۴ دکمه‌بدون نماند) —
+                  در موبایل نوار فیکس پایین همین اقدامات را دارد */}
               {!isHidden && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="hidden grid-cols-2 gap-2 nav-desktop:grid">
                   <PhoneReveal sellerName={sellerName} productId={product.id}>
                     <Button className="h-11 w-full rounded-md text-sm font-medium">
                       <Phone size={17} />
-                      {/* «تماس» (خواستهٔ مالک ۱۱-۱۱) — موبایل مستقیم تماس می‌گیرد،
-                          دسکتاپ شماره را نشان می‌دهد (منطق PhoneReveal) */}
+                      {/* «تماس» — دسکتاپ شماره را نشان می‌دهد (منطق PhoneReveal) */}
                       تماس
                     </Button>
                   </PhoneReveal>
@@ -566,12 +567,13 @@ export default async function ProductViewPage({ params }: Props) {
                     sellerName={sellerName}
                     productName={product.productName}
                     className="h-11 w-full rounded-md text-sm font-medium"
+                    buttonLabel="گفتگو"
                   />
                 </div>
               )}
-              {/* کاتالوگ کاربر (خواسته مالک ۱۰-۱۱ + بازنگری) — کاتالوگ همان
-                  صفحهٔ پروفایل فروشنده است؛ صفحهٔ جداگانه‌ای وجود ندارد */}
-              <Button asChild variant="outline" className="mt-2 h-11 w-full rounded-md">
+              {/* کاتالوگ کاربر (خواسته مالک ۱۰-۱۱ + بازنگری) — دسکتاپ؛ در
+                  موبایل دکمهٔ «کاتالوگ» در نوار فیکس پایین است */}
+              <Button asChild variant="outline" className="mt-2 hidden h-11 w-full rounded-md nav-desktop:flex">
                 <Link href={`/c/${product.seller.userName}`}>
                   <BookOpen size={16} />
                   کاتالوگ محصولات
@@ -631,7 +633,8 @@ export default async function ProductViewPage({ params }: Props) {
         <div className="h-[74px] nav-desktop:hidden" aria-hidden />
       </main>
 
-      {/* نوار فیکس چت/تماس موبایل — عین پاسکال؛ فقط آگهیِ فعال */}
+      {/* نوار فیکس چت/تماس/کاتالوگ موبایل (۳۰-۱۲ — سه دکمهٔ هم‌اندازه)؛
+          فقط آگهیِ فعال */}
       {!isHidden && (
         <MobileContactBar
           productId={product.id}
@@ -642,7 +645,9 @@ export default async function ProductViewPage({ params }: Props) {
         />
       )}
 
-      <Footer />
+      {/* (۳۰-۱۲ خواستهٔ مالک) فوتر آیمچ از صفحهٔ جزئیات محصول حذف شد — این
+          صفحه جزو صفحات اصلی سایت نیست؛ سند آگهی است و انتهایش را محصولات
+          مشابه/جستجوهای مرتبط می‌گیرد */}
       <JsonLd
         data={{
           '@context': 'https://schema.org',

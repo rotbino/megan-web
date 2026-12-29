@@ -96,8 +96,11 @@ export function MobileBottomNav() {
   const { data: unread } = useUnreadMessagesCount(Boolean(user));
   const unreadCount = unread?.count ?? 0;
 
-  // پنل ادمین پوسته و ناوبری خودش را دارد — نوار پایین اپ عمومی آنجا نیست
-  if (pathname.startsWith('/admin')) return null;
+  // پنل ادمین پوسته و ناوبری خودش را دارد — نوار پایین اپ عمومی آنجا نیست.
+  // (۳۰-۱۲ خواستهٔ مالک) صفحهٔ کاتالوگ فروشنده هم ناوبری آیمچ ندارد —
+  // کاتالوگ باید حس سند مستقل فروشنده را بدهد؛ نوار فیکس مخصوص خودش
+  // (تماس/گفتگو/پروفایل آیمچ) جای این نوار را می‌گیرد.
+  if (pathname.startsWith('/admin') || pathname.startsWith('/c/')) return null;
   const items = !user ? loggedOutItems : user.role === 'buyer' ? buyerItems : sellerItems;
   // فروشندهٔ واردشده → خریدارانِ پنل (با سورت تطابق)؛ لاگین‌نشده → صفحهٔ عمومی
   const resolveHref = (href: string) => (user && user.role !== 'buyer' && href === '/buyers' ? '/panel/buyers' : href);

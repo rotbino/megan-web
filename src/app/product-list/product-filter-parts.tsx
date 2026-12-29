@@ -1402,6 +1402,14 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
             <TrendingUp size={9} /> نردبان
           </span>
         )}
+        {/* (۳۰-۱۲ خواستهٔ مالک) بج «فروشنده ویژه» روی کارت بازار — عین کارت
+            محصول؛ گوشهٔ دیگرِ عکس تا با نردبان تداخل نکند */}
+        {row.is_elevated && (
+          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold text-white ring-1 ring-amber-500/50">
+            <BadgeCheck size={10} />
+            فروشنده ویژه
+          </span>
+        )}
       </div>
 
       {/* ── بدنه — (۲۱-۱۲ خواستهٔ مالک) کارت ساده و مرتب:
@@ -1427,32 +1435,9 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
           )}
         </div>
 
-        {/* (۲۸-۱۱ دور ۵؛ ۲۹-۱۱) بج شرایط معامله — فقط وقتی داده باشد رندر
-            می‌شود تا کارتِ ساده واقعاً ساده بماند */}
-        {(row.seller_type || row.has_analysis || row.shipping || row.commission_sale) && (
-          <p className="flex flex-wrap items-center gap-1">
-            {row.seller_type && (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-foreground/70">
-                {row.seller_type}
-              </span>
-            )}
-            {row.commission_sale && (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-foreground/70">
-                فروش حق‌العمل‌کاری
-              </span>
-            )}
-            {row.has_analysis && (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-foreground/70">
-                گواهی/آنالیز
-              </span>
-            )}
-            {row.shipping && (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-foreground/70">
-                ارسال بار{row.shipping_payer ? ` (هزینه با ${row.shipping_payer})` : ''}
-              </span>
-            )}
-          </p>
-        )}
+        {/* (۳۰-۱۲ خواستهٔ مالک) چیپ‌های شرایط معامله (تولیدکننده/ارسال بار/…)
+            و بقیهٔ ویژگی‌های آگهی از کارت حذف شدند — کارتِ ساده می‌ماند و
+            جزئیات در صفحهٔ آگهی/فیلتر پیشرفته است؛ «ویژگی‌ها را حذف کن» */}
 
         {/* موجودی — پررنگ‌تر (خواستهٔ مالک ۲۱-۱۲: «موجودی درشت‌تر شود») */}
         <p className="flex min-w-0 items-center gap-1.5 text-[11.5px]">

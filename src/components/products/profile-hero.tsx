@@ -17,7 +17,8 @@
  * «سفید روی سفید» می‌شد.
  */
 
-import { BadgeCheck, Crown, MapPin, Phone } from 'lucide-react';
+import { BadgeCheck, Crown, ExternalLink, MapPin, Phone } from 'lucide-react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { PhoneReveal } from '@/components/shared/phone-reveal';
 import { ChatDialog } from '@/components/products/chat-dialog';
@@ -209,15 +210,16 @@ export function ProfileHero({
             </div>
           </div>
 
-          {/* دکمه‌های اقدام — موبایل: گرید دوستونه وسط‌چین (پاسکال)؛ دسکتاپ: انتهای ردیف.
-              تماس خاموش (خواستهٔ مالک ۱۱-۱۱) = فقط «ارسال پیام» تمام‌عرض */}
-          <div className="mx-auto grid w-full max-w-[640px] grid-cols-2 gap-4 pt-1 lg:mx-0 lg:flex lg:w-auto lg:gap-4 lg:pt-0">
+          {/* دکمه‌های اقدام (۳۰-۱۲ خواستهٔ مالک — استقلال کاتالوگ):
+              موبایل: تماس/گفتگو/پروفایل آیمچ در نوار فیکس پایین کاتالوگ‌اند و
+              تکرارِ بدنه حذف شد؛ فقط «ذخیرهٔ کاتالوگ» به‌صورت لیبل ظریف می‌ماند.
+              دسکتاپ: تماس + گفتگو + «پروفایل آیمچ» (پل کاتالوگ به آیمچ —
+              پروفایل تجاری فروشنده) در انتهای ردیف. */}
+          <div className="hidden items-center gap-3 nav-desktop:flex">
             {callEnabled && (
               <PhoneReveal sellerName={name} userName={user.userName}>
-                <Button className="h-11 w-full rounded-lg px-5 text-sm font-bold lg:h-10 lg:w-[142px]">
-                  <Phone size={18} />
-                  {/* «تماس» (خواستهٔ مالک ۱۱-۱۱) — موبایل مستقیم تماس می‌گیرد،
-                      دسکتاپ شماره را نشان می‌دهد (منطق PhoneReveal) */}
+                <Button className="h-10 rounded-lg px-5 text-sm font-bold">
+                  <Phone size={17} />
                   تماس
                 </Button>
               </PhoneReveal>
@@ -227,18 +229,24 @@ export function ProfileHero({
               sellerId={user.id}
               sellerName={name}
               sellerAvatarUrl={user.avatarUrl}
-              buttonLabel="ارسال پیام"
+              buttonLabel="گفتگو"
               buttonVariant="outline"
-              className={cn(
-                'h-11 w-full rounded-lg px-5 text-sm font-bold lg:h-10 lg:w-[142px]',
-                !callEnabled && 'col-span-2',
-              )}
+              className="h-10 rounded-lg px-5 text-sm font-bold"
             />
-            {/* ذخیرهٔ کاتالوگ (خواستهٔ مالک ۱۰-۱۱ دور ۵) — موبایل تمام‌عرض زیر
-                دو دکمه؛ دسکتاپ به قرص روی بنر منتقل شد (variant=banner بالا) */}
+            {/* پل کاتالوگ به آیمچ (۳۰-۱۲) — تنها لینک ساختار کاتالوگ به آیمچ */}
+            <Button asChild variant="outline" className="h-10 rounded-lg px-4 text-[13px] font-bold">
+              <Link href={`/profile/${user.userName}`} title={`پروفایل آیمچ ${name}`}>
+                <ExternalLink size={15} />
+                پروفایل آیمچ
+              </Link>
+            </Button>
+          </div>
+          {/* ذخیرهٔ کاتالوگ — موبایل: لیبل ظریف زیر هویت (۳۰-۱۲)؛ دسکتاپ: قرص
+              روی بنر (variant=banner بالا) */}
+          <div className="hidden nav-mobile:block">
             <CatalogSaveButton
               sellerUserName={user.userName}
-              className="col-span-2 lg:hidden"
+              className="!h-9 !w-auto !px-4 !text-xs"
             />
           </div>
         </div>

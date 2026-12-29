@@ -469,8 +469,11 @@ export function slimCategoryTreeForSeed(nodes: Category[]): Category[] {
     count: n.count,
     icon: n.icon,
     unit: n.unit,
-    // فیلدهای UI پنل (example/min/parentId/score) عمداً نوشته نمی‌شوند —
-    // کلاینت عمومی نمی‌خواندشان؛ پنل‌ها از queryFn خودشان نسخهٔ کامل می‌گیرند
+    // (۳۰-۱۲ باگ‌فیکس خواستهٔ مالک) example برنگشت — پلیس‌هولدر «نوع کالا»
+    // فرم ثبت آگهی/درخواست از همین فیلد می‌آید و با حذفش از seed، مثال
+    // همیشه روی «اکبری» می‌ماند و با انتخاب دسته (مثلا سیب ← «قرمز»)
+    // عوض نمی‌شد. رشتهٔ کوتاه است و بار شبکه‌ای قابل‌چشم‌پوشی.
+    example: n.example,
     children: n.children ? slimCategoryTreeForSeed(n.children) : [],
   }));
 }
@@ -2776,6 +2779,40 @@ export interface CatalogStats {
 /** بازدید/ذخیره/استعلام/پربازدیدهای کاتالوگ — پنل «کاتالوگ من»؛ برای همه */
 export async function getMyCatalogStats(): Promise<CatalogStats> {
   return apiFetch<CatalogStats>('/catalog/getMyStats', {});
+}
+
+// ─── فاعلان گزارش کاتالوگ (۳۰-۱۲ خواستهٔ مالک) ──────────────────────────────
+
+import type { CatalogSaverRow } from '@/lib/types';
+
+/** یک بازدید — کاربر واردشده یا مهمان */
+export interface CatalogViewerRow {
+  /** مهمان = true و user=null — فرانت «مهمان» نشان می‌دهد */
+  guest: boolean;
+  user: {
+    id: string;
+    userName: string;
+    firstName: string;
+    lastName: string;
+    avatarUrl: string | null;
+    cityName: string | null;
+  } | null;
+  /** تاریخ/ساعت بازدید — قالب «YYYY-MM-DD HH:MM:SS» سرور */
+  at: string;
+}
+
+/** خروجی getMyReportActors — فاعلان پشت شمارنده‌های گزارش کاتالوگ */
+export interface CatalogReportActors {
+  /** true = بستهٔ فعال ندارد — فرانت آپ‌سل «کاربران ویژه» نشان می‌دهد */
+  locked: boolean;
+  viewers: CatalogViewerRow[];
+  savers: CatalogSaverRow[];
+}
+
+/** فاعلان گزارش کاتالوگ من — بازدیدکنندگان (با نام/مهمان + تاریخ) و
+ *  ذخیره‌کنندگان؛ سمت بک‌اند فقط برای دارندگان بستهٔ فعال باز است */
+export async function getMyCatalogActors(): Promise<CatalogReportActors> {
+  return apiFetch<CatalogReportActors>('/catalog/getMyReportActors', {});
 }
 
 // ─── دفتر مشتریان (۲۸-۱۲) ─────────────────────────────────────────────────
