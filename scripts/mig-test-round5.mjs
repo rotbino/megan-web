@@ -13,6 +13,11 @@
  *   ۴) تامبنیل باکت قدیمی (remote) → /uploads/migrated/…webp
  *   ۵) توقف دستی وسط کار → checkpoint.user → ادامه از همان کاربر → پایان کامل
  *   ۶) حالت test: گالری از File (نه photos سند) + کیفیت ارسالی
+ *
+ * (دور ۶ — واقع‌گرایی نوع‌ها): User._id/File._id/File.owner_id/Product.user_id
+ *   در مونگوی واقعی ObjectId هستند (Prisma @db.ObjectId) — seed با {$oid} و
+ *   مک «STRICT» (رشته ≠ ObjectId). این دقیقاً باگ پروداکشن را بازسازی می‌کند:
+ *   کوئری رشته‌ایِ owner_id هیچ فایلی نمی‌یافت → فقط آواتارها آپلود می‌شدند.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, appendFileSync } from 'node:fs';
@@ -107,26 +112,26 @@ async function buildScenario() {
 
   const db = {
     users: [
-      { _id: u1, userName: 'u1', avatar_url: `https://imach.ir/uploads/users/${u1}/avatar/a1.jpg` },
-      { _id: u2, userName: 'u2', avatar_url: `https://imach.ir/uploads/users/${u2}/avatars/avatar/av2.jpg` },
-      { _id: U(3), userName: 'u3', avatar_url: null },
-      { _id: u4, userName: 'u4', avatar_url: `/uploads/users/${u4}/avatars/avatar/done.webp` },
+      { _id: { $oid: u1 }, userName: 'u1', avatar_url: `https://imach.ir/uploads/users/${u1}/avatar/a1.jpg` },
+      { _id: { $oid: u2 }, userName: 'u2', avatar_url: `https://imach.ir/uploads/users/${u2}/avatars/avatar/av2.jpg` },
+      { _id: { $oid: U(3) }, userName: 'u3', avatar_url: null },
+      { _id: { $oid: u4 }, userName: 'u4', avatar_url: `/uploads/users/${u4}/avatars/avatar/done.webp` },
     ],
     files: [
-      { _id: F(1), owner_id: u1, related_model: 'Product', related_id: '101', field_key: 'gallery', url: `https://imach.ir/uploads/users/${u1}/products/101/gallery/p1.jpg`, thumb_url: `https://imach.ir/uploads/users/${u1}/products/101/gallery/p1.jpg.thumb.jpg` },
-      { _id: F(2), owner_id: u1, related_model: 'Product', related_id: '102', field_key: 'gallery', url: `https://imach.ir/uploads/users/${u1}/products/102/gallery/p2.jpg`, thumb_url: 'https://product-thumbnails.s3.ir-thr-at1.arvanstorage.ir/products/102/x.jpg' },
-      { _id: F(3), owner_id: u2, related_model: 'Product', related_id: '201', field_key: 'gallery', url: `https://imach.ir/uploads/users/${u2}/products/201/gallery/q1.jpg`, thumb_url: null },
-      { _id: F(4), owner_id: u2, related_model: 'User', related_id: u2, field_key: 'avatar', url: `https://imach.ir/uploads/users/${u2}/avatars/avatar/av2.jpg`, thumb_url: null },
-      { _id: F(5), owner_id: U(99), related_model: 'Product', related_id: '999', field_key: 'gallery', url: 'https://imach.ir/uploads/products/orphan.jpg', thumb_url: null },
-      { _id: F(6), owner_id: u4, related_model: 'User', related_id: u4, field_key: 'avatar', url: `/uploads/users/${u4}/avatars/avatar/done.webp`, thumb_url: null },
-      { _id: F(7), owner_id: u1, related_model: 'Verification', related_id: 'v1', field_key: 'receipt', url: `https://imach.ir/uploads/users/${u1}/verifications/v.pdf`, thumb_url: null },
+      { _id: { $oid: F(1) }, owner_id: { $oid: u1 }, related_model: 'Product', related_id: '101', field_key: 'gallery', url: `https://imach.ir/uploads/users/${u1}/products/101/gallery/p1.jpg`, thumb_url: `https://imach.ir/uploads/users/${u1}/products/101/gallery/p1.jpg.thumb.jpg` },
+      { _id: { $oid: F(2) }, owner_id: { $oid: u1 }, related_model: 'Product', related_id: '102', field_key: 'gallery', url: `https://imach.ir/uploads/users/${u1}/products/102/gallery/p2.jpg`, thumb_url: 'https://product-thumbnails.s3.ir-thr-at1.arvanstorage.ir/products/102/x.jpg' },
+      { _id: { $oid: F(3) }, owner_id: { $oid: u2 }, related_model: 'Product', related_id: '201', field_key: 'gallery', url: `https://imach.ir/uploads/users/${u2}/products/201/gallery/q1.jpg`, thumb_url: null },
+      { _id: { $oid: F(4) }, owner_id: { $oid: u2 }, related_model: 'User', related_id: u2, field_key: 'avatar', url: `https://imach.ir/uploads/users/${u2}/avatars/avatar/av2.jpg`, thumb_url: null },
+      { _id: { $oid: F(5) }, owner_id: { $oid: U(99) }, related_model: 'Product', related_id: '999', field_key: 'gallery', url: 'https://imach.ir/uploads/products/orphan.jpg', thumb_url: null },
+      { _id: { $oid: F(6) }, owner_id: { $oid: u4 }, related_model: 'User', related_id: u4, field_key: 'avatar', url: `/uploads/users/${u4}/avatars/avatar/done.webp`, thumb_url: null },
+      { _id: { $oid: F(7) }, owner_id: { $oid: u1 }, related_model: 'Verification', related_id: 'v1', field_key: 'receipt', url: `https://imach.ir/uploads/users/${u1}/verifications/v.pdf`, thumb_url: null },
     ],
     products: [
-      { _id: 101, user_id: u1, productName: 'p1', createdAt: '2026-12-20T10:00:00Z' },
-      { _id: 102, user_id: u1, productName: 'p2', createdAt: '2026-12-21T10:00:00Z' },
-      { _id: 201, user_id: u2, productName: 'q1', createdAt: '2026-12-22T10:00:00Z' },
-      { _id: 999, user_id: U(99), productName: 'orph', createdAt: '2026-12-23T10:00:00Z' },
-      { _id: 901, user_id: u2, productName: 'legacy', createdAt: '2026-12-19T10:00:00Z', photos: ['https://imach.ir/uploads/products/old/legacy1.jpg'] },
+      { _id: 101, user_id: { $oid: u1 }, productName: 'p1', createdAt: '2026-12-20T10:00:00Z' },
+      { _id: 102, user_id: { $oid: u1 }, productName: 'p2', createdAt: '2026-12-21T10:00:00Z' },
+      { _id: 201, user_id: { $oid: u2 }, productName: 'q1', createdAt: '2026-12-22T10:00:00Z' },
+      { _id: 999, user_id: { $oid: U(99) }, productName: 'orph', createdAt: '2026-12-23T10:00:00Z' },
+      { _id: 901, user_id: { $oid: u2 }, productName: 'legacy', createdAt: '2026-12-19T10:00:00Z', photos: ['https://imach.ir/uploads/products/old/legacy1.jpg'] },
     ],
   };
   writeFileSync(path.join(TMP, 'mock-db.json'), JSON.stringify(db));
@@ -149,8 +154,8 @@ function finalAssertions(tag) {
   const db = readDb();
   const bucket = readBucket();
   const u1 = U(1), u2 = U(2), u4 = U(4);
-  const file = (id) => db.files.find((f) => f._id === id);
-  const user = (id) => db.users.find((u) => u._id === id);
+  const file = (id) => db.files.find((f) => (f._id?.$oid || f._id) === id);
+  const user = (id) => db.users.find((u) => (u._id?.$oid || u._id) === id);
   const prod = (id) => db.products.find((p) => p._id === id);
 
   // ۱) ترتیب کاربرمحور — کلیدهای u1 همه قبل از اولین کلیدِ u2

@@ -21,6 +21,19 @@
  *   ایندکس). checkpoint = شماره آخرین کاربر؛ سپس «جاروی تکمیلی» کالکشنی
  *   یتیم‌ها/باقی‌مانده‌ها را می‌گیرد تا هیچ فایلی جا نماند.
  *
+ * (۲۹-۱۲ دور ۶ — باگ واقعی پروداکشن «فقط آواتار»):
+ *   کوئری join دور ۵ رشته بود: find({owner_id: "<hex>"}) — ولی
+ *   File.owner_id در مونگو «ObjectId» است (Prisma @db.ObjectId) و مونگو
+ *   type-strict است → رشته با ObjectId برابری نمی‌کند → کوئری هرگز
+ *   هیچ فایلی نمی‌یافت → فایل‌های آگهی هرگز به مرحلهٔ کاربرمحور نمی‌رسیدند
+ *   و فقط آواتارها (از خود سند User) می‌آمدند؛ آگهی‌ها یا در جاروی پایانی
+ *   می‌آمدند یا (پروداکشنِ نیم‌کاره) اصلاً نمی‌آمدند. رفع: کوئری با
+ *   $in [رشته, ObjectId] هر دو گونه را می‌گیرد (سازگار با دادهٔ legacy
+ *   رشته‌ای هم هست). Product.user_id هم همینطور. برای اینکه کاربرانی که با
+ *   کوئری قدیمی رد شده‌اند فایل‌هایشان کاربربه‌کاربر برسد، ENGINE_VERSION
+ *   ارتقا می‌یابد → یک گذار تازه از اولین کاربر (idempotent — انجام‌شده‌ها
+ *   در چند میلی‌ثانیه رد می‌شوند).
+ *
  * کاری که برای «هر» تصویر انجام می‌دهد (idempotent → resumeپذیر):
  *   ۱) فایل jpg/jpeg/png لوکال → تبدیل WebP (کیفیت از state.params) و نوشتن
  *      کنار نسخهٔ اصلی (اصل هرگز پاک نمی‌شود — ذخیرهٔ دوگانه = بک‌آپ پارس‌پک).
@@ -72,6 +85,7 @@ const ARVAN_HOST = process.env.ARVAN_PUBLIC_HOST || 'imach.s3.ir-central1.arvans
 const ARVAN_REGION = 'ir-central1';
 const CACHE_HDR = 'public, max-age=31536000, immutable';
 const T = { s3head: 12_000, s3put: 120_000, download: 120_000, downloadHead: 15_000 };
+const ENGINE_VERSION = 6; // ارتقا → گذار تازه از اولین کاربر (رفع ObjectId — دور ۶)
 const DOC_BATCH = 64;             // اسناد هر فَچ از مونگو
 const FILE_PER_USER_CAP = 2000;   // سقف فایل‌های هر کاربر در مرحلهٔ کاربرمحور (بیشترِ آن → جاروی تکمیلی)
 const FAILED_CAP = 400;           // سقف دفترچهٔ خطاها (کلیدهای نهایی)
@@ -525,6 +539,15 @@ async function runDaemon(ctx) {
     process.exit(0);
   };
 
+  // (دور ۶) ارتقای موتور → گذار تازه از اولین کاربر: کاربرانی که با کوئری
+  // رشته‌ایِ قدیمی رد شده بودند (فقط آواتار، بدون فایل‌ها) این‌بار فایل‌هایشان
+  // را کاربربه‌کاربر می‌گیرند. idempotent — انجام‌شده‌ها سریع رد می‌شوند.
+  if ((st.engineVersion || 0) < ENGINE_VERSION) {
+    st.engineVersion = ENGINE_VERSION;
+    st.checkpoint = {};
+    log(`ارتقای موتور (دور ${ENGINE_VERSION} — رفع ObjectId join) — شروع از اولین کاربر`);
+  }
+
   // resume (دور ۵): جاروی/کاربرِ نیمه‌کاره از همان نقطه — «توقف کاربر» هم شامل
   // است: دکمهٔ «ادامه» دقیقاً از کاربرِ توقف‌شده پیش می‌رود (checkpoint ماندگار).
   // start تازهٔ کامل (بعد از «کامل شد») → از ابتدای دیتابیس (سندهای انجام‌شده
@@ -608,6 +631,16 @@ async function runDaemon(ctx) {
       const productProj = proj(productSpecs);
       let stageWork = 0;
 
+      // (دور ۶) join کاربر: owner_id/user_id در مونگو ObjectId است (Prisma
+      // @db.ObjectId) و مونگو type-strict است — کوئری رشته‌ای هیچ سندی
+      // نمی‌یافت (باگ «فقط آواتار» پروداکشن). $in هر دو گونه (رشته + ObjectId)
+      // می‌گیرد؛ گونهٔ رشته‌ای دادهٔ legacy را هم پوشش می‌دهد.
+      const joinVals = (uid) => {
+        const vals = [uid];
+        if (ctx.ObjectId && /^[0-9a-f]{24}$/i.test(uid)) vals.push(new ctx.ObjectId(uid));
+        return vals;
+      };
+
       const doDoc = async (coll, collSpecs, doc) => {
         try { return await processDoc(ctx, coll, collSpecs, doc); }
         catch (e) {
@@ -644,8 +677,9 @@ async function runDaemon(ctx) {
 
           // فایل‌های همین کاربر — users/{uid}/… روی دیسک/آروان
           const files = await ctx.db.collection(meta.fileColl)
-            .find({ [meta.fileOwnerField]: uid }, { projection: fileProj })
+            .find({ [meta.fileOwnerField]: { $in: joinVals(uid) } }, { projection: fileProj })
             .sort({ _id: 1 }).limit(FILE_PER_USER_CAP).toArray();
+          if (files.length) log(`  کاربر ${uid} — ${files.length} فایل (join ObjectId ✓)`); // دید مستقیم در لاگ دیمن
           for (const f of files) {
             if (stopRequested()) return gracefulStop();
             const w = await doDoc(meta.fileColl, fileSpecs, f);
@@ -659,7 +693,7 @@ async function runDaemon(ctx) {
           // آگهی‌های همین کاربر — فقط اگر Product فیلد تصویری داشت (پوشش کامل)
           if (meta.productColl && meta.productUserField && productSpecs.length) {
             const prods = await ctx.db.collection(meta.productColl)
-              .find({ [meta.productUserField]: uid }, { projection: productProj })
+              .find({ [meta.productUserField]: { $in: joinVals(uid) } }, { projection: productProj })
               .sort({ _id: 1 }).limit(2000).toArray();
             for (const p of prods) {
               if (stopRequested()) return gracefulStop();

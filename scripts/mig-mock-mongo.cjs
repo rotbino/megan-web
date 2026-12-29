@@ -12,15 +12,35 @@ const path = require('node:path');
 const DB_PATH = process.env.MIG_MOCK_DB_PATH || path.join(__dirname, 'migtest-tmp', 'mock-db.json');
 
 function loadDb() {
-  try { return JSON.parse(fs.readFileSync(DB_PATH, 'utf8')); } catch { return {}; }
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(DB_PATH, 'utf8')); } catch { return {}; }
+  return hydrateAll(raw); // {$oid: hex} → نمونهٔ ObjectId (مثل درایور واقعی — دور ۶)
 }
 function persist(db) {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-  fs.writeFileSync(DB_PATH + '.tmp', JSON.stringify(db));
+  // ObjectId (نمونهٔ کلاس) → {$oid: hex} تا JSON-round-trip پایدار بماند
+  fs.writeFileSync(DB_PATH + '.tmp', JSON.stringify(db, (k, v) => (v && v.constructor?.name === 'ObjectId' ? { $oid: v.hex } : v)));
   fs.renameSync(DB_PATH + '.tmp', DB_PATH);
 }
 
 const str = (v) => (v && typeof v === 'object' && typeof v.toString === 'function' && v.constructor?.name === 'ObjectId' ? v.hex : String(v));
+
+/** برابری STRICT مثل BSON — رشته هرگز با ObjectId برابر نیست (دور ۶: ریشهٔ باگ پروداکشن) */
+const isOid = (v) => !!v && typeof v === 'object' && v.constructor?.name === 'ObjectId';
+function bsonEq(a, b) {
+  if (isOid(a) || isOid(b)) return isOid(a) && isOid(b) && a.hex === b.hex;
+  return String(a) === String(b);
+}
+
+// {$oid: hex} در سدهای JSON دانه‌دانه به ObjectId آب‌دار می‌شود
+function hydrateAll(v) {
+  if (Array.isArray(v)) return v.map(hydrateAll);
+  if (v && typeof v === 'object') {
+    if (typeof v.$oid === 'string') return new ObjectId(v.$oid);
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, hydrateAll(x)]));
+  }
+  return v;
+}
 
 class ObjectId {
   constructor(v) { this.hex = String(v); }
@@ -37,18 +57,20 @@ function cmp(a, b) {
 
 function matches(doc, filter) {
   for (const [k, cond] of Object.entries(filter || {})) {
-    if (cond && typeof cond === 'object' && !Array.isArray(cond)) {
+    // ObjectId خودِش «مقدار» است نه اپراتور — وگرنه Object.entries({hex})
+    // می‌شود و با هر سندی برابر! (دور ۶)
+    if (cond && typeof cond === 'object' && !Array.isArray(cond) && !isOid(cond)) {
       for (const [op, rhs] of Object.entries(cond)) {
         const dv = doc[k];
         if (op === '$gt' && !(cmp(dv, rhs) > 0)) return false;
         if (op === '$gte' && !(cmp(dv, rhs) >= 0)) return false;
         if (op === '$lt' && !(cmp(dv, rhs) < 0)) return false;
         if (op === '$lte' && !(cmp(dv, rhs) <= 0)) return false;
-        if (op === '$in' && !rhs.map(String).includes(String(dv))) return false;
-        if (op === '$ne' && String(dv) === String(rhs)) return false;
+        if (op === '$in' && !rhs.some((x) => bsonEq(dv, x))) return false; // STRICT (دور ۶)
+        if (op === '$ne' && bsonEq(dv, rhs)) return false;
       }
-    } else if (String(doc?.[k]) !== String(cond)) {
-      return false;
+    } else if (!bsonEq(doc?.[k], cond)) {
+      return false; // STRICT: رشته ≠ ObjectId — همان مونگوی واقعی (دور ۶)
     }
   }
   return true;
