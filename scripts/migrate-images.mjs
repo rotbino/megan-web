@@ -11,6 +11,16 @@
  *   بدون اسکن کل کالکشن). جای آخرین سندِ هر کالکشن در state «checkpoint»
  *   یادداشت می‌شود؛ قطعی/کرش → دوباره بالا بیاید از همان سند ادامه می‌یابد.
  *
+ * (۲۹-۱۲ دور ۵ — «چرا فقط avatar در آروان می‌آمد؟»):
+ *   ترتیب دور ۴ کالکشنی بود: اول «همهٔ» کاربران (تنها آواتارها)، بعد
+ *   کالکشن File (تصاویر آگهی‌ها). مالک که پوشهٔ آروان را نگاه می‌کرد برای
+ *   کاربرِ مهاجرت‌شده فقط avatar می‌دید و تصاویر آگهی‌هایش را نمی‌دید.
+ *   دور ۵ دقیقاً همان خواستهٔ اولیهٔ مالک را پیاده می‌کند — «کاربربه‌کاربر»:
+ *   برای هر کاربر، آواتار (سند User) + همهٔ Fileهای همان کاربر (گالری
+ *   آگهی‌هایش، relateds، …) با هم منتقل می‌شوند (کوئری owner_id با
+ *   ایندکس). checkpoint = شماره آخرین کاربر؛ سپس «جاروی تکمیلی» کالکشنی
+ *   یتیم‌ها/باقی‌مانده‌ها را می‌گیرد تا هیچ فایلی جا نماند.
+ *
  * کاری که برای «هر» تصویر انجام می‌دهد (idempotent → resumeپذیر):
  *   ۱) فایل jpg/jpeg/png لوکال → تبدیل WebP (کیفیت از state.params) و نوشتن
  *      کنار نسخهٔ اصلی (اصل هرگز پاک نمی‌شود — ذخیرهٔ دوگانه = بک‌آپ پارس‌پک).
@@ -63,6 +73,7 @@ const ARVAN_REGION = 'ir-central1';
 const CACHE_HDR = 'public, max-age=31536000, immutable';
 const T = { s3head: 12_000, s3put: 120_000, download: 120_000, downloadHead: 15_000 };
 const DOC_BATCH = 64;             // اسناد هر فَچ از مونگو
+const FILE_PER_USER_CAP = 2000;   // سقف فایل‌های هر کاربر در مرحلهٔ کاربرمحور (بیشترِ آن → جاروی تکمیلی)
 const FAILED_CAP = 400;           // سقف دفترچهٔ خطاها (کلیدهای نهایی)
 
 const log = (...a) => process.stderr.write(a.map(String).join(' ') + '\n');
@@ -82,7 +93,11 @@ async function loadDeps() {
   let MongoClient = null;
   let ObjectId = null;
   try {
-    const mongo = backRequire('mongodb');
+    // هوک تست‌پذیری: MIGRATE_MONGO_MODULE ماژول مونگوی آزمایشی (in-memory)
+    // را جایگزین درایور واقعی می‌کند — فقط برای تست موتور، بیرون از پروداکشن.
+    const mongo = process.env.MIGRATE_MONGO_MODULE
+      ? backRequire(process.env.MIGRATE_MONGO_MODULE)
+      : backRequire('mongodb');
     MongoClient = mongo.MongoClient || null;
     ObjectId = mongo.ObjectId || null;
   } catch { /* در ادامه MONGO_MISSING */ }
@@ -213,7 +228,9 @@ async function connectMongo(MongoClient) {
   return { client, db: client.db(env.db) };
 }
 
-/** فیلدهای تصویری هر کالکشن از ۸ سندِ نمونه (سریع) + fallback جدول KNOWN */
+/** فیلدهای تصویری هر کالکشن از ۸ سندِ نمونه (سریع) + اتحاد با جدول KNOWN —
+ *  KNOWN حتی وقتی نمونه‌ها تصویری نداشتند هم اضافه می‌شود (فیلد بدون URL →
+ *  بی‌ضرر رد می‌شود) تا هیچ کالکشنی به‌خاطر نمونهٔ غلیظ از پنجره بیرون نماند. */
 async function detectFields(db) {
   const names = (await db.listCollections().toArray()).map((c) => c.name);
   const pick = (pred) => names.find(pred);
@@ -234,14 +251,39 @@ async function detectFields(db) {
         else if (Array.isArray(v) && v.some((x) => typeof x === 'string' && looks(x))) fields.set(f, true);
       }
     }
-    if (fields.size === 0) {
-      for (const f of [...KNOWN[coll].arrays, ...KNOWN[coll].strings]) {
-        if (sample.some((d) => f in d)) fields.set(f, KNOWN[coll].arrays.includes(f));
+    for (const f of [...KNOWN[coll].arrays, ...KNOWN[coll].strings]) {
+      if (sample.some((d) => f in d) && !fields.has(f)) {
+        fields.set(f, KNOWN[coll].arrays.includes(f));
       }
     }
     for (const [f, arr] of fields) specs.push({ coll: name, field: f, arr });
   }
   return specs;
+}
+
+/** متادیتای «مرحلهٔ کاربرمحور» (دور ۵) — نام کالکشن‌ها + فیلدِ join:
+ *  File.owner_id (= User._id) با ایندکس، همان معماری per-user بک‌اند:
+ *  users/{ownerId}/products/{pid}/gallery/… و users/{ownerId}/avatars/…
+ *  Product.user_id هم برای آگهی‌های همان کاربر (فقط اگر فیلد تصویری داشته باشد). */
+async function detectMeta(db, specs) {
+  const names = (await db.listCollections().toArray()).map((c) => c.name);
+  const userColl = names.find((n) => /^user(s)?$/i.test(n)) || null;
+  const fileColl = names.find((n) => /^file(s)?$/i.test(n)) || null;
+  const productColl = names.find((n) => /^product(s)?$/i.test(n)) || null;
+  const specd = (c) => !!c && specs.some((s) => s.coll === c);
+  const joinField = async (coll, candidates) => {
+    if (!coll) return null;
+    const doc = await db.collection(coll).find({}).limit(1).next().catch(() => null);
+    if (!doc) return null;
+    return candidates.find((f) => f in doc) || null;
+  };
+  return {
+    userColl,
+    fileColl,
+    fileOwnerField: await joinField(fileColl, ['owner_id', 'ownerId']),
+    productColl: specd(productColl) ? productColl : null,
+    productUserField: productColl ? await joinField(productColl, ['user_id', 'userId']) : null,
+  };
 }
 
 // ── کمکی‌های تبدیل/آپلود ─────────────────────────────────────────────────────
@@ -468,7 +510,7 @@ async function processDoc(ctx, coll, collSpecs, doc) {
   return work;
 }
 
-// ── دیمن مهاجرت (سند-محور — دور ۴) ──────────────────────────────────────────
+// ── دیمن مهاجرت (کاربرمحور — دور ۵: کاربربه‌کاربر + جاروی تکمیلی) ──────────────
 async function runDaemon(ctx) {
   const st = ctx.st;
   const stopRequested = () => existsSync(STOP_PATH);
@@ -483,17 +525,19 @@ async function runDaemon(ctx) {
     process.exit(0);
   };
 
-  // resume: جاروی نیمه‌کاره (checkpoint پر) را از همان سند ادامه بده؛
-  // start تازه (بعد از اتمام یا توقف کاربر) از ابتدای دیتابیس می‌رود.
-  const resume = !st.finishedAt && !st.userStopped
-    && Object.keys(st.checkpoint || {}).length > 0
-    && (st.run?.phase === 'running' || st.run?.phase === 'starting' || st.run?.phase === 'crashed');
+  // resume (دور ۵): جاروی/کاربرِ نیمه‌کاره از همان نقطه — «توقف کاربر» هم شامل
+  // است: دکمهٔ «ادامه» دقیقاً از کاربرِ توقف‌شده پیش می‌رود (checkpoint ماندگار).
+  // start تازهٔ کامل (بعد از «کامل شد») → از ابتدای دیتابیس (سندهای انجام‌شده
+  // در چند میلی‌ثانیه رد می‌شوند — فقط ایمپورت‌های جدید دیده می‌شوند).
+  const resume = !st.finishedAt && Object.keys(st.checkpoint || {}).length > 0
+    && (st.run?.phase === 'running' || st.run?.phase === 'starting' || st.run?.phase === 'crashed' || st.run?.phase === 'stopped');
 
   st.userStopped = false;
   st.finishedAt = null;
   st.run = {
     pid: process.pid,
     phase: 'starting',
+    stage: 'users', // دور ۵: 'users' = کاربربه‌کاربر | 'sweep' = جاروی تکمیلی
     startedAt: Date.now(),
     lastAt: Date.now(),
     current: null,
@@ -507,11 +551,12 @@ async function runDaemon(ctx) {
     colls: resume ? (st.run?.colls ?? {}) : {},
     lastError: undefined,
   };
-  if (!resume) st.checkpoint = {};
+  if (!resume) st.checkpoint = {}; // user=undefined → مرحلهٔ کاربرها از ابتدای دیتابیس
   ctx.counted = new Set(); // آمار یکتا برای این اجرا
+  ctx.stop = stopRequested; // توقف بینِ تصاویر (پاسخ فوری دکمهٔ توقف)
   await saveState(st);
   await hb();
-  log(`دیمن مهاجرت سند-محور آمد بالا (pid ${process.pid})${resume ? ' — ادامه از checkpoint' : ''}`);
+  log(`دیمن مهاجرت کاربرمحور آمد بالا (pid ${process.pid})${resume ? ' — ادامه از checkpoint' : ''}`);
 
   try {
     // کشف فیلدها فقط با ۸ نمونهٔ هر کالکشن — ثانیه‌ای، بدون اسکن
@@ -526,6 +571,7 @@ async function runDaemon(ctx) {
     }
     const colls = [...new Set(specs.map((s) => s.coll))];
     const specsByColl = Object.fromEntries(colls.map((c) => [c, specs.filter((s) => s.coll === c)]));
+    const meta = await detectMeta(ctx.db, specs);
 
     st.run.totalDocs = 0;
     for (const c of colls) {
@@ -535,16 +581,123 @@ async function runDaemon(ctx) {
       st.run.colls[c] = { scanned: prev.scanned, total };
       st.run.totalDocs += total;
     }
-    touchRun({ phase: 'running' });
+    touchRun({ phase: 'running', stage: 'users' });
     await saveState(st);
     await hb();
     log(`کالکشن‌ها: ${colls.join('، ')} — ${st.run.totalDocs} سند در صف`);
 
+    // ── مرحلهٔ ۱ (دور ۵): کاربربه‌کاربر — آواتار + همهٔ فایل‌های همان کاربر ──
+    // خواستهٔ مالک: «از اولین کاربر شروع کن؛ تصاویر پروفایل و آگهی‌هایش را با هم
+    // منتقل کن و شمارهٔ آخرین کاربر/آگهی را یادداشت کن». Fileهای هر کاربر با
+    // کوئری owner_id (ایندکس‌دار) — گالری آگهی‌ها، آواتار و relateds — کنار
+    // سند خودِ کاربر (avatar_url) پردازش می‌شوند؛ در آروان پوشهٔ هر کاربر
+    // avatar و products را با هم می‌گیرد. سندهای انجام‌شده در چند ms رد می‌شوند.
+    const userStage = async () => {
+      if (!meta.userColl || !meta.fileColl || !meta.fileOwnerField) {
+        log('  ⚠ join کاربر↔File ممکن نشد (کالکشن/فیلد نبود) — جاروی کالکشنی همه را می‌گیرد');
+        st.checkpoint.user = null;
+        return 0;
+      }
+      if (st.checkpoint.user === null) return 0; // مرحلهٔ کاربرها در این نشست تمام شد
+      const userSpecs = specsByColl[meta.userColl] || [];
+      const fileSpecs = specsByColl[meta.fileColl] || [];
+      const productSpecs = meta.productColl ? (specsByColl[meta.productColl] || []) : [];
+      const proj = (ss) => Object.fromEntries(ss.map((s) => [s.field, 1]));
+      const userProj = proj(userSpecs);
+      const fileProj = proj(fileSpecs);
+      const productProj = proj(productSpecs);
+      let stageWork = 0;
+
+      const doDoc = async (coll, collSpecs, doc) => {
+        try { return await processDoc(ctx, coll, collSpecs, doc); }
+        catch (e) {
+          await markFailed(st, `doc:${coll}:${String(doc._id)}`, e);
+          log(`✗ سند ${coll}#${String(doc._id)}: ${e.message}`);
+          return 0;
+        }
+      };
+
+      let firstFetch = true; // فچ اول $gte (کاربرِ نیمه‌کاره دوباره دیده می‌شود)؛ فچ‌های بعدی $gt
+      for (;;) {
+        if (stopRequested()) return gracefulStop();
+        // $gte فقط در فچ اول: توقف/کرش وسط کاربر → resume «همان کاربر» (idempotent —
+        // فقط تصاویر جامانده‌اش کار می‌شوند)؛ فچ‌های بعدی $gt که تکرار نشود.
+        const lastId = st.checkpoint.user;
+        const filter = lastId ? { _id: idResumeFilter(lastId, ctx.ObjectId, firstFetch ? '$gte' : '$gt') } : {};
+        const users = await ctx.db.collection(meta.userColl).find(filter, { projection: userProj }).sort({ _id: 1 }).limit(DOC_BATCH).toArray();
+        if (users.length === 0) { st.checkpoint.user = null; break; }
+        firstFetch = false;
+
+        for (const u of users) {
+          if (stopRequested()) return gracefulStop();
+          const uid = String(u._id);
+          // checkpoint در «شروع» کاربر ثبت می‌شود (نه پایانش) — شمارهٔ کاربرِ
+          // جاری همیشه یادداشت است؛ هر وقفه‌ای → دقیقاً از همین کاربر ادامه.
+          st.checkpoint.user = uid;
+          touchRun({ stage: 'users', activeColl: meta.userColl, current: `user#${uid}` });
+          await saveState(st);
+          let work = await doDoc(meta.userColl, userSpecs, u); // آواتار/فیلدهای خود سند
+          if (work === -1) return gracefulStop();
+          let docsDone = 1;
+          const uc = st.run.colls[meta.userColl];
+          if (uc) uc.scanned += 1;
+
+          // فایل‌های همین کاربر — users/{uid}/… روی دیسک/آروان
+          const files = await ctx.db.collection(meta.fileColl)
+            .find({ [meta.fileOwnerField]: uid }, { projection: fileProj })
+            .sort({ _id: 1 }).limit(FILE_PER_USER_CAP).toArray();
+          for (const f of files) {
+            if (stopRequested()) return gracefulStop();
+            const w = await doDoc(meta.fileColl, fileSpecs, f);
+            if (w === -1) return gracefulStop();
+            work += w;
+          }
+          docsDone += files.length;
+          const fc = st.run.colls[meta.fileColl];
+          if (fc) fc.scanned += files.length;
+
+          // آگهی‌های همین کاربر — فقط اگر Product فیلد تصویری داشت (پوشش کامل)
+          if (meta.productColl && meta.productUserField && productSpecs.length) {
+            const prods = await ctx.db.collection(meta.productColl)
+              .find({ [meta.productUserField]: uid }, { projection: productProj })
+              .sort({ _id: 1 }).limit(2000).toArray();
+            for (const p of prods) {
+              if (stopRequested()) return gracefulStop();
+              const w = await doDoc(meta.productColl, productSpecs, p);
+              if (w === -1) return gracefulStop();
+              work += w;
+            }
+            docsDone += prods.length;
+            const pc = st.run.colls[meta.productColl];
+            if (pc) pc.scanned += prods.length;
+          }
+
+          // کار این کاربر تمام شد — شمارش اسناد و شمارنده‌ها؛ checkpoint.user از
+          // قبل روی همین کاربر است و در تایر بعدی روی کاربر بعدی می‌نشیند.
+          st.run.scanned += docsDone;
+          if (work > 0) {
+            stageWork += work;
+            st.run.images = (st.run.images || 0) + work;
+            touchRun({ workThisSweep: (st.run.workThisSweep || 0) + work });
+          }
+          touchRun({ current: null });
+          await saveState(st);
+          await hb();
+        }
+      }
+      return stageWork;
+    };
+
     for (;;) {
       if (stopRequested()) return gracefulStop();
 
-      // ── یک جارو: همهٔ کالکشن‌ها به‌ترتیب، سندبه‌سند با checkpoint ──────────
+      // ── یک جارو: (۱) کاربربه‌کاربر → (۲) جاروی تکمیلی کالکشنی ──────────
       let sweepWork = 0;
+      sweepWork += await userStage();
+
+      // ── جاروی تکمیلی: همهٔ کالکشن‌ها سندبه‌سند (یتم‌ها + هرچه مرحلهٔ ۱
+      // ندید: فایل بدون مالک، باقی‌ماندهٔ قطعی وسط کاربر، کالکشن‌های دیگر) ──
+      touchRun({ stage: 'sweep' });
       for (const coll of colls) {
         if (st.checkpoint[coll] === null) continue; // این کالکشن در این جارو تمام شد
         const collSpecs = specsByColl[coll];
@@ -589,7 +742,10 @@ async function runDaemon(ctx) {
       // ── پایان جارو ─────────────────────────────────────────────────────────
       st.run.sweeps += 1;
       st.run.workThisSweep = sweepWork;
-      st.checkpoint = {}; // جاروی بعدی از ابتدا — سند مهاجرت‌شده سریع رد می‌شود
+      // کالکشن‌ها از ابتدای جاروی بعدی — سِنتینلِ «کاربرها تمام شد» می‌ماند تا
+      // جاروی دوم بی‌دلیل ۶هزار کوئری owner_id تکرار نکند؛ start تازه آن را
+      // ریست می‌کند و کاربران/ایمپورتهای جدید را کاربرمحور می‌بیند.
+      st.checkpoint = { user: st.checkpoint.user === undefined ? undefined : (st.checkpoint.user ?? null) };
       touchRun({ current: null, activeColl: null });
       await saveState(st);
       await hb();
@@ -617,12 +773,15 @@ async function runDaemon(ctx) {
   }
 }
 
-/** فیلتر ادامه از checkpoint — پشتیبانی ObjectId / عددی / رشته‌ای */
-function idResumeFilter(lastId, ObjectId) {
+/** فیلتر ادامه از checkpoint — پشتیبانی ObjectId / عددی / رشته‌ای
+ *  (مرحلهٔ کاربرها با $gte: توقف وسط کاربر → همان کاربر دوباره دیده می‌شود —
+ *   idempotent؛ فقط جامانده‌اش کار می‌شود. سند-محورِ جاروی تکمیلی با $gt.) */
+function idResumeFilter(lastId, ObjectId, op = '$gt') {
   const s = String(lastId);
-  if (/^[0-9a-f]{24}$/i.test(s) && ObjectId) return { $gt: new ObjectId(s) };
-  if (/^-?\d+$/.test(s)) return { $gt: Number(s) };
-  return { $gt: s };
+  let v = s;
+  if (/^[0-9a-f]{24}$/i.test(s) && ObjectId) v = new ObjectId(s);
+  else if (/^-?\d+$/.test(s)) v = Number(s);
+  return { [op]: v };
 }
 
 // ── حالت‌های اجرا ───────────────────────────────────────────────────────────
@@ -678,15 +837,36 @@ async function main() {
     }
 
     if (args.mode === 'test') {
-      // آخرین آگهی — تبدیل «با کیفیت ارسالی» بدون تغییر DB و بدون ذخیرهٔ state
+      // آخرین آگهی — گالری‌اش از کالکشن File (همان join API واقعی؛
+      // سند Product خودش فیلد photos ندارد — دور ۵ رفع شد)؛ تبدیل «با
+      // کیفیت ارسالی» بدون تغییر DB و بدون ذخیرهٔ state.
       const qMain = args.mainQ != null ? Math.max(10, Math.min(100, args.mainQ)) : st.params.mainQ;
       const qThumb = args.thumbQ != null ? Math.max(10, Math.min(100, args.thumbQ)) : st.params.thumbQ;
-      const coll = db.collection('Product');
+      const names = (await ctx.db.listCollections().toArray()).map((c) => c.name);
+      const productColl = names.find((n) => /^product(s)?$/i.test(n)) || 'Product';
+      const fileColl = names.find((n) => /^file(s)?$/i.test(n)) || null;
+      const coll = db.collection(productColl);
       let last = await coll.find({}).sort({ createdAt: -1 }).limit(1).next();
       if (!last) last = await coll.find({}).sort({ _id: -1 }).limit(1).next();
       if (!last) return fail('NO_PRODUCT', 'هیچ آگهی در دیتابیس نیست.');
-      const photos = Array.isArray(last.photos) ? last.photos : [];
-      const thumbs = Array.isArray(last.photoThumbs ?? last.photo_thumbs) ? (last.photoThumbs ?? last.photo_thumbs) : [];
+      // گالری: Fileهای relatedModel=Product/related_id=pid — مثل products.service
+      let photos = [];
+      let thumbs = [];
+      if (fileColl) {
+        const fDoc = await db.collection(fileColl).find({}).limit(1).next().catch(() => null);
+        const fModel = fDoc && 'related_model' in fDoc ? 'related_model' : 'relatedModel';
+        const fRid = fDoc && 'related_id' in fDoc ? 'related_id' : 'relatedId';
+        const fUrl = fDoc && 'url' in fDoc ? 'url' : null;
+        const fThumb = fDoc && 'thumb_url' in fDoc ? 'thumb_url' : (fDoc && 'thumbUrl' in fDoc ? 'thumbUrl' : null);
+        const gallery = await db.collection(fileColl)
+          .find({ [fModel]: 'Product', [fRid]: String(last._id) }, { projection: { [fUrl]: 1, [fThumb]: 1 } })
+          .limit(4).toArray().catch(() => []);
+        photos = gallery.map((g) => g[fUrl]).filter((x) => typeof x === 'string' && x);
+        thumbs = gallery.map((g) => (typeof g[fThumb] === 'string' && g[fThumb]) || g[fUrl]).filter((x) => typeof x === 'string' && x);
+      }
+      // فال‌بک قدیمی: خودِ سند photos/photoThumbs (داده‌های پیشین)
+      if (!photos.length && Array.isArray(last.photos)) photos = last.photos;
+      if (!thumbs.length && Array.isArray(last.photoThumbs ?? last.photo_thumbs)) thumbs = last.photoThumbs ?? last.photo_thumbs;
       async function testOne(url, quality) {
         const c = classifyUrl(url);
         if (c.kind === 'external') return null;
@@ -718,7 +898,7 @@ async function main() {
       const thumb = thumbs[0] ? await testOne(thumbs[0], qThumb) : null;
       return out({
         ok: true,
-        product: { id: String(last._id), title: last.title || last.name || '' },
+        product: { id: String(last._id), title: last.title || last.name || last.productName || '' },
         quality: { mainQ: qMain, thumbQ: qThumb },
         main,
         thumb,

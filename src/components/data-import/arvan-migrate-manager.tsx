@@ -67,6 +67,7 @@ type StatusResult = {
   run?: {
     pid?: number;
     phase?: string;
+    stage?: 'users' | 'sweep' | string;
     startedAt?: number;
     lastAt?: number;
     current?: string | null;
@@ -359,6 +360,13 @@ export function ArvanMigrateManager() {
 
   const colls = snap?.run?.colls ?? {};
   const collEntries = Object.entries(colls) as [string, { scanned?: number; total?: number }][];
+  // مرحلهٔ موتور (دور ۵): کاربربه‌کاربر — آواتار + آگهی‌های همان کاربر با هم
+  const stage = snap?.run?.stage;
+  const stageMeta = running
+    ? stage === 'sweep'
+      ? { label: 'جاروی تکمیلی — یتیم‌ها و باقی‌مانده‌ها', cls: 'bg-sky-100 text-sky-700' }
+      : { label: 'کاربربه‌کاربر — آواتار + آگهی‌های همان کاربر', cls: 'bg-indigo-100 text-indigo-700' }
+    : null;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
@@ -418,6 +426,11 @@ export function ArvanMigrateManager() {
                 <p className="mt-2 truncate font-mono text-[10px] text-muted-foreground" dir="ltr" title={snap?.run?.current ?? ''}>
                   <RefreshCw size={10} className="me-1 inline animate-spin" />
                   {snap?.run?.current ?? '…'}
+                </p>
+              )}
+              {stageMeta && (
+                <p className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${stageMeta.cls}`}>
+                  <span className="size-1.5 animate-pulse rounded-full bg-current" /> مرحلهٔ {stageMeta.label}
                 </p>
               )}
               {snap?.run?.lastAt && (
@@ -509,10 +522,13 @@ export function ArvanMigrateManager() {
         </div>
 
         <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
-          موتور سند-به‌سند از دیتابیس پیش می‌رود (کاربر → آگهی → فایل) و آخرین سندِ پردازش‌شده را یادداشت می‌کند —
-          بدون هیچ فهرست‌برداری؛ به همین دلیل شروعِ مجدد فقط کارِ مانده را می‌بیند. فایل‌های اصلی روی سرور پارس‌پک{' '}
-          <b>حذف نمی‌شوند</b> — نسخهٔ WebP کنارشان نوشته و به باکت آروان آپلود می‌شود (ذخیرهٔ دوگانه = بک‌آپ). URLها در DB به
-          مسیر نسبی <span dir="ltr" className="mx-1 font-mono">/uploads/…webp</span> بازنویسی می‌شوند و سوییچ arvan/local از .env فرانت انجام می‌شود.
+          موتور «کاربربه‌کاربر» پیش می‌رود: برای هر کاربر، آواتار و تصاویر «همهٔ آگهی‌های خودش» با هم به آروان
+          می‌روند (پوشهٔ هر کاربر در آروان avatar و products را با هم می‌گیرد) و شمارهٔ آخرین کاربر پردازش‌شده
+          یادداشت می‌شود — بدون هیچ فهرست‌برداری؛ به همین دلیل شروعِ مجدد فقط کارِ مانده را می‌بیند. پس از همهٔ
+          کاربران، «جاروی تکمیلی» فایل‌های بی‌مالک/باقی‌مانده را می‌گیرد تا هیچ تصویری جا نماند. فایل‌های اصلی روی
+          سرور پارس‌پک <b>حذف نمی‌شوند</b> — نسخهٔ WebP کنارشان نوشته و به باکت آروان آپلود می‌شود (ذخیرهٔ دوگانه =
+          بک‌آپ). URLها در DB به مسیر نسبی <span dir="ltr" className="mx-1 font-mono">/uploads/…webp</span> بازنویسی
+          می‌شوند و سوییچ arvan/local از .env فرانت انجام می‌شود.
         </p>
       </section>
 

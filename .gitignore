@@ -76,3 +76,6 @@ public/sitemaps/
 
 # (۲۹-۱۲) state موتور مهاجرت تصاویر (پنل دیتا ایمپورت) — لوکال سرور
 .imach-image-migrate-state.json*
+
+# تست موتور مهاجرت (دور ۵) — خروجی موقتی
+scripts/migtest-tmp/
