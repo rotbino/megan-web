@@ -198,7 +198,9 @@ await buildScenario();
 {
   const { st, tail } = await runDaemonToFinish();
   assert(st.run?.phase === 'finished', `فاز نهایی: finished (counts.files=${st.counts?.files})`);
-  assert(st.counts?.files === 8, `۸ فایل دیسکی یکتا منتقل شد (۸؟ ${st.counts?.files})`);
+  // دور ۷: ۹ = ۸ فایل ارجاع‌دار + done.webp کاربرِ «ازقبل‌انجام‌شده» — آینهٔ پوشهٔ
+  // دور ۷ آن را هم می‌فرستد (باکت باید آینهٔ کامل باشد؛ آبجکت قبلاً واقعاً در باکت نبود).
+  assert(st.counts?.files === 9, `۹ فایل دیسکی یکتا منتقل شد (۹؟ ${st.counts?.files})`);
   assert(st.counts?.remote === 1, `۱ ریموت (باکت قدیمی) (۱؟ ${st.counts?.remote})`);
   if (st.run?.phase !== 'finished') console.log(tail.slice(-1500));
   finalAssertions('آزمون ۱');

@@ -22,7 +22,10 @@ const realFetch = globalThis.fetch.bind(globalThis);
 let bucket = {};
 try { bucket = JSON.parse(readFileSync(BUCKET_PATH, 'utf8')); } catch { bucket = {}; }
 function persistBucket() { mkdirSync(TMP, { recursive: true }); writeFileSync(BUCKET_PATH, JSON.stringify(bucket)); }
-function recordPut(key) { appendFileSync(S3_LOG, `${JSON.stringify({ op: 'PUT', key, at: Date.now() })}\n`); }
+function recordPut(key, ct) { appendFileSync(S3_LOG, `${JSON.stringify({ op: 'PUT', key, ct, at: Date.now() })}\n`); }
+// مقدار ورودی legacy (رشتهٔ خام) = آپلود قدیمی بدون content-type — مثل آپلودهای
+// واقعیِ پیشین روی آروان که octet-stream بودند (تستِ تعمیرِ PUT دوباره).
+function entryCt(e) { return (e && typeof e === 'object' && e.ct) || 'binary/octet-stream'; }
 
 let jpegBuf = null;
 async function remoteJpeg() {
@@ -44,16 +47,21 @@ globalThis.fetch = async (url, opts = {}) => {
       // بدون تأخیر، کل مهاجرت را سریع‌تر از polling پنل/هارنس تمام می‌کند.
       const delay = Number(process.env.MIG_PUT_DELAY_MS || 0);
       if (delay > 0) await new Promise((r) => setTimeout(r, delay));
-      bucket[key] = Buffer.from(opts.body).toString('base64');
+      const ct = (opts.headers && (opts.headers['content-type'] || opts.headers['Content-Type'])) || 'binary/octet-stream';
+      bucket[key] = { b64: Buffer.from(opts.body).toString('base64'), ct };
       persistBucket();
-      recordPut(key);
+      recordPut(key, ct);
       return new Response(null, { status: 200 });
     }
-    if (method === 'HEAD') return new Response(null, { status: key in bucket ? 200 : 404 });
+    if (method === 'HEAD') {
+      if (!(key in bucket)) return new Response(null, { status: 404 });
+      return new Response(null, { status: 200, headers: { 'content-type': entryCt(bucket[key]) } });
+    }
     if (method === 'GET') {
       if (key in bucket) {
-        const b = Buffer.from(bucket[key], 'base64');
-        return new Response(new Uint8Array(b), { status: 200, headers: { 'content-length': String(b.length) } });
+        const e = bucket[key];
+        const b = Buffer.from(typeof e === 'string' ? e : e.b64, 'base64');
+        return new Response(new Uint8Array(b), { status: 200, headers: { 'content-length': String(b.length), 'content-type': entryCt(e) } });
       }
       return new Response(null, { status: 404 });
     }

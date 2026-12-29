@@ -140,7 +140,7 @@ await buildScenarioWithOldState();
   const file = (id) => db.files.find((f) => (f._id?.$oid || f._id) === id);
 
   assert(st.run?.phase === 'finished', `فاز نهایی: finished (${st.run?.phase})`);
-  assert(st.engineVersion === 6, `state.engineVersion = ۶ (${st.engineVersion})`);
+  assert(st.engineVersion === 7, `state.engineVersion = ۷ (${st.engineVersion})`); // دور ۶→۷: عدد با ENGINE_VERSION موتور بالا می‌رود
 
   // ۱) «حتی برای کاربر اول» — گالری آگهی u1 این بار آمد (باگ اصلی پروداکشن)
   assert(`uploads/users/${u1}/products/101/gallery/p1.webp` in bucket, 'گالری کاربر ۱ (نه فقط آواتارش) در باکت — حتی برای کاربر اول');

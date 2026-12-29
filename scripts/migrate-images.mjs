@@ -34,6 +34,16 @@
  *   ارتقا می‌یابد → یک گذار تازه از اولین کاربر (idempotent — انجام‌شده‌ها
  *   در چند میلی‌ثانیه رد می‌شوند).
  *
+ * (۲۹-۱۲ دور ۷ — «کل پوشهٔ کاربر، مستقل از ارجاع‌های DB» — خواستهٔ صریح مالک):
+ *   «اولین کاربر را از دیتابیس بخوان؛ فولدرش را پیدا کن؛ تمام تصاویر آن فولدر
+ *   را — ارجاع‌دار یا نه — دقیقاً با همان ساختارِ فولدربندی، بعد از تبدیل به
+ *   WebP به آروان بفرست». مرحلهٔ کاربرمحور حالا با «آینهٔ کامل پوشهٔ کاربر»
+ *   شروع می‌شود (دیسک‌محور): هر فایل تصویریِ uploads/users/<uid>/… می‌رود؛
+ *   سپس سند User/File/Product همان کاربر فقط ارجاع‌ها را بازنویسی می‌کند.
+ *   فایلِ بی‌ارجاع هم در باکت هست → باکت = آینهٔ کامل پوشهٔ کاربر.
+ *   تعمیر content-type: آپلودهای قدیمیِ octet-stream با HEAD بررسی و در صورت
+ *   نیاز دوباره PUT می‌شوند (برای اسکرپرهای og:image و پنل‌های پیش‌نمایش).
+ *
  * کاری که برای «هر» تصویر انجام می‌دهد (idempotent → resumeپذیر):
  *   ۱) فایل jpg/jpeg/png لوکال → تبدیل WebP (کیفیت از state.params) و نوشتن
  *      کنار نسخهٔ اصلی (اصل هرگز پاک نمی‌شود — ذخیرهٔ دوگانه = بک‌آپ پارس‌پک).
@@ -85,9 +95,10 @@ const ARVAN_HOST = process.env.ARVAN_PUBLIC_HOST || 'imach.s3.ir-central1.arvans
 const ARVAN_REGION = 'ir-central1';
 const CACHE_HDR = 'public, max-age=31536000, immutable';
 const T = { s3head: 12_000, s3put: 120_000, download: 120_000, downloadHead: 15_000 };
-const ENGINE_VERSION = 6; // ارتقا → گذار تازه از اولین کاربر (رفع ObjectId — دور ۶)
+const ENGINE_VERSION = 7; // ارتقا → گذار تازه از اولین کاربر (دور ۷: آینهٔ کامل پوشهٔ کاربر)
 const DOC_BATCH = 64;             // اسناد هر فَچ از مونگو
 const FILE_PER_USER_CAP = 2000;   // سقف فایل‌های هر کاربر در مرحلهٔ کاربرمحور (بیشترِ آن → جاروی تکمیلی)
+const MIRROR_PER_USER_CAP = 5000; // (دور ۷) سقف ایمنی فایل‌های آینهٔ پوشهٔ هر کاربر در هر جارو
 const FAILED_CAP = 400;           // سقف دفترچهٔ خطاها (کلیدهای نهایی)
 
 const log = (...a) => process.stderr.write(a.map(String).join(' ') + '\n');
@@ -163,8 +174,14 @@ function s3AuthHeaders(method, key, extraHeaders = {}) {
   };
 }
 
-async function s3Put(key, body) {
-  const h = s3AuthHeaders('PUT', key, { 'x-amz-acl': 'public-read', 'cache-control': CACHE_HDR });
+async function s3Put(key, body, contentType = 'image/webp') {
+  // content-type تصویری → اسکرپرهای og:image و پیش‌نمایش‌ها فایل را «تصویر» می‌بینند
+  // (آپلودهای قدیمی octet-stream بودند — s3Healthy آن‌ها را تشخیص و تعمیم می‌کند)
+  const h = s3AuthHeaders('PUT', key, {
+    'x-amz-acl': 'public-read',
+    'cache-control': CACHE_HDR,
+    'content-type': contentType,
+  });
   const res = await fetch(`https://${ARVAN_HOST}/${key}`, { method: 'PUT', headers: h, body, signal: AbortSignal.timeout(T.s3put) });
   if (res.status !== 200 && res.status !== 201) {
     const txt = (await res.text().catch(() => '')).slice(0, 200);
@@ -173,10 +190,17 @@ async function s3Put(key, body) {
   return true;
 }
 
-async function s3Exists(key) {
+async function s3Stat(key) {
   const h = s3AuthHeaders('HEAD', key);
   const res = await fetch(`https://${ARVAN_HOST}/${key}`, { method: 'HEAD', headers: h, signal: AbortSignal.timeout(T.s3head) });
-  return res.status === 200;
+  if (res.status !== 200) return { ok: false, contentType: '' };
+  return { ok: true, contentType: (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() };
+}
+
+/** در باکت هست و content-type‌اش تصویری است؟ — آپلودهای قدیمی octet-stream تعمیم می‌شوند */
+async function s3Healthy(key) {
+  const s = await s3Stat(key);
+  return s.ok && /^image\//.test(s.contentType);
 }
 
 // ── دسته‌بندی URLها ─────────────────────────────────────────────────────────
@@ -340,7 +364,7 @@ async function convertAndUploadFile(ctx, rel, isThumb) {
       after = (await fsp.stat(targetAbs)).size;
     }
   }
-  if (!(await s3Exists(arvanKey))) await s3Put(arvanKey, await fsp.readFile(targetAbs));
+  if (!(await s3Healthy(arvanKey))) await s3Put(arvanKey, await fsp.readFile(targetAbs), 'image/webp');
   // آمار فقط یک بار برای هر فایل یکتا (رجوع‌های تکراری از File/عدم آن حساب نمی‌شوند)
   if (!ctx.counted || !ctx.counted.has(arvanKey)) {
     st.counts.bytesBefore += before;
@@ -380,7 +404,7 @@ async function processRemoteImage(ctx, url, isThumb) {
     await fsp.rename(part, targetAbs);
     after = webp.length;
   }
-  if (!(await s3Exists(arvanKey))) await s3Put(arvanKey, webp);
+  if (!(await s3Healthy(arvanKey))) await s3Put(arvanKey, webp, 'image/webp');
   // آمار فقط یک بار برای هر URL یکتا
   if (!ctx.counted || !ctx.counted.has(url)) {
     st.counts.bytesBefore += before;
@@ -522,6 +546,50 @@ async function processDoc(ctx, coll, collSpecs, doc) {
     st.counts.docs += 1;
   }
   return work;
+}
+
+// ── (دور ۷) آینهٔ کامل پوشهٔ کاربر — دیسک‌محور، مستقل از ارجاع‌های DB ─────────────
+// خواستهٔ صریح مالک: «فولدر کاربر را پیدا کن؛ تمام تصاویر آن فولدر را — ارجاع‌دار یا نه —
+// دقیقاً با همان ساختارِ فولدربندی، بعد از تبدیل WebP به آروان بفرست». فایل بدون مرجع
+// DB هم می‌رود → باکت = آینهٔ کامل پوشهٔ کاربر؛ مرحلهٔ DB بعد از آن فقط ارجاع‌ها را
+// بازنویسی می‌کند و برای فایل‌های آینه‌شده در چند میلی‌ثانیه رد می‌شود (idempotent).
+async function mirrorUserFolder(ctx, uid) {
+  const { st } = ctx;
+  const dir = path.join(UPLOADS_DIR, 'users', String(uid));
+  const files = [];
+  const walk = async (d, prefix) => {
+    let ents;
+    try { ents = await fsp.readdir(d, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      const rel = prefix ? `${prefix}/${e.name}` : e.name;
+      if (e.isDirectory()) await walk(path.join(d, e.name), rel);
+      else if (e.isFile() && IMG_EXT.test(e.name)) files.push(rel);
+    }
+  };
+  await walk(dir, '');
+  const result = { found: files.length, done: 0, failed: 0 };
+  if (files.length > MIRROR_PER_USER_CAP) {
+    log(`  ⚠ کاربر ${uid}: ${files.length} فایل در پوشه — سقف ${MIRROR_PER_USER_CAP}؛ باقی در جاروی بعد`);
+    files.length = MIRROR_PER_USER_CAP;
+  }
+  for (const rel of files) {
+    if (ctx.stop && ctx.stop()) break;
+    const relPath = `/uploads/users/${uid}/${rel}`;
+    try {
+      await convertAndUploadFile(ctx, relPath, false); // کیفیت اصلی (mainQ) — «کیفیت انتخابی روی همهٔ تصاویر»
+      result.done++;
+    } catch (e) {
+      result.failed++;
+      await markFailed(st, relPath, e);
+    }
+    if (st.run) {
+      st.run.lastAt = Date.now();
+      st.run.current = relPath;
+      await saveState(st);
+    }
+    await hb(); // پوشه‌های بزرگ → واتچ‌داگ دیمن را نکشد
+  }
+  return result;
 }
 
 // ── دیمن مهاجرت (کاربرمحور — دور ۵: کاربربه‌کاربر + جاروی تکمیلی) ──────────────
@@ -669,8 +737,14 @@ async function runDaemon(ctx) {
           st.checkpoint.user = uid;
           touchRun({ stage: 'users', activeColl: meta.userColl, current: `user#${uid}` });
           await saveState(st);
-          let work = await doDoc(meta.userColl, userSpecs, u); // آواتار/فیلدهای خود سند
-          if (work === -1) return gracefulStop();
+
+          // (دور ۷) آینهٔ کامل پوشهٔ همین کاربر — «همهٔ» تصاویر فولدرش (ارجاع‌دار یا نه)
+          const mir = await mirrorUserFolder(ctx, uid);
+          if (mir.found > 0) log(`  کاربر ${uid} — آینهٔ پوشه: ${mir.done}/${mir.found}${mir.failed ? ` (${mir.failed} خطا)` : ''}`);
+
+          const userWork = await doDoc(meta.userColl, userSpecs, u); // آواتار/فیلدهای خود سند
+          if (userWork === -1) return gracefulStop();
+          let work = mir.done + userWork;
           let docsDone = 1;
           const uc = st.run.colls[meta.userColl];
           if (uc) uc.scanned += 1;
