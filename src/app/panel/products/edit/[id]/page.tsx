@@ -204,12 +204,19 @@ export default function EditProductPage() {
           p.consumerUnitAmount && p.consumerUnitAmount > 0
             ? p.consumerUnitAmount.toLocaleString('en-US')
             : '',
-        consumerUnit: p.consumerUnit ?? '',
+        // (۳۰-۱۲ بازنگری) رکوردهای قدیمی بدون واحدِ مصرف با تعداد > ۱ یعنی
+        // «عدد در بسته» (نمایش همیشه عدد فرض می‌کرد) — همان را صریح می‌کنیم تا
+        // قانون «واحد یکسان = نسبت ۱» آن‌ها را له نکند
+        consumerUnit:
+          p.consumerUnit ?? (p.consumerUnitAmount && p.consumerUnitAmount > 1 ? 'عدد' : ''),
         consumerPrice:
           p.consumerPrice && p.consumerPrice > 0 ? p.consumerPrice.toLocaleString('en-US') : '',
         tiers: (p.tieredDiscounts ?? []).map((t) => ({
           min: t.min.toLocaleString('en-US'),
           percent: t.percent.toLocaleString('en-US'),
+          // (۳۰-۱۲ بازنگری) قیمت دقیقِ ذخیره‌شدهٔ پله — اگر فروشنده با قیمت وارد کرده
+          price: t.price && t.price > 0 ? t.price.toLocaleString('en-US') : '',
+          lastEdit: (t.price && t.price > 0 ? 'price' : 'percent') as 'price' | 'percent',
         })),
       },
     });
@@ -268,7 +275,7 @@ export default function EditProductPage() {
               ? 'حداقل سفارش نمی‌تواند از موجودی بیشتر باشد.'
               : num(d.minSalePrice) < 1000
                 ? 'قیمت صحیح را وارد کنید.'
-                : consumerError(d.consumer) || null,
+                : consumerError(d.consumer, d.minSalePrice) || null,
       photos: existingPhotos.length + readyNewPhotos.length === 0 && !newPhotosPreparing ? 'حداقل یک تصویر برای محصول نگه دارید.' : null,
       description:
         d.description.trim().length < 30 ? 'توضیحات محصول را کامل‌تر بنویسید (حداقل ۳۰ حرف).' : null,

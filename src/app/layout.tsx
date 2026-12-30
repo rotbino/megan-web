@@ -64,6 +64,12 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
+  // (۳۰-۱۲ خواستهٔ مالک) دکمهٔ «تایید» مودال ورود زیر صفحه‌کلید موبایل نپرَد:
+  // اندروید-کروم با این گزینه «چیدمان» را با کیبورد کوچک می‌کند (نه فقط
+  // بخش دیداری) ⇒ هر چیزِ چسبیده به پایین صفحه — مثل بات‌شیت ورود — بالای
+  // کیبورد می‌آید و دکمه همان لحظه دیده می‌شود (iOS در بات‌شیت با
+  // visualViewport بلند می‌شود — bottom-sheet.tsx)
+  interactiveWidget: "resizes-content",
 };
 
 /**

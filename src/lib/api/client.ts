@@ -77,7 +77,12 @@ export function clearTokens(): void {
 
 let refreshInFlight: Promise<boolean> | null = null;
 
-/** تمدید توکن‌ها با رفرش‌توکن چرخشی — فقط یک بار هم‌زمان */
+/** تمدید توکن‌ها با رفرش‌توکن چرخشی — فقط یک بار هم‌زمان.
+ *
+ * (۳۰-۱۲ «لاگین تلگرامی») توکن‌ها فقط وقتی پاک می‌شوند که سرور «صریحاً»
+ * رفرش‌توکن را رد کند (۴۰۱) — خطاهای گذرا (بوت/ری‌بیلد سرور، ۵xx، قطعی
+ * شبکه) دیگر نشست کاربر را نمی‌پوشانند؛ بعداً دوباره تلاش می‌شود و همین
+ * یک تغییر، «با هر بیلد همه لاگ‌اوت شدند» را می‌بُرَد. */
 export async function tryRefreshTokens(): Promise<boolean> {
   if (isServer()) return false;
   if (refreshInFlight) return refreshInFlight;
@@ -91,15 +96,20 @@ export async function tryRefreshTokens(): Promise<boolean> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: tokens.refreshToken }),
       });
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => null)) as {
         status: boolean;
         data?: { accessToken: string; refreshToken: string };
-      };
-      if (json.status && json.data) {
+      } | null;
+      if (json?.status && json.data) {
         setTokens(json.data);
         return true;
       }
-      clearTokens();
+      // فقط ردِ صریح سرور (۴۰۱ = رفرش‌توکن واقعاً مُرده) پاک می‌کند؛
+      // ۵۰۲/۵xx/قطعی = توکن‌ها سرِ جایشان؛ دفعهٔ بعد دوباره تلاش
+      if (res.status === 401) {
+        clearTokens();
+        return false;
+      }
       return false;
     } catch {
       return false;
@@ -109,6 +119,36 @@ export async function tryRefreshTokens(): Promise<boolean> {
   })();
 
   return refreshInFlight;
+}
+
+// ─── نگه‌دارندهٔ نشست (۳۰-۱۲ «لاگین تلگرامی») ─────────────────────────────────
+
+/** عمر باقی‌ماندهٔ اکسس‌توکن (ثانیه) — خواندن payload بدون کتابخانه؛
+ *  null = توکن نیست/ناخوانا (همچنین توکن‌های بدون exp) */
+export function accessTokenTtlSec(): number | null {
+  if (isServer()) return null;
+  const t = getTokens()?.accessToken;
+  if (!t) return null;
+  try {
+    const payload = JSON.parse(
+      atob(t.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/') ?? ''),
+    ) as { exp?: number };
+    if (typeof payload.exp !== 'number') return null;
+    return payload.exp - Math.floor(Date.now() / 1000);
+  } catch {
+    return null;
+  }
+}
+
+/** تمدید بی‌صدای نشست — وقتی اکسس‌توکن نزدیک انقضا/منقضی شده باشد.
+ *  «تا خود کاربر خروج نزند لاگین می‌ماند»: تبِ باز/برگشته خودش را تازه
+ *  نگه می‌دارد و کاربرِ بعد از یک ماه هم بی‌دردسر برمی‌گردد. */
+export async function ensureFreshSession(minTtlSec = 24 * 3600): Promise<boolean> {
+  if (isServer()) return false;
+  if (!getTokens()?.refreshToken) return false;
+  const ttl = accessTokenTtlSec();
+  if (ttl != null && ttl > minTtlSec) return true;
+  return tryRefreshTokens();
 }
 
 // ─── فراخوانی اصلی ────────────────────────────────────────────────────────────

@@ -22,8 +22,8 @@ export interface ConsumerPricing {
   consumerPrice: number | null;
   /** حاشیه سود خریدار (٪) — null = قابل محاسبه نیست */
   profitPercent: number | null;
-  /** پله‌های تخفیف خرید — [] = ندارد */
-  tiers: Array<{ min: number; percent: number }>;
+  /** پله‌های تخفیف خرید — [] = ندارد؛ price = قیمت دقیق پس از تخفیف (۳۰-۱۲) */
+  tiers: Array<{ min: number; percent: number; price?: number }>;
 }
 
 /** شکل ورودی — هم Product و هم ردیف snake_case لیست بازار را می‌پذیرد */
@@ -31,7 +31,7 @@ type ConsumerSource = Pick<Product, 'unit' | 'minSalePrice'> & {
   consumerUnitAmount?: number | null;
   consumerUnit?: string | null;
   consumerPrice?: number | null;
-  tieredDiscounts?: Array<{ min: number; percent: number }> | null;
+  tieredDiscounts?: Array<{ min: number; percent: number; price?: number }> | null;
   profitPercent?: number | null;
 };
 
@@ -55,9 +55,13 @@ export function consumerPricingOf(p: ConsumerSource): ConsumerPricing | null {
     amount,
     consumerPrice,
     profitPercent,
-    tiers: (p.tieredDiscounts ?? []).filter(
-      (t) => t && Number.isFinite(t.min) && Number.isFinite(t.percent),
-    ),
+    tiers: (p.tieredDiscounts ?? [])
+      .filter((t) => t && Number.isFinite(t.min) && Number.isFinite(t.percent))
+      .map((t) => ({
+        min: t.min,
+        percent: t.percent,
+        ...(Number.isFinite(t.price) && (t.price as number) > 0 ? { price: t.price as number } : {}),
+      })),
   };
 }
 
@@ -67,21 +71,24 @@ export const hasConsumerPricing = (p: ConsumerSource): boolean =>
 
 /** پلهٔ برخورده برای مقدار خرید — بزرگ‌ترین min ≤ qty؛ null = بدون تخفیف */
 export function tierFor(
-  tiers: Array<{ min: number; percent: number }> | null | undefined,
+  tiers: Array<{ min: number; percent: number; price?: number }> | null | undefined,
   qty: number,
-): { min: number; percent: number } | null {
+): { min: number; percent: number; price?: number } | null {
   if (!tiers || tiers.length === 0 || !Number.isFinite(qty)) return null;
-  let hit: { min: number; percent: number } | null = null;
+  let hit: { min: number; percent: number; price?: number } | null = null;
   for (const t of tiers) if (t.min <= qty && (!hit || t.min > hit.min)) hit = t;
   return hit;
 }
 
-/** قیمت هر واحد عمده بعد از تخفیف پله‌ای برای مقدار خرید (تومان) */
+/** قیمت هر واحد عمده بعد از تخفیف پله‌ای برای مقدار خرید (تومان) —
+ *  قیمت دقیقِ ذخیره‌شدهٔ پله (وقتی فروشنده با قیمت وارد کرده) بر درصد ترجیح دارد */
 export function tieredUnitPrice(
   unitPrice: number,
-  tiers: Array<{ min: number; percent: number }> | null | undefined,
+  tiers: Array<{ min: number; percent: number; price?: number }> | null | undefined,
   qty: number,
 ): number {
   const t = tierFor(tiers, qty);
-  return t ? Math.round(unitPrice * (1 - t.percent / 100)) : unitPrice;
+  if (!t) return unitPrice;
+  if (t.price && t.price > 0) return t.price;
+  return Math.round(unitPrice * (1 - t.percent / 100));
 }

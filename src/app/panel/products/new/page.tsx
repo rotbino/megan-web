@@ -52,6 +52,7 @@ import { CategoryCascade } from '@/components/panel/product-form/category-cascad
 import { PanelCard } from '@/components/panel/panel-parts';
 import { UnitInput } from '@/components/shared/unit-input';
 import { attrActive } from '@/lib/catalog-v2';
+import { resolveConsumerAmount } from '@/lib/units';
 import { isBackendFriendlyImage, isLikelyImageFile, optimizeProductImage } from '@/lib/image-optimize';
 import { toFa } from '@/lib/format';
 import { cn, scrollPanelTop, stripBrandWord } from '@/lib/utils';
@@ -223,7 +224,8 @@ export default function RegisterProductPage() {
       if (num(draft.minSaleAmount) > num(draft.stock)) return 'حداقل سفارش نمی‌تواند از موجودی بیشتر باشد.';
       if (num(draft.minSalePrice) < 1000) return 'قیمت صحیح را وارد کنید.';
       // (۳۰-۱۲) قیمت مصرف‌کننده/پله‌ها — فقط وقتی بخش پر شده اعتبارسنجی می‌شود
-      const cErr = consumerError(draft.consumer);
+      // (۳۰-۱۲ بازنگری) کف قیمت عمده هم می‌رود تا «قیمت پس از تخفیف» با آن سنجیده شود
+      const cErr = consumerError(draft.consumer, draft.minSalePrice);
       if (cErr) return cErr;
     }
     if (s === 3 && readyPhotos.length === 0 && !photosPreparing) return 'حداقل یک تصویر برای محصول بارگذاری کنید.';
@@ -809,23 +811,36 @@ export default function RegisterProductPage() {
           {(num(draft.consumer.consumerPrice) > 0 || draft.consumer.tiers.length > 0) && (
             <div className="space-y-1.5 rounded-md border border-success/30 bg-success-soft/50 p-3">
               <p className="text-[12.5px] font-extrabold text-success-deep">قیمت مصرف‌کننده و تخفیف‌ها</p>
-              {num(draft.consumer.consumerPrice) > 0 && (
-                <div className="flex items-center justify-between gap-3 text-[11.5px]">
-                  <span className="shrink-0 text-muted-foreground">قیمت مصرف‌کننده</span>
-                  <span className="font-num font-bold">
-                    {toFa(num(draft.consumer.consumerPrice))} تومان /{' '}
-                    {draft.consumer.consumerUnit.trim() || leaf?.unit || 'واحد'}
-                    {num(draft.consumer.consumerUnitAmount) > 1 &&
-                      ` (هر ${leaf?.unit ?? 'واحد'} ${toFa(num(draft.consumer.consumerUnitAmount))} ${draft.consumer.consumerUnit.trim() || 'واحد'})`}
-                  </span>
-                </div>
-              )}
+              {num(draft.consumer.consumerPrice) > 0 && (() => {
+                // نسبت واقعی (جدول واحدها) — نه ورودی خام؛ واحد یکسان = ۱
+                const r = resolveConsumerAmount(
+                  leaf?.unit ?? 'کیلوگرم',
+                  draft.consumer.consumerUnit,
+                  draft.consumer.consumerUnitAmount,
+                );
+                return (
+                  <div className="flex items-center justify-between gap-3 text-[11.5px]">
+                    <span className="shrink-0 text-muted-foreground">قیمت مصرف‌کننده</span>
+                    <span className="font-num font-bold">
+                      {toFa(num(draft.consumer.consumerPrice))} تومان / {r.unit}
+                      {r.amount > 1 &&
+                        ` (هر ${leaf?.unit ?? 'واحد'} ${toFa(r.amount.toLocaleString('en-US'))} ${r.unit})`}
+                    </span>
+                  </div>
+                );
+              })()}
               {draft.consumer.tiers.length > 0 && (
                 <div className="flex items-center justify-between gap-3 text-[11.5px]">
                   <span className="shrink-0 text-muted-foreground">تخفیف پله‌ای</span>
-                  <span className="font-bold">
+                  <span className="font-num font-bold">
                     {draft.consumer.tiers
-                      .map((t) => `از ${toFa(num(t.min))} ${leaf?.unit ?? 'واحد'} → ${toFa(num(t.percent))}٪`)
+                      .map(
+                        (t) =>
+                          `از ${toFa(num(t.min))} ${leaf?.unit ?? 'واحد'} → ${toFa(num(t.percent))}٪` +
+                          (num(t.price) > 0
+                            ? ` (${toFa(num(t.price).toLocaleString('en-US'))} تومان)`
+                            : ''),
+                      )
                       .join(' ، ')}
                   </span>
                 </div>

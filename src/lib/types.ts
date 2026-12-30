@@ -148,8 +148,10 @@ export interface Product {
   consumerUnit?: string | null;
   /** «قیمت مصرف‌کننده» — قیمت خردهٔ هر واحد مصرف (تومان) */
   consumerPrice?: number | null;
-  /** تخفیف پله‌ای خرید — [{min, percent}] مرتب‌شده؛ خالی = ندارد */
-  tieredDiscounts?: Array<{ min: number; percent: number }> | null;
+  /** تخفیف پله‌ای خرید — [{min, percent, price?}] مرتب‌شده؛ خالی = ندارد.
+   *  price = قیمت دقیق پس از تخفیف هر واحد عمده (اگر فروشنده با قیمت وارد کرده)؛
+   *  نبودش = از درصد روی کف قیمت محاسبه می‌شود (۳۰-۱۲ بازنگری: ورودی دوگانه) */
+  tieredDiscounts?: Array<{ min: number; percent: number; price?: number }> | null;
   /** حاشیه سود خریدار (٪) — denorm بک‌اند؛ null = داده ناکافی */
   profitPercent?: number | null;
 }

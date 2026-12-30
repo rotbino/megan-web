@@ -23,7 +23,7 @@ import {
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { getTokens } from '@/lib/api/client';
+import { getTokens, ensureFreshSession } from '@/lib/api/client';
 import { fetchAuthUser, logoutRemote, updateUserRoleRemote } from '@/lib/mock/api';
 import { closeChatSocket } from '@/lib/api/socket';
 import { silentResubscribeIfGranted } from '@/lib/push';
@@ -104,8 +104,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const cached = normalizeCachedUser(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
         // eslint-disable-next-line react-hooks/set-state-in-effect -- خواندن حافظه مرورگر فقط بعد از مونت ممکن است (الگوی استاندارد هیدریشن)
         if (cached) setUser(cached);
-        // تصحیح از پروفایل واقعی — نام/آواتار/نقش همیشه از بک‌اند می‌آید
-        void fetchAuthUser()
+        // (۳۰-۱۲ «لاگین تلگرامی») اول بی‌صدا تمدید کن (اکسس‌توکنِ مُده = رفرش)،
+        // بعد پروفایل — ترتیب مهم است: پروفایل با توکنِ تازه ۴۰۱ نمی‌خورد
+        void ensureFreshSession(0)
+          .then(() => fetchAuthUser())
           .then((fresh) => {
             if (fresh) {
               setUser(fresh);
@@ -113,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               // وب‌پوش (B10): نشست برگشته — اگر اجازهٔ اعلان دارد بی‌صدا تمدید کن
               void silentResubscribeIfGranted();
             } else {
+              // ردِ صریح ۴۰۱ بود (توکن‌ها هم خودشان پاک شده‌اند) — خروج واقعی
               setUser(null);
               persist(null);
             }
@@ -127,6 +130,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       /* نشست خراب — نادیده بگیر */
     }
   }, [persist]);
+
+  // (۳۰-۱۲ «لاگین تلگرامی») نگه‌دارندهٔ نشست: تبِ باز/برگشته و هر ۱۵ دقیقه،
+  // اگر اکسس‌توکن به کمتر از ۲۴ ساعت مانده باشد بی‌صدا تمدید می‌شود — کاربر
+  // تا خودش «خروج» نزند لاگین می‌ماند (هزینهٔ پیامکِ ورود هم صفر می‌شود)
+  useEffect(() => {
+    const tick = () => void ensureFreshSession().catch(() => undefined);
+    tick();
+    const onWake = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    const id = setInterval(tick, 15 * 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+      clearInterval(id);
+    };
+  }, []);
 
   const login = useCallback(
     (u: SessionUser) => {

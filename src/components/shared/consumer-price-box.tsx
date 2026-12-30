@@ -96,8 +96,11 @@ export function ConsumerPriceBox({ product }: { product: Product }) {
                       {toFa(String(t.percent))}٪ تخفیف
                     </td>
                     <td className="font-num py-1 text-start font-bold text-foreground">
+                      {/* (۳۰-۱۲) قیمت دقیقِ واردشدهٔ فروشنده برتر است؛ نبود = از درصد */}
                       {priceFa(
-                        Math.round((product.minSalePrice ?? 0) * (1 - t.percent / 100)),
+                        t.price && t.price > 0
+                          ? t.price
+                          : Math.round((product.minSalePrice ?? 0) * (1 - t.percent / 100)),
                       )}
                     </td>
                   </tr>

@@ -67,19 +67,23 @@ export function CatalogSaveButton({
         aria-label={isSaved ? 'حذف ذخیرهٔ کاتالوگ' : 'ذخیرهٔ کاتالوگ'}
         title={isSaved ? 'ذخیره شده — حذف از لیست' : 'ذخیرهٔ کاتالوگ در آیمچ'}
         className={cn(
-          'flex h-10 items-center gap-2 rounded-full bg-card px-4 text-sm font-medium text-card-foreground shadow-[0_2px_8px_rgba(0,0,0,0.14)] transition hover:brightness-95',
-          // (۳۰-۱۲ خواستهٔ مالک) بعد از ذخیره = سبز، نه رنگ برند — بازخورد
-          // «انجام شد» همیشه سبز است
-          isSaved && 'border border-emerald-500/40 text-emerald-700 dark:text-emerald-400',
+          // (۳۰-۱۲ بازنگری مالک — «روی عکس واضح نیست») دکمهٔ مهم است و باید
+          // بی‌واسطه چشم بیفتد: سبز پررنگ با متن سفید — نه رنگ برند (بیش‌ازحد
+          // استفاده شده) و نه سفیدِ کم‌رنگِ قبل. قبل/بعدِ ذخیره هر دو سبز
+          // می‌مانند؛ تیک + متن تفاوت را می‌گوید
+          'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold text-white transition',
+          isSaved
+            ? 'bg-emerald-700 shadow-[0_2px_10px_rgba(4,120,87,0.45)] ring-1 ring-white/40 hover:bg-emerald-800'
+            : 'bg-emerald-600 shadow-[0_2px_10px_rgba(5,150,105,0.45)] hover:bg-emerald-700',
           className,
         )}
       >
         {toggle.isPending ? (
           <Loader2 size={17} className="animate-spin" />
         ) : isSaved ? (
-          <Check size={17} strokeWidth={2.6} className="text-emerald-600" />
+          <Check size={17} strokeWidth={2.6} />
         ) : (
-          <Bookmark size={17} />
+          <Bookmark size={17} strokeWidth={2.4} />
         )}
         {label ?? (isSaved ? 'ذخیره شد' : 'ذخیره کاتالوگ')}
       </button>

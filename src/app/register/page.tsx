@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Loader2, MapPin } from 'lucide-react';
 import { Header } from '@/components/layout/header';
@@ -38,6 +38,15 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  // (۳۰-۱۲ خواستهٔ مالک) دکمهٔ ورود باید با باز‌شدن صفحه‌کلید موبایل بی‌صدا
+  // بالای کیبورد بیاید — نه اینکه زیرش قایم شود و کاربر از ادامه منصرف شود
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const revealSubmit = () => {
+    setTimeout(
+      () => submitRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+      350,
+    );
+  };
   // کد معرف (کوکی imach_ref) بی‌صدا در loginWithSession به بک‌اند می‌رود —
   // بدون نمایش به کاربر (خواستهٔ مالک ۱-۱۲ عصر: بدون توضیحات اضافی)
 
@@ -209,11 +218,12 @@ export default function RegisterPage() {
                       className="font-num rounded-md text-center text-base tracking-widest"
                       autoFocus
                       autoComplete="tel"
+                      onFocus={revealSubmit}
                     />
                   </div>
                   {error && <p className="text-xs text-destructive">{error}</p>}
                   {/* هم‌قدِ اینپوت موبایل — قانون تناسب RULES.md §۱ (h-12 / md:h-13) */}
-                  <Button type="submit" size="lg" className="h-12 w-full rounded-md md:h-13" disabled={loginMutation.isPending}>
+                  <Button ref={submitRef} type="submit" size="lg" className="h-12 w-full rounded-md md:h-13" disabled={loginMutation.isPending}>
                     {loginMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : null}
                     {loginMutation.isPending ? 'در حال ورود…' : 'ورود به آیمچ'}
                   </Button>
@@ -232,6 +242,7 @@ export default function RegisterPage() {
                       maxLength={72}
                       className="rounded-md text-center"
                       autoFocus
+                      onFocus={revealSubmit}
                     />
                   </div>
                   {loginMutation.isPending && (
@@ -241,7 +252,7 @@ export default function RegisterPage() {
                   )}
                   {error && <p className="text-center text-xs text-destructive">{error}</p>}
                   {/* هم‌قدِ اینپوت رمز (h-12 / md:h-13) */}
-                  <Button type="submit" size="lg" className="h-12 w-full rounded-md md:h-13" disabled={loginMutation.isPending}>
+                  <Button ref={submitRef} type="submit" size="lg" className="h-12 w-full rounded-md md:h-13" disabled={loginMutation.isPending}>
                     {loginMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : null}
                     {loginMutation.isPending ? 'در حال بررسی…' : 'ورود'}
                   </Button>
