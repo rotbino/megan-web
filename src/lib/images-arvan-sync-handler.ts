@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { serverImageSourceMode } from './image-host';
 
 /**
  * ── همگام‌سازی پس‌زمینهٔ «آپلودهای تازه» به آروان — هندلر مشترک (۲۹-۱۲) ────────
@@ -32,8 +33,10 @@ export async function imagesArvanSyncHandler(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { path?: string };
   const p = String(body.path || '');
 
-  // مود فعال نیست یا کلیدها نیستند → بی‌صدا بی‌اثر (لوکال‌دیو/ورسل)
-  if (process.env.IMAGE_SOURCE !== 'arvan' || !process.env.ARVAN_ACCESS_KEY || !process.env.ARVAN_SECRET_KEY) {
+  // مود فعال نیست یا کلیدها نیستند → بی‌صدا بی‌اثر (لوکال‌دیو/ورسل).
+  // (۳۰-۱۲) پیش‌فرض مود arvan شد (serverImageSourceMode) — پس از «انتقال
+  // کامل»، فقط مقدار صریح IMAGE_SOURCE=local این مسیر را خاموش می‌کند.
+  if (serverImageSourceMode() !== 'arvan' || !process.env.ARVAN_ACCESS_KEY || !process.env.ARVAN_SECRET_KEY) {
     return new NextResponse(null, { status: 204, headers: NO_STORE });
   }
   if (!PATH_RE.test(p) || p.includes('..')) {

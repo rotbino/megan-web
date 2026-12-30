@@ -12,9 +12,10 @@ import { PhoneReveal } from '@/components/shared/phone-reveal';
  *
  * (۳۰-۱۲ خواستهٔ مالک) سه دکمهٔ هم‌اندازه و جمع‌وجور که از عرض صفحه بیرون
  * نمی‌زنند: «گفتگو» + «تماس» + «کاتالوگ» (لینک کاتالوگ فروشنده).
- * (۳۰-۱۲ بازنگری عصر — هم‌رنگ با نوار کاتالوگ) هر دکمه رنگ خودش:
- * گفتگو نارنجی، تماس سبز، کاتالوگ رنگ برند — خوانا و یکدست در کل سایت.
- * دکمه‌های بدنهٔ صفحه در موبایل حذف شده‌اند و تنها اقدامات تماس همین‌جاست.
+ * (۳۰-۱۲ بازنگری دوم — عصر) نسخهٔ سه‌رنگ «زیاد جالب نشد»؛ هر سه دکمه
+ * هم‌پوشه و خنثی شدند (bg-muted + متن foreground) — دقیقاً همان پوشهٔ
+ * نوار کاتالوگ (catalog-contact) تا کل سایت یکدست باشد.
+ * دکمه‌های بدنهٔ صفحه در موبایل حذف شده‌اند و تنها اقدامات تماس همین‌جاست。
  */
 export function MobileContactBar({
   productId,
@@ -29,40 +30,41 @@ export function MobileContactBar({
   sellerName: string;
   productName?: string;
 }) {
+  // پوشهٔ واحدِ هر سه دکمه — هم‌نفسِ نوار کاتالوگ (CatalogContactFooter)
+  const BTN =
+    'flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-muted px-1 text-[13px] font-bold text-foreground transition-colors hover:bg-accent';
+
   return (
     <div
       className="fixed inset-x-0 bottom-[58px] m-0 z-40 flex h-[72px] items-center gap-2 bg-card px-3 shadow-[0_-1px_8px_rgba(0,0,0,0.1)] nav-desktop:hidden"
       role="toolbar"
       aria-label="تماس با فروشنده"
     >
-      {/* گفتگو — نارنجی (همان رنگ نوار کاتالوگ؛ هم‌رنگی سراسری اکشن‌های گفتگو) */}
+      {/* گفتگو */}
       <ChatDialog
         productId={productId}
         sellerUserName={sellerUserName}
         sellerId={sellerId}
         sellerName={sellerName}
         productName={productName}
-        className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-orange-500 px-1 text-[13px] font-bold text-white shadow-sm transition-[filter] hover:bg-orange-600"
+        className={BTN}
         buttonLabel="گفتگو"
       />
-      {/* تماس — سبز (همان رنگ نوار کاتالوگ) */}
+      {/* تماس */}
       <PhoneReveal sellerName={sellerName} productId={productId}>
-        <button
-          type="button"
-          className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-success px-1 text-[13px] font-bold text-white shadow-sm transition-[filter] hover:bg-success-deep"
-        >
+        <button type="button" className={BTN}>
           <Phone size={16} />
           {/* موبایل: «تماس» — این نوار فقط موبایل است */}
           تماس
         </button>
       </PhoneReveal>
-      {/* کاتالوگ — رنگ برند آیمچ؛ سند فروشنده در آیمچ */}
+      {/* کاتالوگ — سند فروشنده در آیمچ */}
       {sellerUserName && (
         <Link
           href={`/c/${sellerUserName}`}
           aria-label={`کاتالوگ محصولات ${sellerName}`}
           title={`کاتالوگ محصولات ${sellerName}`}
-          className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-md bg-primary px-1 text-[13px] font-bold text-primary-foreground shadow-sm transition-[filter] hover:brightness-95"
+          className={BTN}
         >
           <BookOpen size={16} />
           کاتالوگ

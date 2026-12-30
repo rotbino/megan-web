@@ -129,6 +129,18 @@ export function ProfileHero({
               اشتراک‌گذاری به هدر کاتالوگ منتقل شد؛ خودِ فروشنده دکمه ندارد */}
           <CatalogSaveButton sellerUserName={user.userName} variant="banner" />
         </div>
+
+        {/* ذخیرهٔ کاتالوگ موبایل (۳۰-۱۲ بازنگری دوم مالک) — از ردیفِ تنها و
+            رهاشده کنار هویت، به گوشهٔ بالا-چپِ خودِ بنر منتقل شد («روی عکس هم
+            در سمت چپ بالای عکس می‌تونی بزاریش»)؛ دقیقاً همان نقطهٔ قرص ذخیره
+            در دسکتاپ. ردیف هویت/استان-شهر هم خلوت می‌ماند */}
+        <div className="absolute left-3 top-3 lg:hidden">
+          <CatalogSaveButton
+            sellerUserName={user.userName}
+            variant="banner"
+            className="!h-9 !px-3.5 !text-xs"
+          />
+        </div>
       </div>
 
       {/* ─── ردیف هویت — آواتار روی بنر + نام + متا + دکمه‌ها (cp-header-container) ─── */}
@@ -211,10 +223,10 @@ export function ProfileHero({
           </div>
 
           {/* دکمه‌های اقدام (۳۰-۱۲ خواستهٔ مالک — استقلال کاتالوگ):
-              موبایل: تماس/گفتگو/پروفایل آیمچ در نوار فیکس پایین کاتالوگ‌اند و
-              تکرارِ بدنه حذف شد؛ فقط «ذخیرهٔ کاتالوگ» به‌صورت لیبل ظریف می‌ماند.
-              دسکتاپ: تماس + گفتگو + «پروفایل آیمچ» (پل کاتالوگ به آیمچ —
-              پروفایل تجاری فروشنده) در انتهای ردیف. */}
+              موبایل: تماس/گفتگو/بازار در نوار فیکس پایین کاتالوگ‌اند و
+              تکرارِ بدنه حذف شد؛ «ذخیرهٔ کاتالوگ» هم از این ردیف رفت و قرصِ
+              بالا-چپِ بنر شد. دسکتاپ: تماس + گفتگو + «پروفایل آیمچ» (پل
+              کاتالوگ به آیمچ — پروفایل تجاری فروشنده) در انتهای ردیف. */}
           <div className="hidden items-center gap-3 nav-desktop:flex">
             {callEnabled && (
               <PhoneReveal sellerName={name} userName={user.userName}>
@@ -240,14 +252,6 @@ export function ProfileHero({
                 پروفایل آیمچ
               </Link>
             </Button>
-          </div>
-          {/* ذخیرهٔ کاتالوگ — موبایل: لیبل ظریف زیر هویت (۳۰-۱۲)؛ دسکتاپ: قرص
-              روی بنر (variant=banner بالا) */}
-          <div className="hidden nav-mobile:block">
-            <CatalogSaveButton
-              sellerUserName={user.userName}
-              className="!h-9 !w-auto !px-4 !text-xs"
-            />
           </div>
         </div>
       </div>

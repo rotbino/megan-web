@@ -2,6 +2,12 @@
  * ── سوییچر منبع تصاویر — آروان (arvan) | سرور لوکال (local) ───────────────────
  * (۲۹-۱۲ — خواستهٔ مالک: «تصاویر از آروان بیان یا از خود سرور، بصورت سوییچر»)
  *
+ * (۳۰-۱۲ — مالک: «انتقال تصاویر به آروان کامل شد؛ متغیر را روی آروان بگذار»)
+ * پیش‌فرض از این پس «arvan» است — باکت آین‌همهٔ کامل دیسک پارس‌پک است و
+ * هدفِ کاهش بار سرور هم فقط با سرو از آروان برآورده می‌شود. برگشتِ موقت
+ * به پارس‌پک = .env فرانت: IMAGE_SOURCE=local + ری‌استارت (فایل‌های پارس‌پک
+ * سرِ جایشان ماندند؛ هرگز پاک نشدند).
+ *
  * قرارداد URL (بعد از مهاجرت): DB مسیرهای «نسبی» مثل /uploads/products/1/abc.webp
  * ذخیره می‌کند؛ این‌جا در لحظهٔ رندر به مقصدِ فعال تبدیل می‌شود:
  *  • arvan → https://imach.s3.ir-central1.arvanstorage.ir/uploads/… (تخلیهٔ
@@ -9,7 +15,7 @@
  *  • local → همان /uploads/… (مروگر از خود دامنه/لوکال می‌گیرد؛ روی سرور nginx،
  *    در dev ری‌رایت next.config → بک‌اند)
  * URLهای «مطلق» (ردیف‌های مهاجرت‌نشده یا CDNهای بیرونی) دست‌نخورده می‌گذرند —
- * پس تا پیش از سوییچ، هیچ‌چیز عوض نمی‌شود.
+ * پس سوییچ هیچ‌وقت چیزی را نمی‌شکند.
  *
  * سوییچ: IMAGE_SOURCE=arvan|local در .env فرانت + ری‌استارت (بدون rebuild)؛
  * مقدار برای سمت کلاینت با یک اسکریپت کوچک در app/layout تزریق می‌شود
@@ -23,13 +29,23 @@ export const ARVAN_PUBLIC_BASE = (
   process.env.ARVAN_PUBLIC_BASE || 'https://imach.s3.ir-central1.arvanstorage.ir'
 ).replace(/\/+$/, '');
 
+/**
+ * مود فعال — سمت سرور/env: پیش‌فرض «arvan» (۳۰-۱۲، پس از «انتقال کامل»)؛
+ * فقط مقدار صریح «local» برمی‌گرداند به پارس‌پک. یک تابع جدا تا کدهای
+ * سمت سرور (هندلر همگام‌سازی آروان و…) همان پیش‌فرض را ببینند و
+ * نمایش و همگام‌سازی هرگز از هم جدا نشوند.
+ */
+export function serverImageSourceMode(): ImageSourceMode {
+  return process.env.IMAGE_SOURCE === 'local' ? 'local' : 'arvan';
+}
+
 /** مود فعال — کلاینت از مقدار تزریق‌شدهٔ layout، سرور از env */
 export function imageSourceMode(): ImageSourceMode {
   if (typeof window !== 'undefined') {
     const v = (window as unknown as { __IMACH_IMAGE_SOURCE__?: string }).__IMACH_IMAGE_SOURCE__;
     if (v === 'arvan' || v === 'local') return v;
   }
-  return process.env.IMAGE_SOURCE === 'arvan' ? 'arvan' : 'local';
+  return serverImageSourceMode();
 }
 
 /**
