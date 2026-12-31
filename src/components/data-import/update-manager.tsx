@@ -496,7 +496,7 @@ export function UpdateManager() {
 
   // ── جمع کل پاس ──
   const totals = useMemo(() => {
-    const t = { fetched: 0, kept: 0, inImach: 0, updated: 0, unchanged: 0, notInImach: 0, usersSeen: 0 };
+    const t = { fetched: 0, kept: 0, inImach: 0, updated: 0, unchanged: 0, skipped: 0, notInImach: 0, usersSeen: 0 };
     for (const b of batches) {
       if (!b.res) continue;
       t.fetched += b.res.fetched;
@@ -504,6 +504,7 @@ export function UpdateManager() {
       t.inImach += b.res.inImach;
       t.updated += b.res.updated;
       t.unchanged += b.res.unchanged;
+      t.skipped += b.res.skipped ?? 0;
       t.notInImach += b.res.notInImach;
       t.usersSeen += b.res.usersSeen;
     }
@@ -573,7 +574,7 @@ export function UpdateManager() {
       const t = totalsLabel(batchesRef.current);
       toast({
         title: 'پاس آپدیت تمام شد',
-        description: `${toFa(t.updated)} آگهی قیمتش تازه شد`,
+        description: `${toFa(t.updated)} آگهی قیمتش تازه شد${t.skipped > 0 ? ` • ${toFa(t.skipped)} رکورد خراب رد شد` : ''}`,
       });
     },
     [loadPending, recentDays, toast],
@@ -1192,6 +1193,12 @@ export function UpdateManager() {
               <span className="text-muted-foreground">
                 بدون تغییر: <b className="tabular-nums text-foreground">{toFa(totals.unchanged)}</b>
               </span>
+              {totals.skipped > 0 && (
+                <span className="text-muted-foreground">
+                  ردشده (دادهٔ خراب پاسکال):{' '}
+                  <b className="tabular-nums text-amber-700">{toFa(totals.skipped)}</b>
+                </span>
+              )}
               <span className="text-muted-foreground">
                 آگهی جدید پاسکال: <b className="tabular-nums text-foreground">{toFa(totals.notInImach)}</b>
               </span>
@@ -1203,7 +1210,7 @@ export function UpdateManager() {
                   key={b.index}
                   title={
                     b.res
-                      ? `آگهی ${toFa(b.res.fetched)} • در آیمچ ${toFa(b.res.inImach)} • آپدیت ${toFa(b.res.updated)} • کاربر جدید ${toFa(b.res.newUsers.length)}`
+                      ? `آگهی ${toFa(b.res.fetched)} • در آیمچ ${toFa(b.res.inImach)} • آپدیت ${toFa(b.res.updated)}${(b.res.skipped ?? 0) > 0 ? ` • ردشده ${toFa(b.res.skipped ?? 0)}${b.res.skippedIds?.length ? ` (${b.res.skippedIds.map(toFa).join('، ')})` : ''}` : ''} • کاربر جدید ${toFa(b.res.newUsers.length)}`
                       : b.error ?? ''
                   }
                   className={cn(
@@ -1624,8 +1631,12 @@ export function UpdateManager() {
 
 /** جمع کل برای توست پایان */
 function totalsLabel(bs: BatchRow[]) {
-  const t = { updated: 0 };
-  for (const b of bs) if (b.res) t.updated += b.res.updated;
+  const t = { updated: 0, skipped: 0 };
+  for (const b of bs)
+    if (b.res) {
+      t.updated += b.res.updated;
+      t.skipped += b.res.skipped ?? 0;
+    }
   return t;
 }
 

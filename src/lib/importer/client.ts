@@ -999,6 +999,11 @@ export interface ScanResult {
   inImach: number;
   updated: number;
   unchanged: number;
+  /** ردشده به‌خاطر دادهٔ نامعتبر پاسکال (عدد خارج از Int32) — آپدیت نشد
+   *  ولی بقیهٔ بچ سالم اعمال شد (۳۱-۱۲؛ پشتیبان قدیمی ممکن است ندهد → ?? ۰) */
+  skipped: number;
+  /** idهای ردشده — حداکثر ۲۰تا، برای نمایش به مالک */
+  skippedIds?: number[];
   notInImach: number;
   usersSeen: number;
   usersMissing: number;
