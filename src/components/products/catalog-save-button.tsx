@@ -25,8 +25,10 @@ export function CatalogSaveButton({
   sellerUserName: string;
   className?: string;
   label?: string;
-  /** banner = قرص روشن روی بنر کاتالوگ (دسکتاپ) — خواستهٔ مالک ۱۰-۱۱ دور ۵ */
-  variant?: 'default' | 'banner';
+  /** banner = قرص روشن روی بنر کاتالوگ (دسکتاپ) — خواستهٔ مالک ۱۰-۱۱ دور ۵
+   *  header (۳۱-۱۲) = قرص رنگی در هدر کاتالوگ کنار اشتراک‌گذاری — پیش از
+   *  ذخیره آبی، پس از ذخیره سبز؛ جایگزین قرص روی بنر شد */
+  variant?: 'default' | 'banner' | 'header';
 }) {
   const { user, requireAuth } = useAuth();
   const { toast } = useToast();
@@ -57,6 +59,38 @@ export function CatalogSaveButton({
         toast({ description: 'ذخیره موقتاً ممکن نشد؛ دوباره تلاش کنید.', variant: 'destructive' }),
     });
   };
+
+  if (variant === 'header') {
+    // (۳۱-۱۲ خواستهٔ مالک) دکمهٔ ذخیره از بنر به هدر کاتالوگ منتقل شد تا
+    // «کاملاً واضح و در دسترس» باشد — کنار اشتراک‌گذاری؛ رنگ متفاوت:
+    // پیش از ذخیره آبی (متمایز از قرمزِ اشتراک‌گذاری)، پس از ذخیره سبز.
+    // هم‌قالب دکمهٔ اشتراک‌گذاری هدر (h-9/text-xs)؛ موبایل فقط آیکون
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={isSaved}
+        aria-label={isSaved ? 'حذف ذخیرهٔ کاتالوگ' : 'ذخیرهٔ کاتالوگ'}
+        title={isSaved ? 'ذخیره شده — حذف از لیست' : 'ذخیرهٔ کاتالوگ در آیمچ'}
+        className={cn(
+          'flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white shadow-sm transition-[filter] hover:brightness-95',
+          isSaved
+            ? 'bg-emerald-600 hover:bg-emerald-700'
+            : 'bg-blue-600 hover:bg-blue-700',
+          className,
+        )}
+      >
+        {toggle.isPending ? (
+          <Loader2 size={15} className="animate-spin" />
+        ) : isSaved ? (
+          <Check size={15} strokeWidth={2.6} />
+        ) : (
+          <Bookmark size={15} strokeWidth={2.2} />
+        )}
+        <span className="hidden sm:inline">{label ?? (isSaved ? 'ذخیره شد' : 'ذخیره کاتالوگ')}</span>
+      </button>
+    );
+  }
 
   if (variant === 'banner') {
     return (

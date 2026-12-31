@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {ArrowRight, ChevronDown, LayoutGrid, Plus, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
 import { BrandLogo } from '@/components/shared/brand';
+import { useSmartBack } from '@/hooks/use-smart-back';
 import { TaxonomyIcon } from '@/lib/category-icons';
 import { HeaderUserMenu } from '@/components/layout/header-user-menu';
 import { TasksBell } from '@/components/shared/tasks-bell';
@@ -186,39 +187,18 @@ export function Header({
     };
   }, [setBar]);
 
-  /**
-   * بازگشت هوشمند (خواسته مالک ۹-۱۱ — صفحه جزئیات کالا): ناوبری داخلی در
-   * همین تب بوده → صفحهٔ قبلی سایت؛ ورود مستقیم از گوگل/لینک (صفحهٔ نخستِ
- * تب) → صفحه اول. نکست ۱۶ idx تاریخچه را در state نمی‌گذارد، پس علامت
-   * نشست: هر مونت هدر، اگر مسیس ذخیره‌شده با مسیر فعلی فرق دارد یعنی
-   * کاربر داخل سایت جابه‌جا شده است.
-   */
-  useEffect(() => {
-    try {
-      const last = sessionStorage.getItem('imach:lastPath');
-      if (last && last !== window.location.pathname) {
-        sessionStorage.setItem('imach:internalNav', '1');
-      }
-      sessionStorage.setItem('imach:lastPath', window.location.pathname);
-    } catch {
-      /* حالت خصوصی مرورگر — بازگشت به صفحه اول بی‌خطر است */
-    }
-  }, []);
+  // ── (۳۱-۱۲ خواستهٔ مالک — «عمل بک») بازگشت هوشمند: منبع واحد NavTracker
+  //    در ریشهٔ layout (ناوبری‌های همهٔ صفحات از جمله کاتالوگ را می‌بیند)؛
+  //    این هدر فقط مصرف‌کننده است — ناوبری داخلی → back واقعی به همان
+  //    صفحهٔ مبدا؛ ورود مستقیم/بیرونی → صفحهٔ اول سایت.
 
   // ── (دور ۶) صفحهٔ دستهٔ لیست محصولات؟ ← دکمهٔ «دسته بندی» به «فیلتر پیشرفته»
   //    تغییر می‌کند و به همان دسته در /product-list لینک می‌دهد (خواستهٔ مالک:
   //    «در زیر هدر به جای اون دسته بندی که کنار فروشنده شوید هست، بذار فیلتر
   //    پیشرفته. و لینک بده به صفحه فیلتر پیشرفته»).
-  const goBack = () => {
-    let internal = false;
-    try {
-      internal = sessionStorage.getItem('imach:internalNav') === '1';
-    } catch {
-      /* خواندن نشست ممکن نشد */
-    }
-    if (internal) router.back();
-    else router.push('/');
-  };
+  // ── (۳۱-۱۲) بازگشت هوشمند منبع واحد: useSmartBack (پرچمِ NavTracker) —
+  //    ناوبری داخلی → back واقعی به همان صفحهٔ مبدا؛ ورود بیرونی → خانه
+  const goBack = useSmartBack('/');
 
   const isSeller = user?.role === 'seller';
 

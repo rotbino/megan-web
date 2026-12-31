@@ -23,7 +23,11 @@ export default function Loading() {
               <Bone className="h-2.5 w-20" />
             </div>
           </div>
-          <Bone className="h-9 w-24 rounded-lg" />
+          {/* دو دکمهٔ هدر — ذخیره + اشتراک‌گذاری (هم‌شکل CatalogHeader جدید) */}
+          <div className="flex items-center gap-1.5">
+            <Bone className="h-9 w-16 rounded-lg sm:w-[112px]" />
+            <Bone className="h-9 w-16 rounded-lg sm:w-[104px]" />
+          </div>
         </div>
       </header>
 

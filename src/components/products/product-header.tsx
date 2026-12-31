@@ -6,7 +6,9 @@
  * آیکون اعلان، لینک اشتراک‌گذاری بیاد که برنامه‌های اشتراک‌گذاری را برای
  * به‌اشتراک‌گذاری لینک صفحه باز می‌کند».
  *
- *  • راست: دکمهٔ بازگشت (history، فالبک /product-list)
+ *  • راست: دکمهٔ بازگشت — (۳۱-۱۲ خواستهٔ مالک) «عمل بک واقعی»: از هر
+ *    صفحه‌ای که کاربر به اینجا آمده (کاتالوگ/لیست نتایج/…) با زدنش به همان
+ *    برمی‌گردد؛ ورود مستقیم/بیرونی → فالبک /product-list (useSmartBack)
  *  • میانه: عنوان آگهی truncate شده (فونتم بولد)
  *  • چپ: دکمهٔ اشتراک‌گذاری — موبایل Web Share بومی (واتساپ/تلگرام/… خود
  *    گوشی همراه با لینک صفحه)؛ دسکتاپ کپی لینک + توست
@@ -15,19 +17,14 @@
 
 import { useState } from 'react';
 import { ArrowRight, Check, Share2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useSmartBack } from '@/hooks/use-smart-back';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 export function ProductHeader({ title, url }: { title: string; url: string }) {
-  const router = useRouter();
+  const goBack = useSmartBack('/product-list');
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
-
-  const goBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) router.back();
-    else router.push('/product-list');
-  };
 
   const share = async () => {
     const full = url.startsWith('http') ? url : `${window.location.origin}${url}`;

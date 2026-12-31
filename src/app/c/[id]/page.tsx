@@ -226,6 +226,7 @@ export default async function CatalogPage({ params }: Props) {
         brandName={brandName}
         brandIcon={settings.brandIcon}
         brandLogo={settings.brandLogo}
+        sellerUserName={user.userName}
         sharePath={sharePath}
       />
       {/* ردپای بازدید کاتالوگ — برای فید «فروشندگان» و شخصی‌سازی (۱۸-۱۱) */}

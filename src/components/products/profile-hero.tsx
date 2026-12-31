@@ -17,12 +17,11 @@
  * «سفید روی سفید» می‌شد.
  */
 
-import { BadgeCheck, Crown, ExternalLink, MapPin, Phone } from 'lucide-react';
+import { BadgeCheck, Crown, MapPin, Phone, Store } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { PhoneReveal } from '@/components/shared/phone-reveal';
 import { ChatDialog } from '@/components/products/chat-dialog';
-import { CatalogSaveButton } from '@/components/products/catalog-save-button';
 import { PresenceDot } from '@/components/shared/presence-dot';
 import { RatingStars } from '@/components/shared/rating-stars';
 import { ArrowRightIcon } from '@/components/shared/pascal-icons';
@@ -30,7 +29,7 @@ import { findPresence, usePresenceStatus } from '@/lib/api/presence';
 import { imgSrc } from '@/lib/image-host';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { useRouter } from 'next/navigation';
+import { useSmartBack } from '@/hooks/use-smart-back';
 
 export interface ProfileHeroUser {
   id: string;
@@ -84,7 +83,6 @@ export function ProfileHero({
   const heading = headingPrefix ? `${headingPrefix} ${name}` : name;
   const location = [user.provinceName, user.cityName].filter(Boolean).join('، ');
   const special = user.activePakageType > 0;
-  const router = useRouter();
 
   // وضعیت زنده — SSR مقدار اولیه دارد (online/lastSeenAt)؛ این polling تازه نگه می‌دارد
   const { data: presenceItems } = usePresenceStatus({ userNames: [user.userName] });
@@ -92,11 +90,8 @@ export function ProfileHero({
   const online = live?.online ?? user.online ?? null;
   const lastSeenAt = live?.lastSeenAt ?? user.lastSeenAt ?? null;
 
-  /** بازگشت — فلش راست‌گرد (قانون RTL)؛ ورود مستقیم → همه آگهی‌ها */
-  const goBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) router.back();
-    else router.push('/product-list');
-  };
+  /** (۳۱-۱۲ خواستهٔ مالک — «عمل بک») بازگشت واقعی به صفحهٔ مبدا؛ فالبک لیست */
+  const goBack = useSmartBack('/product-list');
 
   return (
     <div>
@@ -109,9 +104,11 @@ export function ProfileHero({
           className="absolute inset-0 size-full object-cover"
         />
 
-        {/* دکمه‌های گوشه بالای بنر — فقط دسکتاپ (موبایل پاسکال مخفی):
-            بازگشت راست + اشتراک‌گذاری چپ؛ توکنی تا تم تاریک خوانا بماند */}
-        <div className="absolute inset-x-0 top-0 hidden items-center justify-between px-6 py-5 lg:flex">
+        {/* دکمهٔ بازگشت گوشهٔ بالای بنر — فقط دسکتاپ (موبایل پاسکال مخفی)؛
+            توکنی تا تم تاریک خوانا بماند. (۳۱-۱۲ خواستهٔ مالک) «ذخیره
+            کاتالوگ» از بنر به هدر کاتالوگ رفت (CatalogHeader) — بنر دیگر
+            دکمه‌ای ندارد و فقط همین بازگشت (در حالت پروفایل مستقیم) می‌ماند */}
+        <div className="absolute inset-x-0 top-0 hidden items-center justify-end px-6 py-5 lg:flex">
           {showBack ? (
             <button
               type="button"
@@ -125,21 +122,6 @@ export function ProfileHero({
           ) : (
             <span aria-hidden className="size-10" />
           )}
-          {/* دکمهٔ بنر = ذخیرهٔ کاتالوگ (خواستهٔ مالک ۱۰-۱۱ دور ۵) —
-              اشتراک‌گذاری به هدر کاتالوگ منتقل شد؛ خودِ فروشنده دکمه ندارد */}
-          <CatalogSaveButton sellerUserName={user.userName} variant="banner" />
-        </div>
-
-        {/* ذخیرهٔ کاتالوگ موبایل (۳۰-۱۲ بازنگری دوم مالک) — از ردیفِ تنها و
-            رهاشده کنار هویت، به گوشهٔ بالا-چپِ خودِ بنر منتقل شد («روی عکس هم
-            در سمت چپ بالای عکس می‌تونی بزاریش»)؛ دقیقاً همان نقطهٔ قرص ذخیره
-            در دسکتاپ. ردیف هویت/استان-شهر هم خلوت می‌ماند */}
-        <div className="absolute left-3 top-3 lg:hidden">
-          <CatalogSaveButton
-            sellerUserName={user.userName}
-            variant="banner"
-            className="!h-9 !px-3.5 !text-xs"
-          />
         </div>
       </div>
 
@@ -224,9 +206,10 @@ export function ProfileHero({
 
           {/* دکمه‌های اقدام (۳۰-۱۲ خواستهٔ مالک — استقلال کاتالوگ):
               موبایل: تماس/گفتگو/بازار در نوار فیکس پایین کاتالوگ‌اند و
-              تکرارِ بدنه حذف شد؛ «ذخیرهٔ کاتالوگ» هم از این ردیف رفت و قرصِ
-              بالا-چپِ بنر شد. دسکتاپ: تماس + گفتگو + «پروفایل آیمچ» (پل
-              کاتالوگ به آیمچ — پروفایل تجاری فروشنده) در انتهای ردیف. */}
+              تکرارِ بدنه حذف شد. دسکتاپ: تماس + گفتگو + «بازار» در انتهای
+              ردیف. (۳۱-۱۲ خواستهٔ مالک) «بازار» جایگزین «پروفایل آیمچ» شد —
+              کاربر را به صفحهٔ اول سایت می‌برد و هم‌زبان با دکمهٔ «بازار»ِ
+              نوار پایین موبایل است. */}
           <div className="hidden items-center gap-3 nav-desktop:flex">
             {callEnabled && (
               <PhoneReveal sellerName={name} userName={user.userName}>
@@ -245,11 +228,11 @@ export function ProfileHero({
               buttonVariant="outline"
               className="h-10 rounded-lg px-5 text-sm font-bold"
             />
-            {/* پل کاتالوگ به آیمچ (۳۰-۱۲) — تنها لینک ساختار کاتالوگ به آیمچ */}
+            {/* پل کاتالوگ به آیمچ (۳۱-۱۲) — «بازار» = صفحهٔ اول آیمچ */}
             <Button asChild variant="outline" className="h-10 rounded-lg px-4 text-[13px] font-bold">
-              <Link href={`/profile/${user.userName}`} title={`پروفایل آیمچ ${name}`}>
-                <ExternalLink size={15} />
-                پروفایل آیمچ
+              <Link href="/" title="بازار عمده آیمچ — صفحهٔ اول سایت">
+                <Store size={15} />
+                بازار
               </Link>
             </Button>
           </div>

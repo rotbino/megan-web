@@ -9,6 +9,7 @@ import { PageViewPing } from "@/components/shared/page-view-ping";
 import { GoogleTagManager } from "@/components/shared/google-tag-manager";
 import { SiteChatWidget } from "@/components/shared/site-chat-widget";
 import { BootSplashHider } from "@/components/shared/boot-splash";
+import { NavTracker } from "@/components/shared/nav-tracker";
 import { BaseDataProvider } from "@/lib/base-data";
 import { getCategoryTreeSSR, getProvincesSSR, slimCategoryTreeForSeed } from "@/lib/mock/api";
 import { imageSourceMode } from "@/lib/image-host";
@@ -210,6 +211,10 @@ export default async function RootLayout({
           </Suspense>
           {/* (۳۰-۱۲) حذف اسپلش بعد از هیدریشن — کنار بقیهٔ افکت‌های سراسری */}
           <BootSplashHider />
+          {/* (۳۱-۱۲) ردیاب ناوبری درون‌برنامه‌ای — تصمیم back/فالبک دکمه‌های
+              بازگشت؛ باید در layout بنشیند تا کاتالوگ (بدون هدر آیمچ) هم
+              ناوبری‌هایش شمرده شود */}
+          <NavTracker />
           {/* کد رفرال بازاریاب از لینک دعوت (?ref=) — کوکی ۹۰ روزه */}
           <ReferralCapture />
           <Toaster />

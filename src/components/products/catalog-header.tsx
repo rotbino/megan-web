@@ -17,7 +17,7 @@
  */
 
 import { BrandLogo } from '@/components/shared/brand';
-import { catalogIcon } from '@/lib/catalog-brand';
+import { CatalogSaveButton } from '@/components/products/catalog-save-button';
 import { useToast } from '@/hooks/use-toast';
 import { BookOpen, Share2 } from 'lucide-react';
 import Link from 'next/link';
@@ -27,19 +27,20 @@ export function CatalogHeader({
   brandName,
   brandIcon,
   brandLogo,
+  sellerUserName,
   sharePath,
 }: {
   brandName: string;
   brandIcon: string;
   /** (۲۸-۱۲) لوگوی دلخواه فروشنده — جای آیکون فروشنده در هدر کاتالوگ */
   brandLogo?: string | null;
+  /** (۳۱-۱۲) userName صاحب کاتالوگ — کلید «ذخیره کاتالوگ» در هدر */
+  sellerUserName: string;
   /** مسیر نسبی کاتالوگ (مثل /c/{id}) — موقع اشتراک‌گذاری با
    *  location صفحهٔ فعلی مطلق می‌شود (خواستهٔ مالک ۱۰-۱۱ دور ۴) */
   sharePath?: string;
 }) {
   const { toast } = useToast();
-  const { Icon } = catalogIcon(brandIcon);
-  void Icon; // آیکون فروشنده دیگر در هدر نیست (خواستهٔ ۲۸-۱۲) — brandIcon برای بک‌اند و ProfileHero می‌ماند
 
   const share = async () => {
     // لینک از location میزبانیِ فعلی ساخته می‌شود — نه دامنهٔ کانفیگ
@@ -97,8 +98,11 @@ export function CatalogHeader({
           </div>
         </div>
 
-        {/* اقدام‌ها — اشتراک‌گذاری */}
+        {/* اقدام‌ها — (۳۱-۱۲ خواستهٔ مالک) «ذخیره کاتالوگ» روی هدر، کنار
+            اشتراک‌گذاری، کاملاً واضح و در دسترس؛ آبی پیش از ذخیره، سبز پس
+            از آن — صاحب کاتالوگ دکمه را نمی‌بیند (CatalogSaveButton) */}
         <div className="flex shrink-0 items-center gap-1.5">
+          <CatalogSaveButton sellerUserName={sellerUserName} variant="header" />
           <button
             type="button"
             onClick={share}
