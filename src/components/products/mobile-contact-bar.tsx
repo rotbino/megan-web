@@ -7,8 +7,9 @@ import { PhoneReveal } from '@/components/shared/phone-reveal';
 
 /**
  * نوار فیکس چت/تماس موبایل صفحهٔ آگهی — عین پاسکال (fix-send-message-wrapper):
- * fixed درست بالای نوار ناوبری پایین (bottom: 58px)، ارتفاع ۷۲px،
- * فقط در موبایل/تبلت (<۹۹۲px) دیده می‌شود.
+ * fixed در پایین صفحه، ارتفاع ۷۲px، فقط در موبایل/تبلت (<۹۹۲px).
+ * (۳۱-۱۲) نوار ناوبری پایین آیمچ از این صفحه حذف شد (خواستهٔ مالک — «صفحهٔ
+ * سند است، نه صفحهٔ اصلی») → این نوار از bottom-[58px] به bottom-0 چسبید.
  *
  * (۳۰-۱۲) سه دکمهٔ هم‌اندازه: «گفتگو» + «تماس» + «کاتالوگ».
  *
@@ -42,7 +43,7 @@ export function MobileContactBar({
 
   return (
     <div
-      className="fixed inset-x-0 bottom-[58px] m-0 z-40 flex h-[72px] items-center gap-2 border-t border-border bg-card px-3 shadow-[0_-6px_20px_rgba(0,0,0,0.10)] nav-desktop:hidden"
+      className="fixed inset-x-0 bottom-0 m-0 z-40 flex h-[72px] items-center gap-2 border-t border-border bg-card px-3 shadow-[0_-6px_20px_rgba(0,0,0,0.10)] nav-desktop:hidden"
       role="toolbar"
       aria-label="تماس با فروشنده"
     >

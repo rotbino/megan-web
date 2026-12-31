@@ -636,7 +636,8 @@ export default async function ProductViewPage({ params }: Props) {
           </Suspense>
         </div>
 
-        {/* جای نوار فیکس موبایل (۷۲px بالای نوار پایین ۵۹px) تا محتوا زیرش نماند */}
+        {/* جای نوار فیکس تماس موبایل (۷۲px) تا محتوا زیرش نماند — (۳۱-۱۲)
+            نوار ناوبری پایین آیمچ از این صفحه حذف شد؛ نوار تماس به bottom-0 چسبید */}
         <div className="h-[74px] nav-desktop:hidden" aria-hidden />
       </main>
 
