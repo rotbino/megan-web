@@ -50,17 +50,32 @@ export function imageSourceMode(): ImageSourceMode {
 
 /**
  * رزولوشن URL تصویر برای رندر — همهٔ <img>/<Image>ها از این تابع رد می‌شوند.
- *  • مطلق → دست‌نخورده (رفتار امروز حفظ می‌شود؛ ریسک صفر تا لحظهٔ سوییچ)
- *  • نسبی uploads → مود arvan: آدرس مطلق باکت | مود local: همان مسیر
+ * (۳۱-۱۲ — باگ «تصویر در جزئیات آگهی لود نمی‌شود»):
+ * تشخیص بر اساس «مسیر» است نه مبدأ — هر URLای که مسیرش با /uploads/ شروع
+ * شود فایلِ خودِ ماست (نسبی، مطلقِ imach.ir از دوران ایمپورت، یا مطلقِ باکت
+ * آروان) و مثل بقیهٔ آگهی‌ها از مود فعال سرو می‌شود:
+ *  • arvan → https://imach.s3.ir-central1.arvanstorage.ir/uploads/…
+ *  • local → همان /uploads/… (nginx / ری‌رایت)
+ * URLهای بیرونی واقعی (CDNهای دیگر) دست‌نخورده می‌گذرند. اگر بایتِ فایلِ
+ * قدیمی هنوز روی آروان ننشسته باشد، فالبک سراسری (use-image-fallback)
+ * همان لحظه از ایمچ می‌خواند — تصویر هرگز خالی نمی‌ماند.
  */
 export function imgSrc(url?: string | null): string {
   if (!url) return '';
-  if (/^(https?:)?\/\//i.test(url) || /^data:|^blob:/i.test(url)) return url;
-  if (/^\/?uploads\//i.test(url)) {
-    const p = url.startsWith('/') ? url : `/${url}`;
+  if (/^data:|^blob:/i.test(url)) return url;
+  const p = uploadsPathOf(url) ?? (/^\/?uploads\//i.test(url) ? (url.startsWith('/') ? url : `/${url}`) : null);
+  if (p) {
     return imageSourceMode() === 'arvan' ? `${ARVAN_PUBLIC_BASE}${p}` : p;
   }
-  return url; // سایر مسیرهای داخلی فرانت (استاتیک public و…) — همان‌طور
+  return url; // URL مطلق بیرونی یا مسیر استاتیک فرانت — همان‌طور
+}
+
+/** فالبک لوکال برای یک src رزولو‌شده — فقط وقتی از باکت آروان می‌آید.
+ * مصرف‌کنندگان در onError یک‌بار از ایمچ می‌خوانند (خواستهٔ مالک ۳۱-۱۲:
+ * «اگر روی آروان بود به آروان و اگر نبود از ایمچ بخونه»). */
+export function arvanToLocalFallback(src: string): string | null {
+  if (typeof src !== 'string' || !src.startsWith(`${ARVAN_PUBLIC_BASE}/uploads/`)) return null;
+  return src.slice(ARVAN_PUBLIC_BASE.length);
 }
 
 /** مطلق‌سازی برای og:image / JSON-LD / schema — نسبی‌ها به دامنهٔ سایت وصل می‌شوند */

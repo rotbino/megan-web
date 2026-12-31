@@ -18,7 +18,7 @@ import Image from 'next/image';
 import useEmblaCarousel from 'embla-carousel-react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { LadderBadge } from '@/components/shared/badges';
-import { imgSrc } from '@/lib/image-host';
+import { imgSrc, arvanToLocalFallback } from '@/lib/image-host';
 import { cn } from '@/lib/utils';
 
 /** دکمهٔ فلش شفاف روی تصویر — لمسیِ راحت، بدون متن */
@@ -26,11 +26,19 @@ const ARROW_CLS =
     'grid size-9 place-items-center rounded-full bg-black/40 text-white shadow-sm backdrop-blur-sm transition hover:bg-black/65 sm:size-10';
 
 /**
- * عکس شکست‌خورده → لایه پنهان می‌شود؛ بدون حلقهٔ بی‌نهایت.
- * (۲۱-۱۲ خواستهٔ مالک): هیچ placeholder جایگزین نمی‌شود — بک‌گراند
- * سادهٔ کانتینر (bg-muted) خودش کادرِ تمیزِ خالی را می‌سازد. */
+ * عکس شکست‌خورده → اول یک‌بار فالبک از دیسک ایمچ (۳۱-۱۲ — «اگر روی آروان
+ * نبود از ایمچ بخونه»؛ ردیف‌های مهاجرت‌نشده)، بعد لایه پنهان می‌شود؛
+ * بدون حلقهٔ بی‌نهایت. (۲۱-۱۲ خواستهٔ مالک): هیچ placeholder جایگزین نمی‌شود —
+ * بک‌گراند سادهٔ کانتینر (bg-muted) خودش کادرِ تمیزِ خالی را می‌سازد. */
 function onImgError(e: React.SyntheticEvent<HTMLImageElement>) {
-  e.currentTarget.style.visibility = 'hidden';
+  const el = e.currentTarget;
+  const local = arvanToLocalFallback(el.src);
+  if (local && el.dataset.fb !== '1') {
+    el.dataset.fb = '1';
+    el.src = local;
+    return;
+  }
+  el.style.visibility = 'hidden';
 }
 
 export function ProductGallery({

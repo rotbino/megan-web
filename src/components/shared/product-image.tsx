@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { imgSrc } from '@/lib/image-host';
+import { imgSrc, arvanToLocalFallback } from '@/lib/image-host';
 
 /**
  * تصویر محصول — next/image (الزام پروژه: بهینه‌سازی + lazy + preload هوشمند).
@@ -14,6 +14,10 @@ import { imgSrc } from '@/lib/image-host';
  * نه placeholder، نه آیکون، نه alt زشت. والدِ همهٔ فراخوانی‌ها relative
  * با ابعاد ثابت است؛ لایهٔ خالی absolute inset-0 دقیقاً جای fill را می‌گیرد
  * و هیچ لرشی در چیدمان نمی‌اندازد.
+ *
+ * (۳۱-۱۲) فالبک آروان→ایمچ: اگر بایت فایل هنوز روی باکت آروان ننشسته باشد
+ * (ردیف‌های مهاجرت‌نشده)، همان لحظه یک‌بار از خود ایمچ خوانده می‌شود —
+ * «اگر روی آروان بود به آروان و اگر نبود از ایمچ».
  */
 export function ProductImage({
                                photos,
@@ -33,8 +37,10 @@ export function ProductImage({
   sizes?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [overrideSrc, setOverrideSrc] = useState<string | null>(null);
   const hasThumb = !!(thumbs && thumbs.length > 0);
-  const src = imgSrc((hasThumb ? thumbs[0] : null) ?? (photos && photos.length > 0 ? photos[0] : null));
+  const rawSrc = (hasThumb ? thumbs[0] : null) ?? (photos && photos.length > 0 ? photos[0] : null);
+  const src = overrideSrc ?? imgSrc(rawSrc);
 
   if (src && !failed) {
     return (
@@ -44,13 +50,15 @@ export function ProductImage({
             fill
             sizes={sizes}
             priority={priority}
-            onError={() => setFailed(true)}
-            // F5: تامبنیل ۴۰۰px از قبل با sharp بهینه شده و با Cache-Control:
-            // immutable از CDN آروان سرو می‌شود — پاس مستقیم به‌جای hop بهینه‌ساز
-            // (ـ300-500ms سرد به‌ازای هر تصویر) = LCP سریع‌تر در لیست‌ها.
-            // (۲۹-۱۲) در مود local تامبنیل نسبی از خود اپ سرو می‌شود (ری‌رایت
-            // /uploads) — همان پاس مستقیم درست است.
-            unoptimized={hasThumb}
+            onError={() => {
+              // اول تلاش از دیسک ایمچ؛ اگر آن هم نشد، جای خالیِ تمیز
+              const local = arvanToLocalFallback(src);
+              if (local && overrideSrc === null) {
+                setOverrideSrc(local);
+                return;
+              }
+              setFailed(true);
+            }}
             className={cn('bg-muted object-cover', className)}
         />
     );
