@@ -78,6 +78,33 @@ export function arvanToLocalFallback(src: string): string | null {
   return src.slice(ARVAN_PUBLIC_BASE.length);
 }
 
+/**
+ * هندلر مشترک onError برای همهٔ <img>های آپلودی (کارت‌ها، گالری، پنل‌ها):
+ *  ۱) src از باکت آروان است و فالبک نزده شده → همان‌جا از ایمچ بخوان
+ *     (srcset/sizes پاک می‌شوند — مرورگر در حضور srcset به src نگاه نمی‌کند؛
+ *     درس آزمون مرورگر ۳۱-۱۲). فالبک سراسری (ImageFallbackTracker) بعداً
+ *     با پرچم fb رد می‌شود — دوگانه‌نویسی ممکن نیست.
+ *  ۲) فالبک در جریان است (fb=1 — چه از این هندلر چه از فالبک سراسری؛ ترتیب
+ *     رسیدن این هندلر و میکروتسکِ سراسری تضمین‌نشده است) → هیچ کاری نکن؛
+ *     عکسِ دارای فالبک هرگز مخفی نمی‌شود.
+ *  ۳) فالبکی نیست (مود local یا منبع بیرونی یا فایل غایب از هر دو) →
+ *     پنهان‌سازی تمیز (قاب خالی — خواستهٔ مالک ۲۱-۱۲).
+ */
+export function applyImgFallback(el: HTMLImageElement): void {
+  const local = arvanToLocalFallback(el.src);
+  if (local) {
+    if (el.dataset.fb !== '1') {
+      el.dataset.fb = '1';
+      el.removeAttribute('srcset');
+      el.removeAttribute('sizes');
+      el.src = local;
+    }
+    return;
+  }
+  if (el.dataset.fb === '1') return; // فالبک در جریان — ارورِ همان بار اول
+  el.style.visibility = 'hidden';
+}
+
 /** مطلق‌سازی برای og:image / JSON-LD / schema — نسبی‌ها به دامنهٔ سایت وصل می‌شوند */
 export function imgSrcAbsolute(url?: string | null): string {
   const u = imgSrc(url);

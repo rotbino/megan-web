@@ -19,7 +19,7 @@
  */
 
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { imgSrc } from '@/lib/image-host';
+import { imgSrc, applyImgFallback } from '@/lib/image-host';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -432,9 +432,7 @@ function MyProductsPageInner() {
                         src={imgSrc((p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0])}
                         alt={p.productName}
                         className="size-full object-cover"
-                        onError={(e) => {
-                          e.currentTarget.style.visibility = 'hidden';
-                        }}
+                        onError={(e) => applyImgFallback(e.currentTarget)}
                       />
                     ) : null}
                   </Link>
@@ -445,9 +443,7 @@ function MyProductsPageInner() {
                         src={imgSrc((p.photoThumbs && p.photoThumbs[0]) ?? p.photos[0])}
                         alt={p.productName}
                         className="size-full object-cover"
-                        onError={(e) => {
-                          e.currentTarget.style.visibility = 'hidden';
-                        }}
+                        onError={(e) => applyImgFallback(e.currentTarget)}
                       />
                     ) : null}
                   </div>

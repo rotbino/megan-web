@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { imgSrc } from '@/lib/image-host';
+import { imgSrc, applyImgFallback } from '@/lib/image-host';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -1497,9 +1497,7 @@ export function CatalogCard({ row }: { row: CatalogV2Row }) {
             className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             loading="lazy"
             decoding="async"
-            onError={(e) => {
-              e.currentTarget.style.visibility = 'hidden';
-            }}
+            onError={(e) => applyImgFallback(e.currentTarget)}
           />
         )}
         {row.is_ladder && (

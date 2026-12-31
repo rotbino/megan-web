@@ -17,7 +17,8 @@ import { imgSrc, arvanToLocalFallback } from '@/lib/image-host';
  *
  * (۳۱-۱۲) فالبک آروان→ایمچ: اگر بایت فایل هنوز روی باکت آروان ننشسته باشد
  * (ردیف‌های مهاجرت‌نشده)، همان لحظه یک‌بار از خود ایمچ خوانده می‌شود —
- * «اگر روی آروان بود به آروان و اگر نبود از ایمچ».
+ * «اگر روی آروان بود به آروان و اگر نبود از ایمچ». عکسِ دارای فالبک هرگز
+ * مخفی نمی‌شود؛ فقط عکس‌های بدون‌فالبک قاب خالی تمیز می‌گیرند.
  */
 export function ProductImage({
                                photos,
@@ -40,7 +41,10 @@ export function ProductImage({
   const [overrideSrc, setOverrideSrc] = useState<string | null>(null);
   const hasThumb = !!(thumbs && thumbs.length > 0);
   const rawSrc = (hasThumb ? thumbs[0] : null) ?? (photos && photos.length > 0 ? photos[0] : null);
-  const src = overrideSrc ?? imgSrc(rawSrc);
+  const resolved = imgSrc(rawSrc);
+  /** فالبکِ ممکن — فقط در مود arvan برای srcهای باکت (قبل از هر خطا ثابت است) */
+  const fallbackLocal = arvanToLocalFallback(resolved);
+  const src = overrideSrc ?? resolved;
 
   if (src && !failed) {
     return (
@@ -51,10 +55,12 @@ export function ProductImage({
             sizes={sizes}
             priority={priority}
             onError={() => {
-              // اول تلاش از دیسک ایمچ؛ اگر آن هم نشد، جای خالیِ تمیز
-              const local = arvanToLocalFallback(src);
-              if (local && overrideSrc === null) {
-                setOverrideSrc(local);
+              // (۳۱-۱۲) فالبک آروان→ایمچ: «اگر روی آروان نبود از ایمچ بخونه».
+              // عکسِ دارای فالبک هرگز مخفی نمی‌شود — فالبک (این‌جا یا سراسری)
+              // عهده‌دار است؛ فقط عکس‌های بدون‌فالبک (مود local/منبع بیرونی)
+              // قاب خالی تمیز می‌گیرند (خواستهٔ ۲۱-۱۲).
+              if (fallbackLocal != null) {
+                if (overrideSrc === null) setOverrideSrc(fallbackLocal);
                 return;
               }
               setFailed(true);
