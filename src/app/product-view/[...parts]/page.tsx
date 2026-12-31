@@ -35,6 +35,7 @@ import { RelatedSearches } from '@/components/products/related-searches';
 import { SellerOnlineBadge } from '@/components/products/seller-online-badge';
 import { SellerRatingBadge } from '@/components/products/seller-rating-badge';
 import { MobileContactBar } from '@/components/products/mobile-contact-bar';
+import { ProductContactFooter } from '@/components/products/product-contact-footer';
 import { ArrowLeftIcon } from '@/components/shared/pascal-icons';
 import { LazyOnView } from '@/components/shared/lazy-on-view';
 import {
@@ -638,6 +639,20 @@ export default async function ProductViewPage({ params }: Props) {
         {/* جای نوار فیکس موبایل (۷۲px بالای نوار پایین ۵۹px) تا محتوا زیرش نماند */}
         <div className="h-[74px] nav-desktop:hidden" aria-hidden />
       </main>
+
+      {/* (۳۱-۱۲ خواستهٔ مالک) فوتر تماس/گفتگو/کاتالوگ — به جای فوتر آیمچ که
+          از ۳۰-۱۲ حذف شده بود؛ در جریان صفحه، فقط دسکتاپ (موبایل: نوار فیکس
+          بالا). زبان بصری «نسخهٔ آگهی» — عمداً متفاوت از نوار کاتالوگ تا
+          کاربر با رفتن به کاتالوگ فکر نکند همان صفحه است */}
+      {!isHidden && (
+        <ProductContactFooter
+          productId={product.id}
+          sellerUserName={product.seller.userName}
+          sellerId={product.myuserId}
+          sellerName={sellerName}
+          productName={product.productName}
+        />
+      )}
 
       {/* نوار فیکس چت/تماس/کاتالوگ موبایل (۳۰-۱۲ — سه دکمهٔ هم‌اندازه)؛
           فقط آگهیِ فعال */}

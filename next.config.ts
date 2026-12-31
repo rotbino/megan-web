@@ -209,6 +209,11 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: imageRemotePatterns(),
+    // (۳۱-۱۲) لودر سفارشی — تصاویر باکت imach پاس مستقیم از آروان، بدون هَپ
+    // بهینه‌ساز (پاسخ «چرا لینک شرط‌دار است؟» — توضیح کامل در src/lib/image-loader.ts)؛
+    // بقیهٔ منابع همان بهینه‌ساز پیش‌فرض را می‌گیرند.
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
   },
   // (۲۸-۱۲) کش مرورگر برای استاتیک عمومی — /images و /icons و لوگوها
   // محتوای تغییرناپذیرند ولی Next به‌طور پیش‌فرض max-age=0 می‌فرستاد؛ هر

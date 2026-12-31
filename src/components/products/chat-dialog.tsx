@@ -36,6 +36,8 @@ export function ChatDialog({
   sellerAvatarUrl,
   productName,
   className,
+  /** رنگ اختیاری آیکونِ دکمه — جدا از رنگ متن (فوتر تماس آگهی ۳۱-۱۲) */
+  iconClassName,
   buttonLabel = 'گفتگو با فروشنده',
   buttonVariant = 'outline',
   buttonSize = 'default',
@@ -51,6 +53,7 @@ export function ChatDialog({
   sellerAvatarUrl?: string | null;
   productName?: string;
   className?: string;
+  iconClassName?: string;
   buttonLabel?: string;
   buttonVariant?: 'outline' | 'default';
   /** اندازه دکمه — icon برای دکمه‌های ریز آمار آگهی (۲-۱۱ دور ۱۸) */
@@ -91,7 +94,7 @@ export function ChatDialog({
           className={className}
           title={buttonLabel}
         >
-          <MessageSquareText size={buttonSize === 'icon' ? 18 : 17} />
+          <MessageSquareText size={buttonSize === 'icon' ? 18 : 17} className={iconClassName} />
           {buttonSize !== 'icon' && buttonLabel}
         </Button>
       </DialogTrigger>
