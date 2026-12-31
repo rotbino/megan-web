@@ -21,6 +21,7 @@ import {
   BookOpenText,
   FileQuestion,
   FileText,
+  Handshake,
   Medal,
   MessageSquare,
   Package,
@@ -51,6 +52,14 @@ interface PanelNavItem {
  *  و هر چیز در جای گویاتر خودش.
  *  «بازاریابی» (افلیت ۱۷-۱۱): نقش سیستمی مستقل — خواسته مالک: لینک پنل
  *  بازاریابی در لینک‌های «آیمچ من» هم باشد. */
+/** همکار فروش (۳۱-۱۲) — نقش سوم؛ در هر دو منو چون هر کاربری (خریدار یا
+ *  فروشنده) می‌تواند همکار فروش شود (خواستهٔ مالک: یک پنل مشترک) */
+const SALES_PARTNER_NAV: PanelNavItem = {
+  href: '/panel/sales-partner',
+  label: 'همکار فروش',
+  icon: Handshake,
+};
+
 export const SELLER_NAV: PanelNavItem[] = [
   { href: '/panel', label: 'آیمچ من', icon: UserRound, exact: true },
   { href: '/panel/products', label: 'محصولات من', icon: Package },
@@ -60,6 +69,7 @@ export const SELLER_NAV: PanelNavItem[] = [
   { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
   { href: '/panel/pricing', label: 'ارتقا عضویت', icon: Medal },
   { href: '/panel/sell-leads', label: 'سرنخ‌های فروش', icon: Bookmark },
+  SALES_PARTNER_NAV,
   // «بازاریابی» (زیرمجموعه/درآمد) حذف از پنل کاربر — منتقل شد به پنل بازاریابی
   // کارشناسان فروش (خواستهٔ مالک ۱-۱۲): /marketing/team + /marketing/wallet
 ];
@@ -77,6 +87,7 @@ export const BUYER_NAV: PanelNavItem[] = [
   { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare, exact: true },
   { href: '/panel/saved-catalogs', label: 'کاتالوگ های ذخیره شده', icon: BookMarked },
   { href: '/panel/saved', label: 'سرنخ‌های خرید', icon: Bookmark },
+  SALES_PARTNER_NAV,
 ];
 
 export function PanelSidebar({

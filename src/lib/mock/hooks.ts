@@ -9,7 +9,7 @@ import { ensureChatSocket, onChatEvent } from '@/lib/api/socket';
 import { useBaseData } from '@/lib/base-data';
 import * as api from './api';
 import type { Paged, ChatFileMeta, ChatMessage, SellersFeedQuery, SellersFeedResult } from './api';
-import type { BuyRequest, CityMarketQuery, FollowFolder, FollowFolderKind, FollowItem, FollowPriority, FollowStatus, FollowTargetType, Product, ProductQuery } from '@/lib/types';
+import type { BuyRequest, CityMarketQuery, FollowFolder, FollowFolderKind, FollowItem, FollowPriority, FollowStatus, FollowTargetType, Product, ProductQuery, SalesPartnerListResult } from '@/lib/types';
 
 const qk = {
   products: (q: ProductQuery) => ['products', q] as const,
@@ -1436,5 +1436,69 @@ export function useUnsetCustomer() {
   return useMutation({
     mutationFn: api.unsetMyCustomer,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-customers'] }),
+  });
+}
+
+/* ─── همکار فروش (۳۱-۱۲) — نقش سوم آیمچ: صاحب شبکهٔ خریداران ──────────────── */
+
+/** لیست همکاران درج‌شده — جستجوی زندهٔ صنف/شهر/نام؛ initialData از SSR (صفحهٔ اول بدون جستجو) */
+export function useSalesPartners(q: string, page = 1, initialData?: SalesPartnerListResult) {
+  return useQuery({
+    queryKey: ['sales-partners', q, page],
+    queryFn: () => api.getSalesPartners(q, page),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    initialData,
+  });
+}
+
+/** وضعیت من (پنل) — ثبت‌نشده/در حال ساخت/درج‌شده */
+export function useMySalesPartnerProfile(enabled = true) {
+  return useQuery({
+    queryKey: ['my-sales-partner'],
+    queryFn: api.getMySalesPartnerProfile,
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
+/** ثبت/ویرایش پروفایل همکار فروش — کش وضعیت من و لیست عمومی نو می‌شود */
+export function useSaveSalesPartnerProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.saveMySalesPartnerProfile,
+    onSuccess: (me) => {
+      queryClient.setQueryData(['my-sales-partner'], me);
+      queryClient.invalidateQueries({ queryKey: ['sales-partners'] });
+    },
+  });
+}
+
+/** ارسال پیشنهاد همکاری (فروشنده → همکار) */
+export function useSendPartnerProposal() {
+  return useMutation({ mutationFn: api.sendSalesPartnerProposal });
+}
+
+/** پیشنهادهای من — دریافت‌شده‌ها و ارسال‌شده‌ها */
+export function useMyPartnerProposals(enabled = true) {
+  return useQuery({
+    queryKey: ['my-partner-proposals'],
+    queryFn: api.getMyPartnerProposals,
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
+/** پاسخ به پیشنهاد (قبول/رد) — بج، لیست و پروفایل عمومی نو می‌شوند */
+export function useRespondPartnerProposal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'accept' | 'reject' }) =>
+      api.respondSalesPartnerProposal(id, action),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-partner-proposals'] });
+      queryClient.invalidateQueries({ queryKey: ['my-sales-partner'] });
+      queryClient.invalidateQueries({ queryKey: ['sales-partners'] });
+    },
   });
 }

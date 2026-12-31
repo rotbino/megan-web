@@ -7,6 +7,7 @@ import { LatestProducts } from '@/components/home/latest-products';
 import { LatestBuyRequests, LatestPeriodicBuyRequests } from '@/components/home/latest-buy-requests';
 import { RfqForm } from '@/components/home/rfq-form';
 import { RegisterBanner } from '@/components/home/register-banner';
+import { PartnersBanner } from '@/components/home/partners-banner';
 import { SeoCards } from '@/components/home/seo-cards';
 import { JsonLd } from '@/components/shared/json-ld';
 import { SITE_URL } from '@/lib/site';
@@ -31,6 +32,7 @@ export default function HomePage() {
           <RfqForm />
         </div>
         <CityBar />
+        <PartnersBanner />
         <RegisterBanner />
         <SeoCards />
       </main>

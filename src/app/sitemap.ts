@@ -55,6 +55,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/help/secure-payment`, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${BASE}/register`, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${BASE}/services`, changeFrequency: 'monthly', priority: 0.5 },
+    // همکاران فروش (۳۱-۱۲) — بازار نقش سوم؛ با رشد لیست اهمیت سئویی می‌گیرد
+    { url: `${BASE}/partners`, changeFrequency: 'daily', priority: 0.7 },
   ];
 
   // سه منبع واقعی — هر کدام مستقل؛ خرابی یکی بقیه را نمی‌اندازد

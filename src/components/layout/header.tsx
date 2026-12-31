@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {ArrowRight, ChevronDown, LayoutGrid, Plus, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
+import {ArrowRight, ChevronDown, Handshake, LayoutGrid, Plus, Search, SlidersHorizontal, Sparkles} from 'lucide-react';
 import { BrandLogo } from '@/components/shared/brand';
 import { useSmartBack } from '@/hooks/use-smart-back';
 import { TaxonomyIcon } from '@/lib/category-icons';
@@ -393,6 +393,16 @@ export function Header({
                 <span className="mt-1">{isSeller ? 'خریداران' : 'فروشندگان'}</span>
               </Link>
               <span className="mx-1 h-9 w-px bg-border" aria-hidden />
+              {/* همکاران فروش (۳۱-۱۲ — خواستهٔ مالک: کنار خریداران/فروشندگان) —
+                  نقش سوم آیمچ: صاحبان شبکهٔ خریداران؛ بازار کشف برای فروشندگان */}
+              <Link
+                href="/partners"
+                className="flex min-w-20 flex-col items-center rounded-md px-2.5 py-1 text-sm text-secondary-foreground hover:bg-accent hover:text-foreground"
+              >
+                <Handshake size={24} />
+                <span className="mt-1">همکاران فروش</span>
+              </Link>
+              <span className="mx-1 h-9 w-px bg-border" aria-hidden />
               {/* زنگولهٔ کارهای مهم (خواستهٔ مالک ۱۱-۱۱ دور ۴) — سرنخ سررسیده،
                   احراز، تکمیل پروفایل، اولین آگهی/درخواست؛ بج تا انجام نشود نمی‌پرد */}
               <TasksBell showLabel />
@@ -430,6 +440,15 @@ export function Header({
               >
                 <BuyersIcon size={24} />
                 <span className="mt-1">خریداران</span>
+              </Link>
+              <span className="mx-1 h-9 w-px bg-border" aria-hidden />
+              {/* همکاران فروش — مهمان هم بازار همکاران را می‌بیند (۳۱-۱۲) */}
+              <Link
+                href="/partners"
+                className="flex min-w-20 flex-col items-center rounded-md px-2.5 py-1 text-sm text-secondary-foreground hover:bg-accent hover:text-foreground"
+              >
+                <Handshake size={24} />
+                <span className="mt-1">همکاران فروش</span>
               </Link>
               <span className="mx-1 h-9 w-px bg-border" aria-hidden />
               <Link
@@ -503,6 +522,19 @@ export function Header({
             >
               <Plus size={20} className="text-primary" />
               فروشنده شوید
+            </Link>
+
+            <span className="h-5 w-px shrink-0 bg-border" aria-hidden />
+
+            {/* همکار فروش شوید (۳۱-۱۲ — خواستهٔ مالک: کنار «فروشنده شوید»).
+                مهمان → صفحهٔ معرفی /partners؛ واردشده → پنل درخواست نقش */}
+            <Link
+                href={user ? '/panel/sales-partner' : '/partners'}
+                onClick={() => setMegaOpen(false)}
+                className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            >
+              <Handshake size={18} className="text-primary" />
+              همکار فروش شوید
             </Link>
 
             <span className="h-5 w-px shrink-0 bg-border" aria-hidden />

@@ -2899,3 +2899,118 @@ export async function updateMyCustomer(input: {
 export async function unsetMyCustomer(id: string): Promise<{ isCustomer: boolean }> {
   return apiFetch<{ isCustomer: boolean }>('/contacts/setCustomerFlag', { id, isCustomer: false });
 }
+
+/* ─── همکار فروش (۳۱-۱۲) — نقش سوم آیمچ: صاحب شبکهٔ خریداران ────────────────
+ * قرارداد REST همان بقیه: POST JSON به /sales-partners/*؛ پاسخ { status, data }.
+ * عمومی: getList (لیست درج‌شده‌ها با جستجوی صنف/شهر/نام در همان کادر) و
+ * getProfile (شبکه و اعضا — بدون اطلاعات تماس). پنل: وضعیت من، ثبت/ویرایش،
+ * پیشنهادهای همکاری (ارسال/پاسخ). مهمان و بکِ بدون ماژول بی‌صدا تحمل
+ * می‌شوند (خالی/null) تا هیچ صفحه‌ای نشکند — الگوی catalog. */
+
+import type {
+  MySalesPartnerProfile,
+  PartnerProposalsBundle,
+  SalesPartnerListResult,
+  SalesPartnerProfile,
+} from '@/lib/types';
+
+/** لیست همکاران فروش درج‌شده — جستجوی تک‌کادویی صنف/شهر/نام؛ خطا = خالی */
+export async function getSalesPartners(q: string, page = 1): Promise<SalesPartnerListResult> {
+  try {
+    const d = await apiFetch<SalesPartnerListResult>(
+      '/sales-partners/getList',
+      { q, page },
+      { auth: false },
+    );
+    return d && Array.isArray(d.items) ? d : { items: [], total: 0, page: 1, perPage: 16 };
+  } catch {
+    return { items: [], total: 0, page: 1, perPage: 16 };
+  }
+}
+
+/** همان لیست برای SSR صفحهٔ /partners — خطا = null (صفحه با حالت خالی بالا می‌آید) */
+export async function getSalesPartnersSSR(
+  q: string,
+  page = 1,
+  revalidate = 60,
+): Promise<SalesPartnerListResult | null> {
+  try {
+    return await serverPost<SalesPartnerListResult>('/sales-partners/getList', { q, page }, revalidate);
+  } catch {
+    return null;
+  }
+}
+
+/** پروفایل عمومی همکار فروش — null = ثبت‌نام‌نشده (۴۰۴ فرانت) */
+export async function getSalesPartnerProfile(userName: string): Promise<SalesPartnerProfile | null> {
+  try {
+    const d = await apiFetch<SalesPartnerProfile | null>(
+      '/sales-partners/getProfile',
+      { userName },
+      { auth: false },
+    );
+    return d ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** همان پروفایل برای SSR صفحهٔ /partners/{userName} */
+export async function getSalesPartnerProfileSSR(
+  userName: string,
+  revalidate = 60,
+): Promise<SalesPartnerProfile | null> {
+  try {
+    return await serverPost<SalesPartnerProfile | null>('/sales-partners/getProfile', { userName }, revalidate);
+  } catch {
+    return null;
+  }
+}
+
+/** وضعیت من (پنل) — خطا = null؛ مهمان هم null (صفحه ورود می‌خواهد) */
+export async function getMySalesPartnerProfile(): Promise<MySalesPartnerProfile | null> {
+  try {
+    return await apiFetch<MySalesPartnerProfile>('/sales-partners/getMyProfile', {});
+  } catch {
+    return null;
+  }
+}
+
+/** ثبت/ویرایش پروفایل همکار فروش — هر کاربری (خریدار یا فروشنده) */
+export async function saveMySalesPartnerProfile(input: {
+  specialties: string[];
+  cities?: string[];
+  description?: string | null;
+}): Promise<MySalesPartnerProfile> {
+  return apiFetch<MySalesPartnerProfile>('/sales-partners/saveMyProfile', input);
+}
+
+/** ارسال پیشنهاد همکاری (فروشنده → همکار) — ۴۰۹ تکراری با پیام بک‌اند */
+export async function sendSalesPartnerProposal(input: {
+  partnerUserName: string;
+  message: string;
+  subject?: string | null;
+  commission?: number | null;
+}): Promise<{ ok: true }> {
+  return apiFetch<{ ok: true }>('/sales-partners/sendProposal', input);
+}
+
+/** پیشنهادهای من — دریافت‌شده‌ها (به‌عنوان همکار) و ارسال‌شده‌ها (فروشنده) */
+export async function getMyPartnerProposals(): Promise<PartnerProposalsBundle> {
+  try {
+    const d = await apiFetch<PartnerProposalsBundle>('/sales-partners/getMyProposals', {});
+    return d && Array.isArray(d.received) && Array.isArray(d.sent)
+      ? d
+      : { received: [], sent: [] };
+  } catch {
+    return { received: [], sent: [] };
+  }
+}
+
+/** پاسخ به پیشنهاد همکاری — قبول/رد توسط خودِ همکار */
+export async function respondSalesPartnerProposal(
+  id: string,
+  action: 'accept' | 'reject',
+): Promise<{ status: string }> {
+  return apiFetch<{ status: string }>('/sales-partners/respondProposal', { id, action });
+}

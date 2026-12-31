@@ -1057,3 +1057,104 @@ export interface UserTask {
 }
 
 
+
+/* ─── همکار فروش (۳۱-۱۲) — نقش سوم آیمچ: صاحب شبکهٔ خریداران ────────────────
+ * کاتالوگ برای همه یکسان است؛ «ذخیرهٔ کاتالوگ» = «عضویت در شبکه». پروفایل
+ * همکار فروش صفحه‌ای جدا (/partners/{userName}) است و اعضای شبکه فقط با
+ * نام کسب‌وکار/صنف/شهر نمایش داده می‌شوند (بدون تماس — حریم خصوصی). */
+
+/** کارت همکار در لیست عمومی /partners */
+export interface SalesPartnerListItem {
+  userName: string;
+  name: string;
+  avatarUrl: string | null;
+  companyName: string | null;
+  isVerified: boolean;
+  cities: string[];
+  specialties: string[];
+  description: string | null;
+  /** اعضای شبکهٔ خریداران (ذخیره‌کنندگان کاتالوگ) */
+  followers: number;
+  /** اعضایی که حداقل یک استعلام زده‌اند */
+  activeMembers: number;
+}
+
+/** پاسخ getList — صفحه‌بندی ساده */
+export interface SalesPartnerListResult {
+  items: SalesPartnerListItem[];
+  total: number;
+  page: number;
+  perPage: number;
+}
+
+/** ردیف عضو شبکه روی پروفایل — فقط هویت تجاری */
+export interface PartnerNetworkMember {
+  id: string;
+  displayName: string;
+  personName: string;
+  businessCategory: string | null;
+  cityName: string | null;
+  memberSince: string;
+}
+
+/** پروفایل عمومی همکار فروش — /partners/{userName} */
+export interface SalesPartnerProfile {
+  userName: string;
+  name: string;
+  avatarUrl: string | null;
+  companyName: string | null;
+  isVerified: boolean;
+  memberSinceDays: number;
+  createdAt: string;
+  cities: string[];
+  specialties: string[];
+  description: string | null;
+  network: {
+    followers: number;
+    activeMembers: number;
+    minToList: number;
+    listed: boolean;
+    members: PartnerNetworkMember[];
+  };
+  review: { avg: number; count: number } | null;
+  acceptedProposals: number;
+}
+
+/** وضعیت من در پنل — هر سه حالت (ثبت‌نشده/در حال ساخت/درج‌شده) */
+export interface MySalesPartnerProfile {
+  registered: boolean;
+  userName: string;
+  minToList: number;
+  followers: number;
+  activeMembers: number;
+  listed: boolean;
+  pendingProposals: number;
+  profile: {
+    specialties: string[];
+    cities: string[];
+    description: string | null;
+  } | null;
+}
+
+/** پیشنهاد همکاری — ردیف پنل (دریافتی و ارسالی) */
+export interface PartnerProposalRow {
+  id: string;
+  message: string;
+  subject: string | null;
+  commission: number | null;
+  status: 'sent' | 'accepted' | 'rejected' | string;
+  createdAt: string;
+  respondedAt: string | null;
+  other: {
+    userName: string;
+    name: string;
+    companyName: string | null;
+    cityName: string | null;
+    avatarUrl: string | null;
+  };
+}
+
+export interface PartnerProposalsBundle {
+  received: PartnerProposalRow[];
+  sent: PartnerProposalRow[];
+}

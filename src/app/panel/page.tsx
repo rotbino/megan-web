@@ -25,6 +25,7 @@ import {
   Crown,
   FileQuestion,
   FileText,
+  Handshake,
   Medal,
   MessageSquare,
   Package,
@@ -111,6 +112,7 @@ export default function PanelDashboard() {
         { href: '/panel/inquiries', label: 'استعلام‌های من', icon: FileQuestion },
         { href: '/panel/saved-catalogs', label: 'کاتالوگ های ذخیره شده', icon: BookMarked },
         { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
+        { href: '/panel/sales-partner', label: 'همکار فروش', icon: Handshake },
       ]
     : [
         { href: '/panel/products', label: 'محصولات من', icon: Package },
@@ -122,6 +124,8 @@ export default function PanelDashboard() {
         { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
         ...(!active ? [{ href: '/panel/pricing', label: 'ارتقا عضویت', icon: Medal }] : []),
         { href: '/panel/sell-leads', label: 'سرنخ‌های فروش', icon: Bookmark },
+        // همکار فروش (۳۱-۱۲) — نقش سوم؛ موبایل سایدبار ندارد پس باید اینجا باشد
+        { href: '/panel/sales-partner', label: 'همکار فروش', icon: Handshake },
       ];
 
   return (
