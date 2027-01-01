@@ -87,31 +87,7 @@ export function useMyPartnerCustomers(phone?: string) {
 export function useRemovePartnerCustomer(phone?: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (customerId: number) => api.removeMyPartnerCustomer(customerId, phone),
-    onSuccess: (items: PartnerCustomer[]) => {
-      queryClient.setQueryData(spKeys.customers(phone), items);
-      queryClient.invalidateQueries({ queryKey: spKeys.mine(phone) });
-      queryClient.invalidateQueries({ queryKey: ['sp-list'] });
-    },
-  });
-}
-
-export function useSeedDemoCustomers(phone?: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.seedDemoCustomers(phone),
-    onSuccess: (items: PartnerCustomer[]) => {
-      queryClient.setQueryData(spKeys.customers(phone), items);
-      queryClient.invalidateQueries({ queryKey: spKeys.mine(phone) });
-      queryClient.invalidateQueries({ queryKey: ['sp-list'] });
-    },
-  });
-}
-
-export function useClearDemoCustomers(phone?: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.clearDemoCustomers(phone),
+    mutationFn: (customerId: string) => api.removeMyPartnerCustomer(customerId, phone),
     onSuccess: (items: PartnerCustomer[]) => {
       queryClient.setQueryData(spKeys.customers(phone), items);
       queryClient.invalidateQueries({ queryKey: spKeys.mine(phone) });
@@ -131,7 +107,7 @@ export function useMyPartnerOffers(phone?: string) {
 export function useRespondPartnerOffer(phone?: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ offerId, accept }: { offerId: number; accept: boolean }) =>
+    mutationFn: ({ offerId, accept }: { offerId: string; accept: boolean }) =>
       api.respondMyPartnerOffer(offerId, accept, phone),
     onSuccess: (items: PartnerOffer[]) => {
       queryClient.setQueryData(spKeys.offers(phone), items);
@@ -216,12 +192,12 @@ export function useAdminGrantPartner() {
     mutationFn: ({
       code,
       extraCityIds,
-      extraCategoryIds,
+      extraCategoryKeys,
     }: {
       code: string;
       extraCityIds?: number[];
-      extraCategoryIds?: number[];
-    }) => api.adminGrantPartner(code, { extraCityIds, extraCategoryIds }),
+      extraCategoryKeys?: string[];
+    }) => api.adminGrantPartner(code, { extraCityIds, extraCategoryKeys }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: spKeys.admin });
     },

@@ -4,14 +4,15 @@
  * پرامپت «نام کسب‌وکار» (خواستهٔ مالک ۲۷-۱۲): وقتی کاربر در شبکهٔ یک همکار
  * عضو می‌شود (پروفایلش را ذخیره می‌کند)، اگر نام کسب‌وکارش را در پروفایل
  * نزده باشد از او می‌پرسیم — «اگر کسب‌وکار دارید نامش را وارد کنید».
- * فاز ماک: مقدار محلی ذخیره می‌شود و روی همین صفحه نمایش داده می‌شود؛
- * فاز اتصال: فیلد companyName در /users/updateProfile به‌روز می‌شود.
+ * فاز اتصال (۱-۱): فیلد companyName از /users/updateProfile ماندگار می‌شود
+ * (همان کلیدی که کاتالوگ/شبکهٔ همکار می‌خواند) + کپی محلی برای نمایش فوری.
  */
 
 import { useState } from 'react';
 import { Loader2, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useUpdatePanelProfile } from '@/lib/mock/hooks';
 import { useToast } from '@/hooks/use-toast';
 
 const MY_BIZ_KEY = 'imach:sp-my-business-name';
@@ -21,14 +22,15 @@ export function readMyBusinessName(): string | null {
   try {
     return window.localStorage.getItem(MY_BIZ_KEY);
   } catch {
-    return null;
+    /* noop */
   }
+  return null;
 }
 
 export function BusinessNamePrompt({ onDone }: { onDone?: () => void }) {
   const { toast } = useToast();
+  const updateQ = useUpdatePanelProfile();
   const [value, setValue] = useState('');
-  const [saving, setSaving] = useState(false);
 
   const skip = () => {
     try {
@@ -42,17 +44,22 @@ export function BusinessNamePrompt({ onDone }: { onDone?: () => void }) {
   const save = () => {
     const v = value.trim();
     if (!v) return;
-    setSaving(true);
-    try {
-      window.localStorage.setItem(MY_BIZ_KEY, v);
-    } catch {
-      /* noop */
-    }
-    setTimeout(() => {
-      setSaving(false);
-      toast({ description: 'نام کسب‌وکار شما ذخیره شد.' });
-      onDone?.();
-    }, 350);
+    updateQ.mutate(
+      { companyName: v },
+      {
+        onSuccess: () => {
+          try {
+            window.localStorage.setItem(MY_BIZ_KEY, v);
+          } catch {
+            /* noop */
+          }
+          toast({ description: 'نام کسب‌وکار شما ذخیره شد.' });
+          onDone?.();
+        },
+        onError: () =>
+          toast({ description: 'ذخیره نام کسب‌وکار ناموفق بود — بعداً از پروفایل تکمیلش کنید.', variant: 'destructive' }),
+      },
+    );
   };
 
   return (
@@ -84,8 +91,8 @@ export function BusinessNamePrompt({ onDone }: { onDone?: () => void }) {
             onKeyDown={(e) => e.key === 'Enter' && save()}
           />
           <div className="flex items-center gap-2">
-            <Button className="flex-1 rounded-md" disabled={saving || !value.trim()} onClick={save}>
-              {saving ? <Loader2 size={14} className="animate-spin" /> : null}
+            <Button className="flex-1 rounded-md" disabled={updateQ.isPending || !value.trim()} onClick={save}>
+              {updateQ.isPending ? <Loader2 size={14} className="animate-spin" /> : null}
               ذخیره
             </Button>
             <Button variant="ghost" className="rounded-md text-muted-foreground" onClick={skip}>

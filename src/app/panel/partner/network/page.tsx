@@ -16,7 +16,6 @@ import { useState } from 'react';
 import {
   BadgeCheck,
   Bookmark,
-  CircleAlert,
   Copy,
   Link2,
   Loader2,
@@ -33,11 +32,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PanelCard, PanelEmptyState } from '@/components/panel/panel-parts';
 import { ShareBox } from '@/components/shared/share-box';
 import {
-  useClearDemoCustomers,
   useMyPartnerCustomers,
   useMyPartnerProfile,
   useRemovePartnerCustomer,
-  useSeedDemoCustomers,
 } from '@/lib/sales-partner-hooks';
 import { PARTNER_ACTIVATION_THRESHOLD, PARTNER_SOURCES_FA } from '@/lib/sales-partner';
 import { useAuth } from '@/lib/mock/auth';
@@ -52,8 +49,6 @@ export default function PartnerNetworkPage() {
   const { toast } = useToast();
   const profileQ = useMyPartnerProfile(user?.phone);
   const customersQ = useMyPartnerCustomers(user?.phone);
-  const seedQ = useSeedDemoCustomers(user?.phone);
-  const clearQ = useClearDemoCustomers(user?.phone);
   const removeQ = useRemovePartnerCustomer(user?.phone);
   const [copied, setCopied] = useState(false);
 
@@ -66,7 +61,6 @@ export default function PartnerNetworkPage() {
   const invitePath = profile ? `/?ref=${profile.code}` : '';
   const inviteUrl = invitePath ? `${origin}${invitePath}` : '';
   const publicUrl = profile ? `${origin}/sales-partners/${profile.code}` : '';
-  const hasDemo = customers.some((c) => c.source === 'demo');
 
   if (profileQ.isLoading || !profile) {
     return (
@@ -185,20 +179,6 @@ export default function PartnerNetworkPage() {
         <PanelCard className="p-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 p-4 pb-3">
             <p className="text-sm font-bold">مشتریان شما ({toFa(count)} نفر)</p>
-            {hasDemo && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 rounded-md text-[11px] text-muted-foreground"
-                disabled={clearQ.isPending}
-                onClick={() =>
-                  clearQ.mutate(undefined, { onSuccess: () => toast({ description: 'مشتریان نمونه پاک شدند.' }) })
-                }
-              >
-                {clearQ.isPending ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                حذف مشتریان نمونه
-              </Button>
-            )}
           </div>
           <ul className="divide-y divide-border/70">
             {customers.map((c) => (
@@ -209,15 +189,9 @@ export default function PartnerNetworkPage() {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
                     {c.name}
-                    {c.source === 'demo' ? (
-                      <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-normal text-muted-foreground">
-                        {PARTNER_SOURCES_FA[c.source]}
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
-                        از طریق {PARTNER_SOURCES_FA[c.source]}
-                      </span>
-                    )}
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
+                      از طریق {PARTNER_SOURCES_FA[c.source]}
+                    </span>
                     <span
                       className={cn(
                         'flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold',
@@ -264,27 +238,6 @@ export default function PartnerNetworkPage() {
         </PanelCard>
       )}
 
-      {/* ─── دکمهٔ دمو — فقط برای پیش‌نمایش مالک ─── */}
-      <PanelCard className="flex flex-wrap items-center justify-between gap-3 border-dashed p-4">
-        <p className="flex items-center gap-1.5 text-[11px] leading-5 text-muted-foreground">
-          <CircleAlert size={13} className="shrink-0 text-amber-500" />
-          پیش‌نمایش (فاز ماک): با این دکمه ۱۰ مشتری نمونه به شبکه اضافه می‌شود تا سناریوی فعال‌سازی را ببینید.
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="shrink-0 rounded-md text-xs"
-          disabled={seedQ.isPending}
-          onClick={() =>
-            seedQ.mutate(undefined, {
-              onSuccess: () => toast({ description: 'مشتریان نمونه اضافه شدند — پروفایل شما فعال شد!' }),
-            })
-          }
-        >
-          {seedQ.isPending ? <Loader2 size={13} className="animate-spin" /> : <UserPlus size={13} />}
-          افزودن ۱۰ مشتری نمونه
-        </Button>
-      </PanelCard>
     </div>
   );
 }

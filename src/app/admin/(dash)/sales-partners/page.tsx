@@ -46,12 +46,12 @@ function GrantDialog({ row, onClose }: { row: AdminPartnerRow; onClose: () => vo
   const { data: tree } = useCategoryTree();
   const grantQ = useAdminGrantPartner();
   const { toast } = useToast();
-  const [categoryIds, setCategoryIds] = useState<number[]>(row.extraCategoryIds);
+  const [categoryKeys, setCategoryKeys] = useState<string[]>(row.extraCategoryKeys);
 
   const submit = () => {
-    const cats = (tree ?? []).filter((c) => categoryIds.includes(c.id));
+    const cats = (tree ?? []).filter((c) => categoryKeys.includes(c.key ?? ''));
     grantQ.mutate(
-      { code: row.code, extraCategoryIds: categoryIds },
+      { code: row.code, extraCategoryKeys: categoryKeys },
       {
         onSuccess: () => {
           toast({
@@ -81,7 +81,8 @@ function GrantDialog({ row, onClose }: { row: AdminPartnerRow; onClose: () => vo
         </p>
         <div className="mt-4 flex flex-wrap gap-1.5">
           {(tree ?? []).map((c) => {
-            const active = categoryIds.includes(c.id);
+            const key = c.key ?? '';
+            const active = categoryKeys.includes(key);
             const isOwn = c.categoryName === row.categoryName;
             return (
               <button
@@ -89,7 +90,7 @@ function GrantDialog({ row, onClose }: { row: AdminPartnerRow; onClose: () => vo
                 type="button"
                 disabled={isOwn}
                 aria-pressed={active}
-                onClick={() => setCategoryIds((prev) => (active ? prev.filter((x) => x !== c.id) : [...prev, c.id]))}
+                onClick={() => setCategoryKeys((prev) => (active ? prev.filter((x) => x !== key) : [...prev, key]))}
                 className={cn(
                   'rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors disabled:opacity-40',
                   active ? 'border-primary/50 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground hover:text-foreground',

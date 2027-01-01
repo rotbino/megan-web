@@ -121,7 +121,7 @@ export default function PartnerOffersPage() {
   const { toast } = useToast();
   const offersQ = useMyPartnerOffers(user?.phone);
   const respondQ = useRespondPartnerOffer(user?.phone);
-  const [confirmDecline, setConfirmDecline] = useState<number | null>(null);
+  const [confirmDecline, setConfirmDecline] = useState<string | null>(null);
 
   const offers = offersQ.data ?? [];
   const fresh = offers.filter((o) => o.status === 'new');
