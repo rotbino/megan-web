@@ -1,26 +1,19 @@
 
 'use client';
 
-/**
- * فید عمومی همکاران فروش
- * معرفی مدل همکاری + جستجو و فیلتر + کارت همکاران
- */
-
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   BadgeCheck,
   Handshake,
   MapPin,
+  Package,
   Search,
   Store,
   Users,
-  Package,
-  Tags,
   Truck,
 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RatingStars } from '@/components/shared/rating-stars';
@@ -41,65 +34,77 @@ function IntroCard() {
 
             <div>
               <h1 className="text-lg font-extrabold sm:text-xl">
-                همکار فروش آیمچ چیست؟
+                همکار فروش چه کمکی به شما می‌کند؟
               </h1>
               <p className="mt-1 text-xs text-muted-foreground">
-                گسترش فروش با کمک شبکه خریداران و کاتالوگ مستقل
+                مشتری‌های بیشتری پیدا کنید و بازار فروشتان را گسترش دهید.
               </p>
             </div>
           </div>
 
           <div className="mt-5 space-y-3 text-[13px] leading-7 text-foreground/90 sm:text-sm">
             <p>
-              همکاران فروش بازاریابان کالاهای شما در شهرهای مختلف هستند. همکار فروش، فردی است که با استفاده از ارتباطات و
-              شبکه گسترده خریداران صنفی خود، محصولات شما را در شهر یا استان خود بازاریابی می کند.
+              شاید در شهر خود یا شهرهای دیگر مشتری زیادی نداشته باشید یا فرصت نکنید
+              محصولاتتان را به همه خریداران معرفی کنید. اینجاست که همکار فروش
+              می‌تواند به شما کمک کند.
             </p>
 
             <p>
-              همکار فروش می‌تواند محصولات فروشندگان را در کاتالوگ مستقل خود
-              قرار دهد، قیمت و شرایط فروش را مشخص و به‌روز نگه دارد و از
-              طریق شبکه مشتریانش سفارش دریافت کند. برای این کار لازم نیست
-              خودش تولیدکننده یا صاحب کالا باشد. او محصولات شما را می فروشد.
+              همکار فروش کسی است که در یک شهر یا صنف، خریداران زیادی می‌شناسد.
+              شما اطلاعات کالاها، قیمت روز و شرایط فروشتان را در اختیار او
+              می‌گذارید تا محصولاتتان را در کاتالوگ خودش معرفی کند و از طریق
+              مشتریانش برایتان سفارش بگیرد.
             </p>
 
             <p>
-              به این ترتیب، فروشنده از شبکه و ارتباطات همکار فروش برای
-              گسترش بازار خود استفاده می‌کند و همکار فروش نیز بدون نیاز به
-              داشتن انبار یا خرید اولیه کالا، برای کالای شما مشتری پیدا می کند. اینکه نحوه پرداخت و ارسال و پورسانت یا نحوه همکاری به چه شکلی باشد چیزی است که آیمچ دخالتی در آن ندارد. اما تلاش می کند با توسعه ایده های مختلف به اطمینان سازی و تسهیل اطمینان بین خریدار، فروشنده و همکار فروش کمک کند.
+              برای این همکاری لازم نیست کالا را در اختیار همکار فروش بگذارید
+              یا در شهرهای دیگر انبار داشته باشید. او مشتری پیدا می‌کند و
+              شما طبق توافق، سفارش‌ها را تأمین و ارسال می‌کنید.
+            </p>
+
+            <p>
+              به این ترتیب، بدون اینکه خودتان در همه شهرها دنبال مشتری باشید،
+              می‌توانید بازار فروشتان را گسترش دهید و مشتری‌های جدید پیدا کنید.
             </p>
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <div className="rounded-md border bg-secondary/20 p-3.5">
-              <Package size={19} className="text-primary" />
-              <p className="mt-2 text-xs font-extrabold">عرضه محصولات دیگران</p>
+              <Users size={19} className="text-primary" />
+              <p className="mt-2 text-xs font-extrabold">
+                دسترسی به مشتریان جدید
+              </p>
               <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-                محصولات تأمین‌کنندگان مختلف را در کاتالوگ خود عرضه کنید.
+                محصولاتتان را به خریداران شهرها و صنف‌های دیگر معرفی کنید.
               </p>
             </div>
 
             <div className="rounded-md border bg-secondary/20 p-3.5">
-              <Tags size={19} className="text-primary" />
-              <p className="mt-2 text-xs font-extrabold">درآمد با روش توافقی</p>
+              <Package size={19} className="text-primary" />
+              <p className="mt-2 text-xs font-extrabold">
+                بدون نیاز به انبار جدید
+              </p>
               <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-                پورسانت بگیرید یا با قیمت همکاری خرید و با سود خودتان بفروشید.
+                همکار فروش مشتری پیدا می‌کند؛ تأمین کالا با شماست.
               </p>
             </div>
 
             <div className="rounded-md border bg-secondary/20 p-3.5">
               <Truck size={19} className="text-primary" />
-              <p className="mt-2 text-xs font-extrabold">شرایط روشن فروش</p>
+              <p className="mt-2 text-xs font-extrabold">
+                همکاری با شرایط توافقی
+              </p>
               <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-                قیمت، تخفیف حجمی و شرایط حمل را در کاتالوگ مشخص کنید.
+                درباره پورسانت، پرداخت و ارسال با همکار فروش توافق می‌کنید.
               </p>
             </div>
           </div>
 
           <div className="mt-4 rounded-md border border-primary/20 bg-primary/[0.04] px-3.5 py-3 text-xs leading-6">
-            <span className="font-extrabold">نحوه همکاری و درآمد:</span>{' '}
-            شرایط همکاری، قیمت خرید و فروش و نحوه محاسبه درآمد، مستقیماً
-            بین تأمین‌کننده و همکار فروش توافق می‌شود. ایمچ در تعیین این
-            توافق‌ها دخالتی ندارد.
+            <span className="font-extrabold">نحوه همکاری:</span>{' '}
+            میزان پورسانت و شرایط همکاری را خودتان مستقیماً با همکار فروش
+            مشخص می‌کنید. ایمچ در تعیین این شرایط دخالتی ندارد و تلاش می کند ایده هایی را
+            برای پیدا کردن همکاران و پیگیری سفارش‌ها و اطمینان در پرداخت را برای خریداران ، فروشندگان و همکاران  توسعه دهد.
           </div>
         </div>
       </section>
@@ -111,7 +116,7 @@ function PartnerCard({ p }: { p: PartnerPublicCard }) {
       <Link
           href={`/sales-partners/${p.code}`}
           className="group flex flex-col rounded-lg border bg-card p-4 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-md"
-          aria-label={`پروفایل همکاری ${p.name}`}
+          aria-label={`مشاهده پروفایل ${p.name}`}
       >
         <div className="flex items-center gap-3">
           {p.avatarUrl ? (
@@ -170,7 +175,7 @@ function PartnerCard({ p }: { p: PartnerPublicCard }) {
               {toFa(p.networkCount)}
             </p>
             <p className="mt-0.5 text-[10px] text-muted-foreground">
-              شبکه مشتریان
+              شبکه خریداران
             </p>
           </div>
 
@@ -213,7 +218,7 @@ function PartnerCard({ p }: { p: PartnerPublicCard }) {
 
         <div className="mt-3 border-t border-border/70 pt-3">
         <span className="text-xs font-bold text-primary transition-colors group-hover:text-primary/80">
-          مشاهده پروفایل و زمینه همکاری
+          مشاهده پروفایل و شروع همکاری
         </span>
         </div>
       </Link>
@@ -226,7 +231,9 @@ export function PartnersList() {
   const [search, setSearch] = useState('');
   const [provinceName, setProvinceName] = useState('');
   const [categoryName, setCategoryName] = useState('');
-  const [sort, setSort] = useState<'network' | 'rating' | 'newest'>('network');
+  const [sort, setSort] = useState<'network' | 'rating' | 'newest'>(
+      'network',
+  );
 
   const { data: tree } = useCategoryTree();
 
@@ -255,9 +262,19 @@ export function PartnersList() {
         <IntroCard />
 
         <section
-            className="mx-auto max-w-5xl px-4 pt-4 lg:px-6"
-            aria-label="جستجو و فیلتر همکاران"
+            className="mx-auto max-w-5xl px-4 pt-5 lg:px-6"
+            aria-label="جستجو و فیلتر همکاران فروش"
         >
+          <div className="mb-3">
+            <h2 className="text-base font-extrabold">
+              همکار فروش مناسب خود را پیدا کنید
+            </h2>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">
+              همکاران فروش را بر اساس شهر و حوزه فعالیت جستجو کنید و برای
+              همکاری با آن‌ها آشنا شوید.
+            </p>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
             <div className="relative min-w-0 flex-1 sm:min-w-52">
               <Search
@@ -269,7 +286,7 @@ export function PartnersList() {
               <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="نام همکار، کسب‌وکار یا شهر…"
+                  placeholder="نام همکار، کسب‌وکار یا شهر..."
                   className="h-10 rounded-md pe-9 text-xs"
                   aria-label="جستجوی همکار فروش"
               />
@@ -311,7 +328,7 @@ export function PartnersList() {
                 className="h-10 rounded-md border border-border bg-card px-2.5 text-xs"
                 aria-label="مرتب‌سازی"
             >
-              <option value="network">بیشترین شبکه</option>
+              <option value="network">بیشترین شبکه خریداران</option>
               <option value="rating">بهترین امتیاز</option>
               <option value="newest">جدیدترین</option>
             </select>
@@ -320,7 +337,7 @@ export function PartnersList() {
 
         <section
             className="mx-auto max-w-5xl px-4 py-5 lg:px-6"
-            aria-label="لیست همکاران فروش"
+            aria-label="فهرست همکاران فروش"
         >
           {partnersQ.isLoading ? (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -335,12 +352,11 @@ export function PartnersList() {
             </span>
 
                 <p className="mt-4 text-sm font-bold">
-                  همکاری با این مشخصات پیدا نشد.
+                  همکار فروشی با این مشخصات پیدا نشد.
                 </p>
 
                 <p className="mt-2 max-w-sm text-xs leading-6 text-muted-foreground">
-                  فیلترها را ساده‌تر کنید یا بعداً سر بزنید؛ همکاران جدید هر روز
-                  به آیمچ اضافه می‌شوند.
+                  می‌توانید فیلتر شهر یا صنف را تغییر دهید و دوباره جستجو کنید.
                 </p>
               </div>
           ) : (
@@ -351,21 +367,22 @@ export function PartnersList() {
               </div>
           )}
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/[0.03] p-4 sm:p-5">
-            <div className="min-w-0">
-              <p className="text-sm font-extrabold sm:text-base">
-                شبکه خریداران دارید؟
-              </p>
+          <div className="mt-6 rounded-lg border bg-card p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+              <Handshake size={19} />
+            </span>
 
-              <p className="mt-1 text-xs leading-6 text-muted-foreground">
-                محصولات تأمین‌کنندگان را در کاتالوگ خود عرضه کنید، خریداران
-                بیشتری جذب کنید و از فروش آن‌ها درآمد داشته باشید.
-              </p>
+              <div>
+                <p className="text-sm font-extrabold">
+                  بازار فروشتان را گسترش دهید
+                </p>
+                <p className="mt-1 text-xs leading-6 text-muted-foreground">
+                  با همکاران فروش در شهرها و صنف‌های مختلف همکاری کنید تا
+                  محصولاتتان به دست خریداران بیشتری برسد.
+                </p>
+              </div>
             </div>
-
-            <Button asChild className="shrink-0 rounded-md">
-              <Link href="/panel/partner">همکار فروش شوید</Link>
-            </Button>
           </div>
         </section>
       </>
