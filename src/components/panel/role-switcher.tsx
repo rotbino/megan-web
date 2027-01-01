@@ -37,7 +37,7 @@ export function RoleSwitcher({
 
   return (
     <div
-      className={cn('flex rounded-lg border border-border bg-secondary p-1.5', className)}
+      className={cn('flex rounded-lg border border-border bg-secondary p-1', className)}
       role="radiogroup"
       aria-label="انتخاب پنل"
     >
@@ -64,20 +64,7 @@ export function RoleSwitcher({
             )}
           >
             {/* دایرهٔ رادیو — انتخاب‌شده: نقطهٔ پر؛ نه: حلقهٔ خالی */}
-            <span
-              aria-hidden
-              className={cn(
-                'grid size-4 shrink-0 place-items-center rounded-full border-2',
-                active ? 'border-primary-foreground/90' : 'border-muted-foreground/50',
-              )}
-            >
-              <span
-                className={cn(
-                  'size-1.5 rounded-full bg-primary-foreground transition-opacity',
-                  active ? 'opacity-100' : 'opacity-0',
-                )}
-              />
-            </span>
+
             {label}
           </button>
         );
