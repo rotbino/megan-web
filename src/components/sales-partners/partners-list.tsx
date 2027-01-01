@@ -191,13 +191,20 @@ function PartnerCard({ p }: { p: PartnerPublicCard }) {
                     {toFa(p.ratingCount)} نظر
                   </p>
                 </>
-            ) : (
+            ) : p.experienceYears > 0 ? (
                 <>
                   <p className="text-sm font-extrabold font-num">
                     {toFa(p.experienceYears)}
                   </p>
                   <p className="mt-0.5 text-[10px] text-muted-foreground">
                     سال سابقه
+                  </p>
+                </>
+            ) : (
+                <>
+                  <p className="text-sm font-extrabold">—</p>
+                  <p className="mt-0.5 text-[10px] text-muted-foreground">
+                    سابقه ثبت نشده
                   </p>
                 </>
             )}

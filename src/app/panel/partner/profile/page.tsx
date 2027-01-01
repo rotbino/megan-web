@@ -197,7 +197,10 @@ function PartnerProfileForm({ profile }: { profile: PartnerProfile }) {
 
   const [businessName, setBusinessName] = useState(profile.businessName);
   const [about, setAbout] = useState(profile.about);
-  const [experienceYears, setExperienceYears] = useState(String(profile.experienceYears));
+  // سابقه اختیاری (۰۲-۰۱) — صفر یعنی «ثبت نشده» → ورودی خالی
+  const [experienceYears, setExperienceYears] = useState(
+    profile.experienceYears > 0 ? String(profile.experienceYears) : '',
+  );
   const [capabilities, setCapabilities] = useState<string[]>(profile.capabilities);
 
   const toggleCapability = (c: string) =>
@@ -212,7 +215,11 @@ function PartnerProfileForm({ profile }: { profile: PartnerProfile }) {
       {
         businessName: businessName.trim(),
         about: about.trim(),
-        experienceYears: Math.max(0, Math.min(50, Number(experienceYears) || 0)),
+        // اختیاری — خالی = ۰ (بدون سابقهٔ ثبت‌شده)
+        experienceYears:
+          experienceYears.trim() === ''
+            ? 0
+            : Math.max(0, Math.min(50, Number(experienceYears) || 0)),
         capabilities,
       },
       { onSuccess: () => toast({ description: 'پروفایل همکاری ذخیره شد.' }) },
@@ -248,15 +255,22 @@ function PartnerProfileForm({ profile }: { profile: PartnerProfile }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="pp-exp">سابقهٔ فروش (سال)</Label>
+            <Label htmlFor="pp-exp">
+              سابقهٔ فروش (سال)
+              <span className="ms-1 text-[10px] font-normal text-muted-foreground">(اختیاری)</span>
+            </Label>
             <Input
               id="pp-exp"
               dir="ltr"
               inputMode="numeric"
               value={experienceYears}
               onChange={(e) => setExperienceYears(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
+              placeholder="مثلاً: ۳"
               className="h-11 rounded-md text-center font-num"
             />
+            <p className="text-[11px] leading-5 text-muted-foreground">
+              خالی بگذارید یعنی بدون سابقهٔ ثبت‌شده.
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label>شروع همکاری</Label>

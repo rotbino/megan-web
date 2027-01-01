@@ -14,9 +14,10 @@
  * از لیست مشتریان).
  *
  * قاعدهٔ شروع متمرکز: ابتدا فقط «یک شهر + یک صنف». با موفقیت، ادمین
- * شهرها و اصناف بیشتری اعطا می‌کند. با رسیدن شبکه به
- * PARTNER_ACTIVATION_THRESHOLD (۱۰) مشتری، پروفایل به‌طور خودکار «فعال»
- * می‌شود و در لیست عمومی می‌آید.
+ * شهرها و اصناف بیشتری اعطا می‌کند. آستانهٔ فعال‌سازی/درج در لیست عمومی
+ * از ۰۲-۰۱ در پنل ادمین است (SiteSetting.salesPartner.minToList؛ پیش‌فرض ۰
+ * یعنی هر ثبت‌نام‌شده‌ای بلافاصله در لیست می‌آید) و با فیلد minToList به
+ * فرانت می‌رسد — دیگر هیچ عدد آستانه‌ای در کد فرانت نیست.
  *
  * ─────────────────────────────────────────────────────────────────────────
  * فاز اتصال (۱-۱): همهٔ توابع به اندپوینت‌های REST ماژول sales-partners
@@ -36,8 +37,11 @@ import { adminFetch } from '@/lib/admin/api';
  *  عمومی؛ paused: خودِ همکار موقتاً برگه را خموش کرده؛ suspended: تعلیق ادمین */
 export type PartnerStatus = 'building' | 'active' | 'paused' | 'suspended';
 
-/** آستانهٔ فعال‌سازی خودکار پروفایل — خواستهٔ مالک: ۱۰ مشتری */
-export const PARTNER_ACTIVATION_THRESHOLD = 10;
+/** تنظیمات نمایش همکاران از ادمین — پاسخ adminGetPartners */
+export interface PartnerAdminSettings {
+  /** حداقل مشتری برای درج در لیست عمومی — ۰ = همه (پیش‌فرض ۰۲-۰۱) */
+  minToList: number;
+}
 
 /** منبع عضویت مشتری در شبکه ('demo' فقط خاطرهٔ فاز ماک است — بک‌اند ندارد) */
 export type CustomerSource = 'referral' | 'save';
@@ -61,6 +65,8 @@ export interface PartnerProfile {
   experienceYears: number;
   capabilities: string[]; // تخصص‌ها/روش‌های فروش
   status: PartnerStatus;
+  /** حداقل مشتری برای فعال‌سازی/درج در لیست — از تنظیمات ادمین (۰۲-۰۱) */
+  minToList: number;
   createdAt: string; // شروع همکاری
   activatedAt: string | null;
   extraCityIds: number[]; // شهرهای اضافهٔ اعطاشده از ادمین
@@ -122,6 +128,8 @@ export interface PartnerPublicProfile extends PartnerPublicCard {
   capabilities: string[];
   createdAt: string;
   status: PartnerStatus;
+  /** حداقل مشتری برای درج در لیست — از تنظیمات ادمین (۰۲-۰۱) */
+  minToList: number;
   /** تفکیک شبکه بر اساس نوع کسب‌وکار مشتریان */
   networkBreakdown: { label: string; count: number }[];
 }
@@ -356,13 +364,15 @@ export async function getPublicPartner(
 
 // ─── API ادمین (توکن ادمین — جدا از نشست کاربر) ──────────────────────────
 
-/** لیست همهٔ همکاران برای ادمین — با مشتریان و وضعیت */
-export async function adminListPartners(_viewerPhone?: string): Promise<AdminPartnerRow[]> {
-  const data = await adminFetch<{ items: AdminPartnerRow[] }>(
+/** لیست همهٔ همکاران برای ادمین — با مشتریان، وضعیت و تنظیمات نمایش */
+export async function adminListPartners(
+  _viewerPhone?: string,
+): Promise<{ items: AdminPartnerRow[]; settings: PartnerAdminSettings }> {
+  const data = await adminFetch<{ items: AdminPartnerRow[]; settings: PartnerAdminSettings }>(
     '/sales-partners/adminGetPartners',
     {},
   );
-  return data?.items ?? [];
+  return { items: data?.items ?? [], settings: data?.settings ?? { minToList: 0 } };
 }
 
 /** تغییر وضعیت توسط ادمین — تعلیق/فعال‌سازی */
@@ -386,4 +396,16 @@ export async function adminGrantPartner(
     extraCityIds: grant.extraCityIds ?? [],
   });
   return { ok: true } as const;
+}
+
+/** تنظیمات نمایش همکاران (۰۲-۰۱) — حداقل مشتری برای درج در لیست عمومی؛
+ *  ۰ = همهٔ ثبت‌نام‌شده‌ها حتی بدون شبکه. بک‌اند کش لیست را بیات می‌کند. */
+export async function adminSetPartnerSettings(settings: {
+  minToList: number;
+}): Promise<{ ok: true; settings: PartnerAdminSettings }> {
+  const data = await adminFetch<{ ok: true; settings: PartnerAdminSettings }>(
+    '/sales-partners/adminSetPartnerSettings',
+    { minToList: settings.minToList },
+  );
+  return data;
 }

@@ -22,6 +22,7 @@ import {
   FileQuestion,
   FileText,
   Handshake,
+  LayoutDashboard,
   LifeBuoy,
   Medal,
   MessageSquare,
@@ -58,11 +59,13 @@ interface PanelNavItem {
  *  سومین گزینهٔ سوییچر «پنل همکاری» است (role-switcher) و منوی کامل
  *  خودش را دارد (PARTNER_NAV پایین). */
 
-/** منوی پنل همکاری (خواستهٔ مالک ۲۷-۱۲) — اولین آیتم «شبکه خریداران من»؛
- *  «آیمچ من» اول از همه مثل دو پنل دیگر. پیام‌ها مشترک. فروشندگان صنف من =
- *  مسیر پیشنهاد همکاری از سمت خود همکار (تلفنی/چتی). */
+/** منوی پنل همکاری (خواستهٔ مالک ۲۷-۱۲) — اولین آیتم «داشبورد همکاری»
+ *  (خلاصهٔ وضعیت — ۰۲-۰۱)؛ بعد «شبکه خریداران من». «آیمچ من» اول از همه
+ *  مثل دو پنل دیگر. پیام‌ها مشترک. فروشندگان صنف من = مسیر پیشنهاد همکاری
+ *  از سمت خود همکار (تلفنی/چتی). */
 export const PARTNER_NAV: PanelNavItem[] = [
   { href: '/panel', label: 'آیمچ من', icon: UserRound, exact: true },
+  { href: '/panel/partner', label: 'داشبورد همکاری', icon: LayoutDashboard },
   { href: '/panel/partner/network', label: 'شبکه خریداران من', icon: Users },
   { href: '/panel/partner/offers', label: 'پیشنهادهای همکاری', icon: Handshake },
   { href: '/panel/partner/sellers', label: 'فروشندگان صنف من', icon: UserRoundSearch },

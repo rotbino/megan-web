@@ -6,20 +6,16 @@
  *
  * گام ۰ — معرفی مدل فعالیت و روش‌های کسب درآمد
  * گام ۱ — فرم اطلاعات همکار فروش
- * گام ۲ — ثبت موفق و شروع ساخت شبکه
+ * پس از ثبت موفق، داشبورد همکاری (صفحهٔ مادر) جای ویزارد را می‌گیرد.
  */
 
 import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
-    BadgeCheck,
     Check,
     Handshake,
     Loader2,
     MapPin,
     Rocket,
-    Store,
-    Target,
     Users,
     Package,
     Tags,
@@ -91,44 +87,11 @@ const WORK_STEPS = [
     },
 ];
 
-export function PartnerCreated({
-                                   onGoNetwork,
-                               }: {
-    onGoNetwork: () => void;
-}) {
-    return (
-        <div className="mx-auto max-w-xl">
-            <PanelCard className="grid place-items-center p-8 text-center">
-        <span className="grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-600">
-          <BadgeCheck size={30} />
-        </span>
-
-                <h2 className="mt-4 text-base font-extrabold sm:text-lg">
-                    ثبت‌نام همکاری انجام شد
-                </h2>
-
-                <p className="mt-2 max-w-md text-xs leading-6 text-muted-foreground">
-                    پروفایل همکاری شما ساخته شد. حالا می‌توانید مشتریان خود را دعوت
-                    کنید تا کاتالوگ‌تان را دنبال کنند و شبکه خریداران خود را بسازید.
-                    با رسیدن شبکه به {toFa(10)} نفر، پروفایل شما در فهرست همکاران
-                    فروش فعال و قابل مشاهده خواهد شد.
-                </p>
-
-                <Button className="mt-5 rounded-md" onClick={onGoNetwork}>
-                    <Users size={15} />
-                    شروع ساخت شبکه مشتریان
-                </Button>
-            </PanelCard>
-        </div>
-    );
-}
-
 export function PartnerOnboarding({
                                       onCreated,
                                   }: {
     onCreated?: () => void;
 }) {
-    const router = useRouter();
     const { user } = useAuth();
 
     const { data: profile } = usePanelProfile();
@@ -137,7 +100,7 @@ export function PartnerOnboarding({
 
     const createQ = useCreatePartnerProfile(user?.phone);
 
-    const [step, setStep] = useState<0 | 1 | 2>(0);
+    const [step, setStep] = useState<0 | 1>(0);
 
     const [provinceId, setProvinceId] = useState<number | ''>('');
     const [cityId, setCityId] = useState<number | ''>('');
@@ -145,7 +108,8 @@ export function PartnerOnboarding({
 
     const [businessName, setBusinessName] = useState('');
     const [about, setAbout] = useState('');
-    const [experienceYears, setExperienceYears] = useState<string>('1');
+    // (۰۲-۰۱ خواستهٔ مالک) سابقهٔ فروش اختیاری است — خالی یعنی «ثبت نشده»
+    const [experienceYears, setExperienceYears] = useState<string>('');
     const [capabilities, setCapabilities] = useState<string[]>([]);
     const [error, setError] = useState('');
 
@@ -184,6 +148,14 @@ export function PartnerOnboarding({
             return setError('صنف تخصصی خود را انتخاب کنید.');
         }
 
+        // (۰۲-۰۱ رفع باگ ثبت‌نام) درختِ seed سرور «key» ندارد (key==slug و
+        // slim آن را حذف می‌کند) — بدون fallback یعنی categoryKey="" و خطای
+        // ۴۰۰ بی‌صدای بک‌اند؛ همیشه key ?? slug بخوان.
+        const categoryKey = category?.key || category?.slug || '';
+        if (!categoryKey) {
+            return setError('صنف تخصصی انتخاب‌شده معتبر نیست؛ دوباره انتخاب کنید.');
+        }
+
         if (!businessName.trim()) {
             return setError(
                 'نام کسب‌وکار خود را وارد کنید (نام مغازه، برند شخصی یا نام و نام خانوادگی).',
@@ -219,7 +191,7 @@ export function PartnerOnboarding({
                     ? {
                         id: category.id,
                         categoryName: category.categoryName,
-                        key: category.key ?? '',
+                        key: categoryKey,
                         icon: category.icon,
                     }
                     : {
@@ -232,53 +204,22 @@ export function PartnerOnboarding({
                 businessName,
                 about,
 
-                experienceYears: Math.max(
-                    0,
-                    Math.min(50, Number(experienceYears) || 0),
-                ),
+                // اختیاری — خالی = ۰ (بدون سابقهٔ ثبت‌شده)
+                experienceYears:
+                    experienceYears.trim() === ''
+                        ? 0
+                        : Math.max(0, Math.min(50, Number(experienceYears) || 0)),
 
                 capabilities,
             },
             {
                 onSuccess: () => {
+                    // ثبت انجام شد — داشبورد همکاری جای ویزارد را می‌گیرد
                     onCreated?.();
-                    setStep(2);
                 },
             },
         );
     };
-
-    // ─── گام ۲ — ثبت موفق ───
-    if (step === 2) {
-        return (
-            <div className="mx-auto max-w-xl">
-                <PanelCard className="grid place-items-center p-8 text-center">
-          <span className="grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-600">
-            <BadgeCheck size={30} />
-          </span>
-
-                    <h2 className="mt-4 text-base font-extrabold sm:text-lg">
-                        ثبت‌نام همکاری انجام شد
-                    </h2>
-
-                    <p className="mt-2 max-w-md text-xs leading-6 text-muted-foreground">
-                        پروفایل همکاری شما ساخته شد. حالا می‌توانید مشتریان خود را
-                        دعوت کنید تا کاتالوگ‌تان را دنبال کنند و شبکه خریداران خود را
-                        بسازید. با رسیدن شبکه به {toFa(10)} نفر، پروفایل شما در فهرست
-                        همکاران فروش فعال و قابل مشاهده خواهد شد.
-                    </p>
-
-                    <Button
-                        className="mt-5 rounded-md"
-                        onClick={() => router.push('/panel/partner/network')}
-                    >
-                        <Users size={15} />
-                        شروع ساخت شبکه مشتریان
-                    </Button>
-                </PanelCard>
-            </div>
-        );
-    }
 
     return (
         <div className="mx-auto max-w-2xl space-y-4">
@@ -546,10 +487,13 @@ export function PartnerOnboarding({
                             </p>
                         </div>
 
-                        {/* سابقه */}
+                        {/* سابقه — اختیاری (۰۲-۰۱) */}
                         <div className="space-y-1.5">
                             <Label htmlFor="sp-exp">
                                 سابقه فروش (سال)
+                                <span className="ms-1 text-[10px] font-normal text-muted-foreground">
+                                    (اختیاری)
+                                </span>
                             </Label>
 
                             <Input
@@ -562,8 +506,14 @@ export function PartnerOnboarding({
                                         e.target.value.replace(/[^\d]/g, '').slice(0, 2),
                                     )
                                 }
+                                placeholder="مثلاً: ۳"
                                 className="h-11 rounded-md text-center font-num"
                             />
+
+                            <p className="text-[11px] leading-5 text-muted-foreground">
+                                اگر بخواهید روی پروفایل شما نمایش داده می‌شود؛ خالی بگذارید
+                                یعنی بدون سابقهٔ ثبت‌شده.
+                            </p>
                         </div>
 
                         {/* روش‌های فروش */}
@@ -601,7 +551,8 @@ export function PartnerOnboarding({
 
                         {createQ.isError && (
                             <p className="text-xs text-destructive">
-                                ثبت اطلاعات با خطا مواجه شد. لطفاً دوباره تلاش کنید.
+                                {(createQ.error as Error | null)?.message ||
+                                    'ثبت اطلاعات با خطا مواجه شد. لطفاً دوباره تلاش کنید.'}
                             </p>
                         )}
 

@@ -238,10 +238,15 @@ export function PartnerPublicView({ code }: { code: string }) {
                   <RatingStars value={p.ratingAvg} size={13} showValue />
                   <p className="mt-0.5 text-[10px] text-muted-foreground">{toFa(p.ratingCount)} نظر فروشندگان</p>
                 </>
-              ) : (
+              ) : p.experienceYears > 0 ? (
                 <>
                   <p className="text-base font-extrabold font-num">{toFa(p.experienceYears)}</p>
                   <p className="mt-0.5 text-[10px] text-muted-foreground">سال سابقهٔ فروش</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-base font-extrabold">—</p>
+                  <p className="mt-0.5 text-[10px] text-muted-foreground">سابقه ثبت نشده</p>
                 </>
               )}
             </div>

@@ -50,7 +50,7 @@ const PAGE_TITLES: Array<{ href: string; label: string; exact?: boolean }> = [
   ...SELLER_NAV,
   ...BUYER_NAV,
   ...PARTNER_NAV,
-  { href: '/panel/partner', label: 'پنل همکاری', exact: true },
+  { href: '/panel/partner', label: 'داشبورد همکاری', exact: true },
   { href: '/panel/profile', label: 'پروفایل' },
   { href: '/panel/profile/edit', label: 'ویرایش پروفایل' },
   { href: '/panel/wallet', label: 'کیف پول' },

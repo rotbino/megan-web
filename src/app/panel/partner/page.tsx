@@ -1,19 +1,21 @@
 'use client';
 
 /**
- * خانهٔ پنل همکاری (/panel/partner) — خواستهٔ مالک ۲۷-۱۲.
+ * داشبورد همکاری (/panel/partner) — «خلاصه» برای همکار (خواستهٔ ۰۲-۰۱:
+ * لینک منوی «داشبورد همکاری»).
  * بدون پروفایل → ویزارد ثبت‌نام (component/partner-onboarding).
- * با پروفایل → داشبورد کوچک: کارت وضعیت + کاشی‌های دسترسی سریع +
- * یادآوری قاعدهٔ پورسانت (توافق مستقیم با فروشنده — آیمچ دخالت نمی‌کند).
+ * با پروفایل → کارت وضعیت + کاشی‌های دسترسی سریع + یادآوری قاعدهٔ پورسانت
+ * (توافق مستقیم با فروشنده — آیمچ دخالت نمی‌کند).
+ * لحظهٔ پس از ثبت‌نام → همان داشبورد با بنر سبز «ثبت شد» + دعوت به ساخت شبکه.
  */
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { BookOpen, FileText, Handshake, Info, UserRoundSearch, Users } from 'lucide-react';
+import { BadgeCheck, BookOpen, FileText, Handshake, Info, UserRoundSearch, Users } from 'lucide-react';
 import { PanelCard } from '@/components/panel/panel-parts';
 import { PartnerStatusCard } from '@/components/panel/partner/partner-status-card';
-import { PartnerCreated, PartnerOnboarding } from '@/components/panel/partner/partner-onboarding';
+import { PartnerOnboarding } from '@/components/panel/partner/partner-onboarding';
 import { useMyPartnerProfile } from '@/lib/sales-partner-hooks';
 import { useAuth } from '@/lib/mock/auth';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,11 +28,36 @@ const QUICK_TILES = [
   { href: '/panel/partner/guide', label: 'راهنمای همکاری', desc: 'چطور شبکه بسازیم و درآمد کنیم', icon: BookOpen },
 ];
 
+/** بنر لحظهٔ پس از ثبت‌نام — بالای داشبورد؛ کاربر مستقیم روی خلاصهٔ همکاری می‌افتد */
+function JustCreatedBanner({ onGoNetwork }: { onGoNetwork: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+      <span className="grid size-11 shrink-0 place-items-center rounded-md bg-emerald-100 text-emerald-600">
+        <BadgeCheck size={20} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-extrabold text-emerald-800">ثبت‌نام همکاری انجام شد</p>
+        <p className="mt-0.5 text-xs leading-5 text-emerald-800/80">
+          پروفایل همکاری شما ساخته شد. لینک دعوت‌تان را برای مشتریان بفرستید تا
+          شبکهٔ خریداران‌تان شکل بگیرد.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onGoNetwork}
+        className="shrink-0 rounded-md bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
+      >
+        شروع ساخت شبکه
+      </button>
+    </div>
+  );
+}
+
 export default function PartnerHomePage() {
   const { user } = useAuth();
   const router = useRouter();
   const profileQ = useMyPartnerProfile(user?.phone);
-  /** لحظهٔ پس از ثبت‌نام — صفحهٔ «ثبت شد» تا رفتن به شبکهٔ مشتریان */
+  /** لحظهٔ پس از ثبت‌نام — داشبورد با بنر سبز نشان داده می‌شود */
   const [justCreated, setJustCreated] = useState(false);
 
   if (profileQ.isLoading) {
@@ -42,18 +69,6 @@ export default function PartnerHomePage() {
     );
   }
 
-  // لحظهٔ ثبت‌نام — صفحهٔ موفقیت (قبل از داشبورد) — کاربر را تا شبکه می‌برد
-  if (justCreated) {
-    return (
-      <PartnerCreated
-        onGoNetwork={() => {
-          setJustCreated(false);
-          router.push('/panel/partner/network');
-        }}
-      />
-    );
-  }
-
   // هنوز همکار نشده → ویزارد ثبت‌نام
   if (!profileQ.data) {
     return <PartnerOnboarding onCreated={() => setJustCreated(true)} />;
@@ -61,6 +76,10 @@ export default function PartnerHomePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
+      {justCreated && (
+        <JustCreatedBanner onGoNetwork={() => router.push('/panel/partner/network')} />
+      )}
+
       <PartnerStatusCard />
 
       {/* کاشی‌های دسترسی سریع */}

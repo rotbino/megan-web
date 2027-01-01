@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from './sales-partner';
 import type {
   AdminPartnerRow,
+  PartnerAdminSettings,
   PartnerCustomer,
   PartnerOffer,
   PartnerProfile,
@@ -204,4 +205,26 @@ export function useAdminGrantPartner() {
   });
 }
 
-export type { AdminPartnerRow, PartnerCustomer, PartnerOffer, PartnerProfile, PartnerPublicCard, PartnerPublicProfile };
+/** تنظیمات نمایش (۰۲-۰۱) — حداقل مشتری برای درج در لیست عمومی؛
+ *  پس از ذخیره، ردیف ادمین و لیست عمومی تازه می‌شوند */
+export function useAdminSetPartnerSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: { minToList: number }) => api.adminSetPartnerSettings(settings),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: spKeys.admin });
+      queryClient.invalidateQueries({ queryKey: ['sp-list'] });
+      queryClient.invalidateQueries({ queryKey: ['sp-public'] });
+    },
+  });
+}
+
+export type {
+  AdminPartnerRow,
+  PartnerAdminSettings,
+  PartnerCustomer,
+  PartnerOffer,
+  PartnerProfile,
+  PartnerPublicCard,
+  PartnerPublicProfile,
+};

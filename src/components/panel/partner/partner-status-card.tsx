@@ -3,9 +3,10 @@
 /**
  * کارت وضعیت همکاری در فروش — در دو جا استفاده می‌شود:
  *  • «آیمچ من» در حالت پنل همکاری (compact) — جای باکس اشتراک فروشنده
- *  • خانهٔ پنل همکاری (/panel/partner) — نسخهٔ کامل با پیشرفت و اقدام
- * منطق اصلی سناریوی مالک: شبکه < ۱۰ → «در حال ساخت»؛ ≥ ۱۰ → «فعال» و
- * پروفایل در لیست عمومی می‌آید.
+ *  • داشبورد همکاری (/panel/partner) — نسخهٔ کامل با پیشرفت و اقدام
+ * منطق اصلی: آستانهٔ فعال‌سازی/درج در لیست از تنظیمات ادمین می‌آید
+ * (profile.minToList — ۰۲-۰۱؛ پیش‌فرض ۰ یعنی همکارِ تازه‌ثبت‌نام هم فعال است)
+ * شبکه < آستانه → «در حال ساخت»؛ ≥ آستانه → «فعال» و پروفایل در لیست عمومی.
  */
 
 import Link from 'next/link';
@@ -14,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PanelCard } from '@/components/panel/panel-parts';
 import { useMyPartnerCustomers, useMyPartnerProfile } from '@/lib/sales-partner-hooks';
-import { PARTNER_ACTIVATION_THRESHOLD, PARTNER_STATUS_FA } from '@/lib/sales-partner';
+import { PARTNER_STATUS_FA } from '@/lib/sales-partner';
 import { useAuth } from '@/lib/mock/auth';
 import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -38,7 +39,7 @@ export function PartnerStatusCard({ compact = false, className }: { compact?: bo
   if (!profile) {
     if (compact) {
       return (
-        <PanelCard className={cn('p-0', className)}>
+      <PanelCard className={cn('p-0', className)}>
           <Link
             href="/panel/partner"
             className="flex items-center gap-3 p-4 transition-colors hover:bg-secondary/50"
@@ -62,8 +63,10 @@ export function PartnerStatusCard({ compact = false, className }: { compact?: bo
 
   const count = customersQ.data?.length ?? 0;
   const activated = profile.status === 'active';
-  const progress = Math.min(100, Math.round((count / PARTNER_ACTIVATION_THRESHOLD) * 100));
-  const remaining = Math.max(0, PARTNER_ACTIVATION_THRESHOLD - count);
+  const minToList = profile.minToList ?? 0;
+  const remaining = Math.max(0, minToList - count);
+  const progress =
+    minToList > 0 ? Math.min(100, Math.round((count / minToList) * 100)) : 100;
 
   // ─── نسخهٔ فشرده (آیمچ من) ───
   if (compact) {
@@ -97,7 +100,9 @@ export function PartnerStatusCard({ compact = false, className }: { compact?: bo
             <span className="mt-0.5 block text-xs text-muted-foreground">
               {activated
                 ? `شبکهٔ مشتریان: ${toFa(count)} نفر — ${profile.categoryName}، ${profile.cityName}`
-                : `${toFa(remaining)} مشتری تا فعال‌سازی پروفایل در لیست همکاران`}
+                : minToList > 0
+                  ? `${toFa(remaining)} مشتری تا فعال‌سازی پروفایل در لیست همکاران`
+                  : `شبکهٔ مشتریان: ${toFa(count)} نفر — ${profile.categoryName}، ${profile.cityName}`}
             </span>
           </span>
           <ChevronLeft size={18} className="shrink-0 text-muted-foreground/50" />
@@ -106,7 +111,7 @@ export function PartnerStatusCard({ compact = false, className }: { compact?: bo
     );
   }
 
-  // ─── نسخهٔ کامل (خانهٔ پنل همکاری) ───
+  // ─── نسخهٔ کامل (داشبورد همکاری) ───
   return (
     <PanelCard className={cn('p-0', className)}>
       <div className="flex items-center gap-3 p-4">
@@ -133,29 +138,31 @@ export function PartnerStatusCard({ compact = false, className }: { compact?: bo
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {activated
               ? `پروفایل شما در لیست همکاران فروش فعال است — ${profile.categoryName}، ${profile.cityName}.`
-              : `شبکهٔ شما به ${toFa(PARTNER_ACTIVATION_THRESHOLD)} مشتری که برسد، پروفایل شما به‌طور خودکار در لیست همکاران فروش فعال می‌شود.`}
+              : `شبکهٔ شما به ${toFa(minToList)} مشتری که برسد، پروفایل شما به‌طور خودکار در لیست همکاران فروش فعال می‌شود.`}
           </p>
         </div>
       </div>
 
-      {/* نوار پیشرفت تا فعال‌سازی */}
-      <div className="border-t border-border/70 px-4 py-3">
-        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Users size={12} className="text-primary/70" />
-            مشتریان شبکهٔ شما
-          </span>
-          <span className="font-bold text-foreground">
-            {toFa(count)} / {toFa(PARTNER_ACTIVATION_THRESHOLD)}
-          </span>
+      {/* نوار پیشرفت تا فعال‌سازی — فقط وقتی آستانه از صفر بزرگ‌تر است */}
+      {minToList > 0 && (
+        <div className="border-t border-border/70 px-4 py-3">
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Users size={12} className="text-primary/70" />
+              مشتریان شبکهٔ شما
+            </span>
+            <span className="font-bold text-foreground">
+              {toFa(count)} / {toFa(minToList)}
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+            <div
+              className={cn('h-full rounded-full transition-all', activated ? 'bg-emerald-500' : 'bg-primary')}
+              style={{ width: `${progress}%` }}
+            />
+          </div>
         </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-          <div
-            className={cn('h-full rounded-full transition-all', activated ? 'bg-emerald-500' : 'bg-primary')}
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border/70 px-4 py-3">
         <Button asChild size="sm" className="rounded-md text-xs">

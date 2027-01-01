@@ -4,11 +4,12 @@
  * ادمین: همکاران فروش (/admin/sales-partners) — خواستهٔ مالک ۲۷-۱۲:
  * «در صفحه ادمین هم یک بخش به اسم همکاران فروش اضافه شود تا مدیر بتواند
  * آنها را مدیریت کند و شبکه‌شان را ببیند».
+ *  • تنظیمات نمایش (۰۲-۰۱): حداقل تعداد مشتری برای درج در لیست عمومی —
+ *    پیش‌فرض ۰ (همهٔ ثبت‌نام‌شده‌ها، حتی بدون شبکه)؛ عدد hardcode ۱۰ حذف شد
  *  • آمار کلی + جستجو
  *  • هر ردیف: هویت، موبایل، شهر، صنف، شبکه، وضعیت
  *  • اقدام‌ها: تعلیق/فعال‌سازی، مشاهدهٔ شبکهٔ مشتریان (بازشو)،
  *    اعطای صنف/شهر بیشتر (پاداش رشد — قاعدهٔ شروع متمرکز)
- * فاز ماک: تغییرات روی localStorage نشست می‌گیرند (lib/sales-partner.ts).
  */
 
 import { useMemo, useState } from 'react';
@@ -18,6 +19,7 @@ import {
   Handshake,
   MapPin,
   Search,
+  Settings2,
   Store,
   Users,
 } from 'lucide-react';
@@ -25,9 +27,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RelativeTime } from '@/components/shared/relative-time';
-import { useAdminGrantPartner, useAdminPartners, useAdminSetPartnerStatus } from '@/lib/sales-partner-hooks';
+import {
+  useAdminGrantPartner,
+  useAdminPartners,
+  useAdminSetPartnerSettings,
+  useAdminSetPartnerStatus,
+} from '@/lib/sales-partner-hooks';
 import { PARTNER_STATUS_FA } from '@/lib/sales-partner';
-import { PARTNER_ACTIVATION_THRESHOLD } from '@/lib/sales-partner';
 import { useAuth } from '@/lib/mock/auth';
 import { useCategoryTree } from '@/lib/mock/hooks';
 import { useToast } from '@/hooks/use-toast';
@@ -114,7 +120,7 @@ function GrantDialog({ row, onClose }: { row: AdminPartnerRow; onClose: () => vo
   );
 }
 
-function PartnerRow({ row }: { row: AdminPartnerRow }) {
+function PartnerRow({ row, minToList }: { row: AdminPartnerRow; minToList: number }) {
   const [open, setOpen] = useState(false);
   const [grantOpen, setGrantOpen] = useState(false);
   const statusQ = useAdminSetPartnerStatus();
@@ -175,7 +181,8 @@ function PartnerRow({ row }: { row: AdminPartnerRow }) {
           {row.customers.length === 0 ? (
             <p className="text-[11px] text-muted-foreground">
               هنوز مشتری‌ای در شبکهٔ او نیست
-              {row.status === 'building' && ` — تا ${toFa(PARTNER_ACTIVATION_THRESHOLD)} مشتری فعال می‌شود.`}
+              {row.status === 'building' &&
+                ` — با رسیدن شبکه به ${toFa(minToList)} مشتری فعال می‌شود.`}
             </p>
           ) : (
             <ul className="grid gap-1.5 sm:grid-cols-2">
@@ -199,12 +206,67 @@ function PartnerRow({ row }: { row: AdminPartnerRow }) {
   );
 }
 
+/** کارت تنظیمات نمایش (۰۲-۰۱) — حداقل مشتری برای درج در لیست عمومی.
+ *  ۰ = همهٔ ثبت‌نام‌شده‌ها (حتی بدون شبکه) در صفحهٔ لیست می‌آیند؛ ادمین
+ *  هر وقت بخواهد می‌تواند عدد را بالاتر ببرد تا فقط شبکه‌های بزرگ دیده شوند. */
+function PartnerSettingsCard({ minToList }: { minToList: number }) {
+  const { toast } = useToast();
+  const settingsQ = useAdminSetPartnerSettings();
+  const [value, setValue] = useState(String(minToList));
+
+  const save = () => {
+    const n = Math.max(0, Math.min(100_000, Math.round(Number(value) || 0)));
+    settingsQ.mutate(
+      { minToList: n },
+      {
+        onSuccess: () =>
+          toast({
+            description:
+              n > 0
+                ? `از این به بعد فقط همکاران با حداقل ${toFa(n)} مشتری در لیست عمومی نمایش داده می‌شوند.`
+                : 'از این به بعد همهٔ همکاران ثبت‌نام‌شده در لیست عمومی نمایش داده می‌شوند.',
+          }),
+      },
+    );
+  };
+
+  return (
+    <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
+      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+        <Settings2 size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-extrabold">تنظیمات نمایش در لیست همکاران</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          حداقل تعداد مشتریِ شبکه برای نمایش همکار در صفحهٔ لیست عمومی. عدد فعلی:{' '}
+          <b className="font-num text-foreground">{toFa(minToList)}</b>{' '}
+          {minToList === 0 && '— یعنی همهٔ ثبت‌نام‌شده‌ها (حتی بدون شبکه) نمایش داده می‌شوند.'}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Input
+          dir="ltr"
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, '').slice(0, 6))}
+          className="h-9 w-24 rounded-md text-center font-num"
+          aria-label="حداقل تعداد مشتری برای نمایش"
+        />
+        <Button size="sm" className="rounded-md text-xs" disabled={settingsQ.isPending} onClick={save}>
+          {settingsQ.isPending ? 'در حال ذخیره…' : 'ذخیره'}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminSalesPartnersPage() {
   const { user } = useAuth();
   const partnersQ = useAdminPartners(user?.phone);
   const [search, setSearch] = useState('');
 
-  const rows = partnersQ.data ?? [];
+  const rows = partnersQ.data?.items ?? [];
+  const minToList = partnersQ.data?.settings.minToList ?? 0;
   const filtered = useMemo(() => {
     const s = search.trim();
     if (!s) return rows;
@@ -252,6 +314,9 @@ export default function AdminSalesPartnersPage() {
         </div>
       </div>
 
+      {/* key = مقدار تازه پس از هر ذخیره/رفرش دوباره مقدار اولیه می‌گیرد */}
+      <PartnerSettingsCard key={minToList} minToList={minToList} />
+
       <div className="relative max-w-sm">
         <Search size={15} className="absolute inset-y-0 end-3 my-auto text-muted-foreground/60" aria-hidden />
         <Input
@@ -279,7 +344,7 @@ export default function AdminSalesPartnersPage() {
       ) : (
         <ul className="space-y-2">
           {filtered.map((row) => (
-            <PartnerRow key={row.code} row={row} />
+            <PartnerRow key={row.code} row={row} minToList={minToList} />
           ))}
         </ul>
       )}

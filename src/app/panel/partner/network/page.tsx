@@ -5,11 +5,11 @@
  * تعریف ساده و شفاف: «مشتری من = کسی که پروفایل همکاری‌ام را ذخیره کرده
  * یا با لینک دعوت من ثبت‌نام کرده». هر دو طرف می‌توانند قطع کنند
  * (مشتری: حذف ذخیره؛ من: حذف از این لیست).
- *  • پیشرفت تا ۱۰ مشتری (فعال‌سازی خودکار پروفایل در لیست عمومی)
+ *  • پیشرفت تا آستانهٔ فعال‌سازی — آستانه از تنظیمات ادمین (۰۲-۰۱؛
+ *    پیش‌فرض ۰ = فعال از همان ثبت‌نام؛ در آن حالت نوار پیشرفت مخفی است)
  *  • ابزار رشد: لینک دعوت + کپی + اشتراک‌گذاری (ثبت‌نام مشتری = عضویت خودکار)
  *  • «از مشتریان بخواهید پروفایل شما را ذخیره کنند» — دکمهٔ ذخیره روی
  *    پروفایل عمومی هم همین کار را می‌کند
- *  • دکمهٔ دمو: افزودن مشتریان نمونه (برچسب «نمونه (دمو)») برای پیش‌نمایش مالک
  */
 
 import { useState } from 'react';
@@ -36,7 +36,7 @@ import {
   useMyPartnerProfile,
   useRemovePartnerCustomer,
 } from '@/lib/sales-partner-hooks';
-import { PARTNER_ACTIVATION_THRESHOLD, PARTNER_SOURCES_FA } from '@/lib/sales-partner';
+import { PARTNER_SOURCES_FA } from '@/lib/sales-partner';
 import { useAuth } from '@/lib/mock/auth';
 import { useOrigin } from '@/lib/use-origin';
 import { useToast } from '@/hooks/use-toast';
@@ -56,8 +56,10 @@ export default function PartnerNetworkPage() {
   const customers = customersQ.data ?? [];
   const count = customers.length;
   const activated = (profile?.status ?? 'building') === 'active';
-  const remaining = Math.max(0, PARTNER_ACTIVATION_THRESHOLD - count);
-  const progress = Math.min(100, Math.round((count / PARTNER_ACTIVATION_THRESHOLD) * 100));
+  const minToList = profile?.minToList ?? 0;
+  const remaining = Math.max(0, minToList - count);
+  const progress =
+    minToList > 0 ? Math.min(100, Math.round((count / minToList) * 100)) : 100;
   const invitePath = profile ? `/?ref=${profile.code}` : '';
   const inviteUrl = invitePath ? `${origin}${invitePath}` : '';
   const publicUrl = profile ? `${origin}/sales-partners/${profile.code}` : '';
@@ -88,18 +90,22 @@ export default function PartnerNetworkPage() {
               activated ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700',
             )}
           >
-            {activated ? 'پروفایل فعال است' : `${toFa(remaining)} مشتری تا فعال‌سازی`}
+            {activated
+              ? 'پروفایل فعال است'
+              : `${toFa(remaining)} مشتری تا فعال‌سازی`}
           </span>
         </div>
-        <div className="border-t border-border/70 px-4 py-3">
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1"><Users size={12} className="text-primary/70" /> مشتریان شبکه</span>
-            <span className="font-bold text-foreground">{toFa(count)} / {toFa(PARTNER_ACTIVATION_THRESHOLD)}</span>
+        {minToList > 0 && (
+          <div className="border-t border-border/70 px-4 py-3">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span className="flex items-center gap-1"><Users size={12} className="text-primary/70" /> مشتریان شبکه</span>
+              <span className="font-bold text-foreground">{toFa(count)} / {toFa(minToList)}</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+              <div className={cn('h-full rounded-full transition-all', activated ? 'bg-emerald-500' : 'bg-primary')} style={{ width: `${progress}%` }} />
+            </div>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <div className={cn('h-full rounded-full transition-all', activated ? 'bg-emerald-500' : 'bg-primary')} style={{ width: `${progress}%` }} />
-          </div>
-        </div>
+        )}
       </PanelCard>
 
       {/* ─── ابزار رشد شبکه ─── */}
@@ -173,7 +179,11 @@ export default function PartnerNetworkPage() {
         <PanelEmptyState
           icon={UserPlus}
           title="هنوز مشتری‌ای در شبکهٔ شما نیست."
-          hint="لینک دعوت را برای مشتریان‌تان بفرستید یا از آنها بخواهید پروفایل شما را ذخیره کنند. با ۱۰ مشتری، پروفایل شما در لیست همکاران فروش فعال می‌شود."
+          hint={
+            minToList > 0
+              ? `لینک دعوت را برای مشتریان‌تان بفرستید یا از آنها بخواهید پروفایل شما را ذخیره کنند. با ${toFa(minToList)} مشتری، پروفایل شما در لیست همکاران فروش فعال می‌شود.`
+              : 'لینک دعوت را برای مشتریان‌تان بفرستید یا از آنها بخواهید پروفایل شما را ذخیره کنند؛ پروفایل شما هم‌اکنون در لیست همکاران فروش قابل مشاهده است.'
+          }
         />
       ) : (
         <PanelCard className="p-0">
