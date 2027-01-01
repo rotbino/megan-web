@@ -2,20 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Loader2, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { CityPicker, type CityPick } from '@/components/shared/city-picker';
 import { readReferralCookie } from '@/components/shared/referral-capture';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { useLoginSession, useProvinces, useCities, useUpdatePanelProfile } from '@/lib/mock/hooks';
+import { useLoginSession, useUpdatePanelProfile } from '@/lib/mock/hooks';
 import { useAuth } from '@/lib/mock/auth';
 import { getTokens } from '@/lib/api/client';
 import { resolveAfterAuthDest } from '@/lib/pending-rfq';
@@ -23,10 +17,11 @@ import { recordReferralCustomer } from '@/lib/sales-partner';
 import { toFa } from '@/lib/format';
 
 /**
- * ورود/ثبت‌نام (روش سشن — بدون پیامک، تا آمدن پنل پیامک):
+ * ورود/ثبت‌نام سه‌مرحله‌ای (خواستهٔ مالک ۰۲-۰۱ — کاهش رهاشدن نیمه‌کار):
  * ۱) شماره موبایل → ورود مستقیم (کاربر رمزدار → مرحله رمز عبور)
- * ۲) فقط کاربر جدید: نام و نام خانوادگی + استان و شهر — مکان پیش‌فرض
- * کاربر ذخیره می‌شود تا در فرم‌های ثبت آگهی/درخواست خودکار انتخاب شده باشد.
+ * ۲) فقط نام و نام خانوادگی — یک کارِ ساده، بدون انتخاب
+ * ۳) شهر — تک‌کادر جستجو (CityPicker): تایپ نام شهر → انتخاب → استان خودکار.
+ *    جایگزین جفتِ دراپ‌داون استان/شهر که برای کاربر سخت بود.
  *
  * پشتیبانی از /register?step=info — ریدایرکت کاربر تازه‌ثبت‌نام‌شده از مودال ورود.
  * بعد از ورود/تکمیل، کاربر بلافاصله به پنل می‌رود (خواسته مالک — بدون دکمه اضافه).
@@ -34,7 +29,7 @@ import { toFa } from '@/lib/format';
 export default function RegisterPage() {
   const router = useRouter();
   const { user, login, refreshUser } = useAuth();
-  const [step, setStep] = useState<'phone' | 'password' | 'info'>('phone');
+  const [step, setStep] = useState<'phone' | 'password' | 'info' | 'city'>('phone');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -51,16 +46,15 @@ export default function RegisterPage() {
   // کد معرف (کوکی imach_ref) بی‌صدا در loginWithSession به بک‌اند می‌رود —
   // بدون نمایش به کاربر (خواستهٔ مالک ۱-۱۲ عصر: بدون توضیحات اضافی)
 
-  // مرحله اطلاعات — نام/نام‌خانوادگی + استان/شهر
+  // مرحله ۲ — فقط نام/نام‌خانوادگی
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [provinceId, setProvinceId] = useState('');
-  const [cityId, setCityId] = useState('');
+
+  // مرحله ۳ — شهرِ تک‌کادره؛ استان درون آن خودکار ست می‌شود
+  const [cityPick, setCityPick] = useState<CityPick | null>(null);
 
   const loginMutation = useLoginSession();
   const profileMutation = useUpdatePanelProfile();
-  const { data: provinces } = useProvinces();
-  const { data: cities } = useCities(Number(provinceId) || undefined);
 
   // ورود عمیق ?step=info — کاربر تازه‌واردشده از مودال ورود
   // window فقط بعد از مونت در دسترس است — الگوی استاندارد هیدریشن
@@ -112,7 +106,7 @@ export default function RegisterPage() {
         onSuccess: (res) => {
           if (res.ok && res.user) {
             login(res.user);
-            // کاربر جدید → مرحله اطلاعات؛ کاربر قبلی → مستقیم به پنل
+            // کاربر جدید → مرحله ۲ (نام)؛ کاربر قبلی → مستقیم به پنل
             if (res.isNewUser) setStep('info');
             else setDone(true);
           } else if (res.requiresPassword) {
@@ -144,7 +138,8 @@ export default function RegisterPage() {
     handleLogin(true);
   };
 
-  const submitInfo = async (e: React.FormEvent) => {
+  // مرحله ۲ → ۳ — فقط نام؛ انتخاب شهر مرحلهٔ بعد است (خواستهٔ مالک ۰۲-۰۱)
+  const submitInfo = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (firstName.trim().length < 2) {
@@ -155,32 +150,40 @@ export default function RegisterPage() {
       setError('نام خانوادگی را وارد کنید (حداقل ۲ حرف).');
       return;
     }
-    if (!provinceId) {
-      setError('استان خود را انتخاب کنید.');
+    setStep('city');
+  };
+
+  // مرحله ۳ — ثبت نهایی: نام (از مرحله ۲) + شهر و استانِ خودکارِ آن
+  const submitCity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    // رفرش وسط راه / ورود عمیق مستقیم به شهر — نام گم شده → برگرد به مرحله ۲
+    if (firstName.trim().length < 2 || lastName.trim().length < 2) {
+      setStep('info');
+      setError('لطفاً ابتدا نام و نام خانوادگی خود را وارد کنید.');
       return;
     }
-    if (!cityId) {
-      setError('شهر خود را انتخاب کنید.');
+    if (!cityPick) {
+      setError('شهر خود را از فهرست انتخاب کنید.');
       return;
     }
     try {
       await profileMutation.mutateAsync({
         first_name: firstName.trim(),
         last_name: lastName.trim(),
-        province_id: Number(provinceId),
-        city_id: Number(cityId),
+        province_id: cityPick.provinceId,
+        city_id: cityPick.cityId,
       });
       // نشست فرانت با نام/مکان جدید به‌روز شود (هدر، منوها)
       await refreshUser();
       // عضویت خودکار در شبکهٔ همکار فروش (خواستهٔ مالک ۲۷-۱۲): ثبت‌نام با
-      // لینک دعوت همکار = ذخیرهٔ خودکار پروفایل او = مشتری او. فاز ماک؛
-      // فاز اتصال: بک‌اند referredById → ذخیرهٔ خودکار.
+      // لینک دعوت همکار = ذخیرهٔ خودکار پروفایل او = مشتری او.
       const refCode = readReferralCookie();
       if (refCode) {
         void recordReferralCustomer(refCode, {
           name: `${firstName.trim()} ${lastName.trim()}`.trim(),
           phone,
-          cityName: (cities ?? []).find((c) => c.id === Number(cityId))?.name ?? null,
+          cityName: cityPick.cityName,
         }).catch(() => undefined);
       }
       setDone(true);
@@ -190,7 +193,16 @@ export default function RegisterPage() {
   };
 
   const stepTitle =
-    step === 'phone' ? 'ورود / ثبت‌نام' : step === 'password' ? 'رمز عبور' : 'تکمیل اطلاعات';
+    step === 'phone'
+      ? 'ورود / ثبت‌نام'
+      : step === 'password'
+        ? 'رمز عبور'
+        : step === 'info'
+          ? 'نام شما'
+          : 'شهر شما';
+
+  // شاخص گام‌ها — فقط مراحل ثبت‌نام کاربر جدید (۲ و ۳)؛ موبایل گام ۱ است
+  const stepIndex = step === 'info' ? 2 : step === 'city' ? 3 : 0;
 
   return (
     <>
@@ -206,10 +218,16 @@ export default function RegisterPage() {
           ) : (
             <>
               <div className="mb-6 space-y-2 text-center">
-                {/* لوگوی آیمچ بالای فرم (خواسته مالک ۱۳-۱۲) — به‌جای آیکون گوشی؛
+                {/* لوگوی آیمچ بالای فرم (خواستهٔ مالک ۱۳-۱۲) — به‌جای آیکون گوشی؛
                     جملهٔ توضیحی زیر آیکون حذف شد، شماره در پلیس‌هولدر اینپوت */}
                 <img src="/logo2.svg" alt="آیمچ" width={112} height={44} className="mx-auto h-[40px] w-auto" />
                 <h1 className="text-lg font-bold">{stepTitle}</h1>
+                {stepIndex > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    مرحلهٔ {toFa(stepIndex)} از {toFa(3)}{' '}
+                    {step === 'info' && '— با این نام در آیمچ شناخته می‌شوید'}
+                  </p>
+                )}
               </div>
 
               {step === 'phone' ? (
@@ -273,71 +291,64 @@ export default function RegisterPage() {
                     تغییر شماره موبایل
                   </Button>
                 </form>
-              ) : (
+              ) : step === 'info' ? (
+                /* ─── مرحله ۲ — فقط نام (خواستهٔ مالک ۰۲-۰۱) ─── */
                 <form onSubmit={submitInfo} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="first-name">نام <span className="text-red-500">*</span></Label>
-                      <Input
-                        id="first-name"
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                        maxLength={60}
-                        autoFocus
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="last-name">نام خانوادگی <span className="text-red-500">*</span></Label>
-                      <Input
-                        id="last-name"
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                        maxLength={60}
-                      />
-                    </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="first-name">نام <span className="text-red-500">*</span></Label>
+                    <Input
+                      id="first-name"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      maxLength={60}
+                      autoFocus
+                      onFocus={revealSubmit}
+                    />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="province">استان <span className="text-red-500">*</span></Label>
-                    <Select
-                      value={provinceId}
-                      onValueChange={(v) => {
-                        setProvinceId(v);
-                        setCityId(''); // شهر استان قبلی دیگر معتبر نیست
-                      }}
-                    >
-                      <SelectTrigger id="province" className="w-full">
-                        <SelectValue placeholder="انتخاب استان" />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-72">
-                        {(provinces ?? []).map((p) => (
-                          <SelectItem key={p.id} value={String(p.id)}>
-                            {p.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="city">شهر <span className="text-red-500">*</span></Label>
-                    <Select value={cityId} onValueChange={setCityId} disabled={!provinceId}>
-                      <SelectTrigger id="city" className="w-full">
-                        <SelectValue placeholder={provinceId ? 'انتخاب شهر' : 'ابتدا استان را انتخاب کنید'} />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-72">
-                        {(cities ?? []).map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Label htmlFor="last-name">نام خانوادگی <span className="text-red-500">*</span></Label>
+                    <Input
+                      id="last-name"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      maxLength={60}
+                      onFocus={revealSubmit}
+                    />
                   </div>
                   {error && <p className="text-xs text-destructive">{error}</p>}
-                  {/* هم‌قدِ اینپوت‌های فرم (h-12 / md:h-13) */}
-                  <Button type="submit" size="lg" className="h-12 w-full rounded-md md:h-13" disabled={profileMutation.isPending}>
-                    {profileMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : <MapPin size={17} />}
+                  <Button ref={submitRef} type="submit" size="lg" className="h-12 w-full rounded-md md:h-13">
+                    ادامه
+                    <ArrowLeft size={17} />
+                  </Button>
+                </form>
+              ) : (
+                /* ─── مرحله ۳ — شهر با جستجو، استان خودکار (خواستهٔ مالک ۰۲-۰۱) ─── */
+                <form onSubmit={submitCity} className="space-y-4">
+                  <CityPicker value={cityPick} onChange={setCityPick} autoFocus />
+
+                  {error && <p className="text-xs text-destructive">{error}</p>}
+
+                  <Button
+                    ref={submitRef}
+                    type="submit"
+                    size="lg"
+                    className="h-12 w-full rounded-md md:h-13"
+                    disabled={profileMutation.isPending}
+                  >
+                    {profileMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={17} />}
                     {profileMutation.isPending ? 'در حال ذخیره…' : 'ذخیره و ورود به آیمچ'}
                   </Button>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full gap-1 text-muted-foreground"
+                    onClick={() => { setStep('info'); setError(''); }}
+                  >
+                    <ArrowRight size={14} />
+                    ویرایش نام
+                  </Button>
+
                   <p className="text-center text-[11px] leading-5 text-muted-foreground">
                     استان و شهر شما در ثبت آگهی خرید/فروش به‌صورت پیش‌فرض انتخاب می‌شود و هر وقت بخواهید قابل تغییر است.
                   </p>

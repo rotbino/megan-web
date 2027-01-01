@@ -19,6 +19,7 @@ const qk = {
   categoryTree: ['category-tree'] as const,
   provinces: ['provinces'] as const,
   cities: (pid: number) => ['cities', pid] as const,
+  allCities: ['cities', 'all'] as const,
   buyRequests: (o: { s?: string; provinceId?: number; page?: number; perPage?: number }) => ['buy-requests', o] as const,
   seller: (u: string) => ['seller', u] as const,
   suggestions: (q: string) => ['suggestions', q] as const,
@@ -198,6 +199,19 @@ export function useCities(provinceId?: number) {
     queryKey: qk.cities(provinceId ?? 0),
     queryFn: () => api.getCities(provinceId!),
     enabled: !!provinceId,
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * همهٔ شهرهای ایران با استانشان — (۰۲-۰۱) تک‌کادر جستجوی شهر در ثبت‌نام:
+ * تایپ نام شهر → لیست هم‌نام‌ها → انتخاب → استان خودکار. کش بی‌نهایت؛
+ * با qk.cities(id) مرتبط نیست تا کوئری‌های فیلترهای آبشاری بی‌آلوده بمانند.
+ */
+export function useAllCities() {
+  return useQuery({
+    queryKey: qk.allCities,
+    queryFn: api.getAllCities,
     staleTime: Infinity,
   });
 }

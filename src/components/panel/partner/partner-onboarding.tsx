@@ -31,9 +31,7 @@ import { PanelCard } from '@/components/panel/panel-parts';
 
 import {
     useCategoryTree,
-    useCities,
     usePanelProfile,
-    useProvinces,
 } from '@/lib/mock/hooks';
 
 import { useAuth } from '@/lib/mock/auth';
@@ -44,6 +42,7 @@ import { toFa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import type { Category } from '@/lib/types';
+import { CityPicker, type CityPick } from '@/components/shared/city-picker';
 
 const RULES = [
     {
@@ -95,15 +94,15 @@ export function PartnerOnboarding({
     const { user } = useAuth();
 
     const { data: profile } = usePanelProfile();
-    const { data: provinces } = useProvinces();
     const { data: tree } = useCategoryTree();
 
     const createQ = useCreatePartnerProfile(user?.phone);
 
     const [step, setStep] = useState<0 | 1>(0);
 
-    const [provinceId, setProvinceId] = useState<number | ''>('');
-    const [cityId, setCityId] = useState<number | ''>('');
+    // (۰۲-۰۱ خواستهٔ مالک) انتخاب شهر تک‌کادره با جستجو — استانِ شهر خودکار
+    // ست می‌شود؛ جفتِ دراپ‌داون استان/شهر حذف شد
+    const [cityPick, setCityPick] = useState<CityPick | null>(null);
     const [categoryId, setCategoryId] = useState<number | ''>('');
 
     const [businessName, setBusinessName] = useState('');
@@ -113,19 +112,7 @@ export function PartnerOnboarding({
     const [capabilities, setCapabilities] = useState<string[]>([]);
     const [error, setError] = useState('');
 
-    const { data: cities } = useCities(provinceId || undefined);
-
     const cats = (tree ?? []).slice();
-
-    const province = useMemo(
-        () => (provinces ?? []).find((p) => p.id === provinceId),
-        [provinces, provinceId],
-    );
-
-    const city = useMemo(
-        () => (cities ?? []).find((c) => c.id === cityId),
-        [cities, cityId],
-    );
 
     const category: Category | undefined = useMemo(
         () => cats.find((c) => c.id === categoryId),
@@ -140,8 +127,8 @@ export function PartnerOnboarding({
         );
 
     const submit = () => {
-        if (!provinceId || !cityId) {
-            return setError('استان و شهر فعالیت خود را انتخاب کنید.');
+        if (!cityPick) {
+            return setError('شهر فعالیت خود را از فهرست انتخاب کنید.');
         }
 
         if (!categoryId) {
@@ -181,11 +168,11 @@ export function PartnerOnboarding({
                     phone: user?.phone ?? '',
                 },
 
-                provinceId: Number(provinceId),
-                provinceName: province?.name ?? '',
+                provinceId: cityPick.provinceId,
+                provinceName: cityPick.provinceName,
 
-                cityId: Number(cityId),
-                cityName: city?.name ?? '',
+                cityId: cityPick.cityId,
+                cityName: cityPick.cityName,
 
                 category: category
                     ? {
@@ -342,60 +329,12 @@ export function PartnerOnboarding({
                     </div>
 
                     <div className="space-y-4">
-                        {/* استان + شهر */}
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="sp-province">استان فعالیت</Label>
-
-                                <select
-                                    id="sp-province"
-                                    value={provinceId}
-                                    onChange={(e) => {
-                                        setProvinceId(
-                                            e.target.value ? Number(e.target.value) : '',
-                                        );
-                                        setCityId('');
-                                    }}
-                                    className="h-11 w-full rounded-md border border-border bg-card px-3 text-sm"
-                                >
-                                    <option value="">انتخاب استان…</option>
-
-                                    {(provinces ?? []).map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="sp-city">شهر فعالیت</Label>
-
-                                <select
-                                    id="sp-city"
-                                    value={cityId}
-                                    onChange={(e) =>
-                                        setCityId(
-                                            e.target.value ? Number(e.target.value) : '',
-                                        )
-                                    }
-                                    disabled={!provinceId}
-                                    className="h-11 w-full rounded-md border border-border bg-card px-3 text-sm disabled:opacity-50"
-                                >
-                                    <option value="">
-                                        {provinceId
-                                            ? 'انتخاب شهر…'
-                                            : 'ابتدا استان را انتخاب کنید'}
-                                    </option>
-
-                                    {(cities ?? []).map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
+                        {/* شهر فعالیت — تک‌کادر جستجو؛ استان خودکار (۰۲-۰۱) */}
+                        <CityPicker
+                            value={cityPick}
+                            onChange={setCityPick}
+                            label="شهر فعالیت"
+                        />
 
                         <p className="flex items-center gap-1.5 text-[11px] leading-5 text-muted-foreground">
                             <MapPin size={12} className="text-primary/70" />
