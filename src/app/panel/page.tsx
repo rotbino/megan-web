@@ -26,10 +26,12 @@ import {
   FileQuestion,
   FileText,
   Handshake,
+  LifeBuoy,
   Medal,
   MessageSquare,
   Package,
   ShieldCheck,
+  UserRoundSearch,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -39,6 +41,7 @@ import { PanelCard } from '@/components/panel/panel-parts';
 import { VipDonut } from '@/components/panel/vip-donut';
 import { AccountLinks } from '@/components/panel/account-links';
 import { RoleSwitcher } from '@/components/panel/role-switcher';
+import { PartnerStatusCard } from '@/components/panel/partner/partner-status-card';
 import { toFa } from '@/lib/format';
 
 /** ردیف منوی درون‌صفحه — الگوی list-item پاسکال: آیکون + متن + پیکان، جداشده با
@@ -68,9 +71,10 @@ function MenuRow({
 export default function PanelDashboard() {
   const { data: profile } = usePanelProfile();
   const { data: myPackage } = useMyPackage();
-  const { user } = useAuth();
+  const { user, panelMode } = useAuth();
 
   const isBuyer = user?.role === 'buyer';
+  const isPartnerMode = panelMode === 'partner';
 
   if (!profile) {
     return (
@@ -106,13 +110,21 @@ export default function PanelDashboard() {
    *  ۱۱-۱۱ دور ۳: «فروشندگان پیشنهادی» حذف شد (دکمهٔ هر ردیف درخواست‌ها
    *  مستقیم به لیست همان دسته می‌رود) — جایش «کاتالوگ‌های ذخیره شده» نشست
    *  تا در موبایل هم (که سایدبار ندارد) قابل دسترسی بماند. */
-  const roleMenu = isBuyer
+  const roleMenu = isPartnerMode
+    ? [
+        { href: '/panel/partner/network', label: 'شبکه خریداران من', icon: Users },
+        { href: '/panel/partner/offers', label: 'پیشنهادهای همکاری', icon: Handshake },
+        { href: '/panel/partner/sellers', label: 'فروشندگان صنف من', icon: UserRoundSearch },
+        { href: '/panel/partner/profile', label: 'پروفایل همکاری', icon: FileText },
+        { href: '/panel/partner/guide', label: 'راهنمای همکاری', icon: LifeBuoy },
+        { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare },
+      ]
+    : isBuyer
     ? [
         { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare },
         { href: '/panel/inquiries', label: 'استعلام‌های من', icon: FileQuestion },
         { href: '/panel/saved-catalogs', label: 'کاتالوگ های ذخیره شده', icon: BookMarked },
         { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
-        { href: '/panel/sales-partner', label: 'همکار فروش', icon: Handshake },
       ]
     : [
         { href: '/panel/products', label: 'محصولات من', icon: Package },
@@ -124,8 +136,6 @@ export default function PanelDashboard() {
         { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
         ...(!active ? [{ href: '/panel/pricing', label: 'ارتقا عضویت', icon: Medal }] : []),
         { href: '/panel/sell-leads', label: 'سرنخ‌های فروش', icon: Bookmark },
-        // همکار فروش (۳۱-۱۲) — نقش سوم؛ موبایل سایدبار ندارد پس باید اینجا باشد
-        { href: '/panel/sales-partner', label: 'همکار فروش', icon: Handshake },
       ];
 
   return (
@@ -147,7 +157,7 @@ export default function PanelDashboard() {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-extrabold">{fullName}</span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
-              {isBuyer ? 'خریدار' : 'فروشنده'}
+              {isPartnerMode ? 'پنل همکاری' : isBuyer ? 'خریدار' : 'فروشنده'}
               {u.isVerified && <> — <span className="text-verified">هویت احراز شده</span></>}
             </span>
           </span>
@@ -159,6 +169,11 @@ export default function PanelDashboard() {
           روزهای باقی‌مانده + عنوان (بدون جملهٔ «نشان فروشنده ویژه و مزایای
           اشتراک فعال است» — حذف شد)؛ بی‌بسته → کال‌تو‌اکشن خرید بسته. تکرار
           ممنوع: دکمهٔ تمدید/رزرو و لینک ارتقا جداگانه هم حذف شدند */}
+      {/* پنل همکاری (خواستهٔ مالک ۲۷-۱۲): در حالت همکاری، باکس اشتراکِ مخصوص */}
+      {/* فروشنده جایش را به کارت وضعیت همکاری می‌دهد — پیشرفت شبکه تا فعال‌سازی */}
+      {isPartnerMode ? (
+        <PartnerStatusCard className="mt-3" compact />
+      ) : (
       <PanelCard className="mt-3 p-0">
         <Link
           href="/panel/pricing"
@@ -194,8 +209,9 @@ export default function PanelDashboard() {
           <ChevronLeft size={18} className="shrink-0 text-muted-foreground/50" />
         </Link>
       </PanelCard>
+      )}
 
-      {/* سوییچر «پنل فروش / پنل خرید» — فقط موبایل (دسکتاپ: سایدبار)؛
+      {/* سوییچر «پنل فروش / پنل خرید / پنل همکاری» — فقط موبایل (دسکتاپ: سایدبار)؛
           بالاتر از همهٔ لینک‌هاست (خواستهٔ مالک دور ۱۶) — جملهٔ «نوع حساب
           شما … است» حذف شد؛ دکمهٔ فعال خودش گویاست */}
       <PanelCard className="mt-3 p-3 lg:hidden">

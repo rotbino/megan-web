@@ -22,11 +22,13 @@ import {
   FileQuestion,
   FileText,
   Handshake,
+  LifeBuoy,
   Medal,
   MessageSquare,
   Package,
   ShieldCheck,
   UserRound,
+  UserRoundSearch,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -35,7 +37,7 @@ import { toFa } from '@/lib/format';
 import { useAuth } from '@/lib/mock/auth';
 import { useMyPackage, useUnreadMessagesCount } from '@/lib/mock/hooks';
 import { UnreadBadge } from '@/components/shared/unread-badge';
-import { RoleSwitcher } from '@/components/panel/role-switcher';
+import { RoleSwitcher, ROLE_SWITCH_OPTIONS } from '@/components/panel/role-switcher';
 import type { PanelProfile } from '@/lib/types';
 
 interface PanelNavItem {
@@ -52,13 +54,22 @@ interface PanelNavItem {
  *  و هر چیز در جای گویاتر خودش.
  *  «بازاریابی» (افلیت ۱۷-۱۱): نقش سیستمی مستقل — خواسته مالک: لینک پنل
  *  بازاریابی در لینک‌های «آیمچ من» هم باشد. */
-/** همکار فروش (۳۱-۱۲) — نقش سوم؛ در هر دو منو چون هر کاربری (خریدار یا
- *  فروشنده) می‌تواند همکار فروش شود (خواستهٔ مالک: یک پنل مشترک) */
-const SALES_PARTNER_NAV: PanelNavItem = {
-  href: '/panel/sales-partner',
-  label: 'همکار فروش',
-  icon: Handshake,
-};
+/** همکار فروش (۳۱-۱۲ → بازطراحی ۲۷-۱۲ مالک) — دیگر آیتمِ منو نیست؛
+ *  سومین گزینهٔ سوییچر «پنل همکاری» است (role-switcher) و منوی کامل
+ *  خودش را دارد (PARTNER_NAV پایین). */
+
+/** منوی پنل همکاری (خواستهٔ مالک ۲۷-۱۲) — اولین آیتم «شبکه خریداران من»؛
+ *  «آیمچ من» اول از همه مثل دو پنل دیگر. پیام‌ها مشترک. فروشندگان صنف من =
+ *  مسیر پیشنهاد همکاری از سمت خود همکار (تلفنی/چتی). */
+export const PARTNER_NAV: PanelNavItem[] = [
+  { href: '/panel', label: 'آیمچ من', icon: UserRound, exact: true },
+  { href: '/panel/partner/network', label: 'شبکه خریداران من', icon: Users },
+  { href: '/panel/partner/offers', label: 'پیشنهادهای همکاری', icon: Handshake },
+  { href: '/panel/partner/sellers', label: 'فروشندگان صنف من', icon: UserRoundSearch },
+  { href: '/panel/partner/profile', label: 'پروفایل همکاری', icon: FileText },
+  { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare, exact: true },
+  { href: '/panel/partner/guide', label: 'راهنمای همکاری', icon: LifeBuoy },
+];
 
 export const SELLER_NAV: PanelNavItem[] = [
   { href: '/panel', label: 'آیمچ من', icon: UserRound, exact: true },
@@ -69,9 +80,9 @@ export const SELLER_NAV: PanelNavItem[] = [
   { href: '/panel/verification', label: 'احراز هویت', icon: ShieldCheck },
   { href: '/panel/pricing', label: 'ارتقا عضویت', icon: Medal },
   { href: '/panel/sell-leads', label: 'سرنخ‌های فروش', icon: Bookmark },
-  SALES_PARTNER_NAV,
   // «بازاریابی» (زیرمجموعه/درآمد) حذف از پنل کاربر — منتقل شد به پنل بازاریابی
   // کارشناسان فروش (خواستهٔ مالک ۱-۱۲): /marketing/team + /marketing/wallet
+  // «همکار فروش» آیتم منو نبود — سوییچر «پنل همکاری» جایگزینش شد (۲۷-۱۲)
 ];
 
 /** منوی خریدار — ۵ آیتم (خواستهٔ مالک ۱۱-۱۱ دور ۳): «فروشندگان پیشنهادی»
@@ -87,7 +98,7 @@ export const BUYER_NAV: PanelNavItem[] = [
   { href: '/panel/messages', label: 'پیام ها', icon: MessageSquare, exact: true },
   { href: '/panel/saved-catalogs', label: 'کاتالوگ های ذخیره شده', icon: BookMarked },
   { href: '/panel/saved', label: 'سرنخ‌های خرید', icon: Bookmark },
-  SALES_PARTNER_NAV,
+  // «همکار فروش» آیتم منو نبود — سوییچر «پنل همکاری» جایگزینش شد (۲۷-۱۲)
 ];
 
 export function PanelSidebar({
@@ -100,13 +111,13 @@ export function PanelSidebar({
   onToggleCollapse?: () => void;
 }) {
   const pathname = usePathname() ?? '';
-  const { user, setRole } = useAuth();
-  const role = user?.role ?? 'seller';
+  const { user, setRole, panelMode, setPanelMode } = useAuth();
+  const mode = panelMode ?? user?.role ?? 'seller';
 
   // ارتقا عضویت فقط برای بی‌بسته‌ها (خواسته مالک دور ۱۵) — وضعیت بسته از
   // همان کش react-query خوانده می‌شود؛ سایدبار و آیمچ من همیشه هم‌گام‌اند
   const { data: myPackage } = useMyPackage(Boolean(user));
-  const nav = (role === 'buyer' ? BUYER_NAV : SELLER_NAV).filter(
+  const nav = (mode === 'partner' ? PARTNER_NAV : mode === 'buyer' ? BUYER_NAV : SELLER_NAV).filter(
     (item) => item.href !== '/panel/pricing' || !myPackage?.isActive,
   );
 
@@ -186,13 +197,8 @@ export function PanelSidebar({
         {!collapsed && <RoleSwitcher className="mx-4 mt-3" />}
         {collapsed && (
           <div className="flex flex-col gap-1 px-2 pt-3">
-            {(
-              [
-                { key: 'seller', label: 'ف', title: 'پنل فروش' },
-                { key: 'buyer', label: 'خ', title: 'پنل خرید' },
-              ] as const
-            ).map(({ key, label, title }) => {
-              const active = role === key;
+            {ROLE_SWITCH_OPTIONS.map(({ key, label: short, label: title }) => {
+              const active = mode === key;
               return (
                 <button
                   key={key}
@@ -202,14 +208,15 @@ export function PanelSidebar({
                   title={title}
                   aria-label={title}
                   onClick={() => {
-                    setRole(key);
+                    if (key === 'partner') setPanelMode('partner');
+                    else setRole(key);
                   }}
                   className={cn(
                     'grid size-9 place-items-center rounded-md text-sm font-extrabold transition-colors',
                     active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {label}
+                  {short}
                 </button>
               );
             })}

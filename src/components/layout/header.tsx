@@ -396,7 +396,7 @@ export function Header({
               {/* همکاران فروش (۳۱-۱۲ — خواستهٔ مالک: کنار خریداران/فروشندگان) —
                   نقش سوم آیمچ: صاحبان شبکهٔ خریداران؛ بازار کشف برای فروشندگان */}
               <Link
-                href="/partners"
+                href="/sales-partners"
                 className="flex min-w-20 flex-col items-center rounded-md px-2.5 py-1 text-sm text-secondary-foreground hover:bg-accent hover:text-foreground"
               >
                 <Handshake size={24} />
@@ -444,7 +444,7 @@ export function Header({
               <span className="mx-1 h-9 w-px bg-border" aria-hidden />
               {/* همکاران فروش — مهمان هم بازار همکاران را می‌بیند (۳۱-۱۲) */}
               <Link
-                href="/partners"
+                href="/sales-partners"
                 className="flex min-w-20 flex-col items-center rounded-md px-2.5 py-1 text-sm text-secondary-foreground hover:bg-accent hover:text-foreground"
               >
                 <Handshake size={24} />

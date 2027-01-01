@@ -31,6 +31,7 @@ import {
   DatabaseBackup,
   DatabaseZap,
   Headset,
+  Handshake,
   KeyRound,
   LayoutDashboard,
   Loader2,
@@ -88,6 +89,8 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { href: '/admin/activities', label: 'فعالیت کاربران', Icon: Activity, superOnly: false },
       { href: '/admin/chats', label: 'چت‌های کاربران', Icon: MessagesSquare, superOnly: false },
       { href: '/admin/calls', label: 'گزارش تماس‌ها', Icon: PhoneCall, superOnly: false },
+      // همکاران فروش (خواستهٔ مالک ۲۷-۱۲) — مدیریت، شبکهٔ مشتریان و اعطای صنف
+      { href: '/admin/sales-partners', label: 'همکاران فروش', Icon: Handshake, superOnly: false },
     ],
   },
   {

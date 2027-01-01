@@ -1,22 +1,26 @@
 'use client';
 
 /**
- * سوییچر پنل — فروش/خرید (خواسته مالک ۲-۱۱ دور شانزدهم):
- *  • برچسب‌ها «پنل فروش» / «پنل خرید» — نه «فروشنده/خریدار»؛ دکمه خودش می‌گوید
- *    کدام پنل را می‌بینی و جملهٔ «نوع حساب شما … است» دیگر لازم نیست (حذف شد).
+ * سوییچر پنل — فروش/خرید/همکاری (خواسته مالک ۲۷-۱۲):
+ *  • برچسب‌ها «پنل فروش» / «پنل خرید» / «پنل همکاری» — دکمه خودش می‌گوید
+ *    کدام پنل را می‌بینی.
  *  • دایرهٔ رادیو روی هر دکمه — حس انتخاب/سوییچ القا می‌شود (خواستهٔ صریح مالک).
  *  • متن فعال سفید است (قانون متن‌سفید روی پس‌زمینهٔ رنگی — RULES §۱-ب).
- *  سوییچ = سوییچ پنل: setRole داخل auth اگر جای دیگری باشیم به آیمچ من
- *  برمی‌گرداند و دراور موبایل هم بسته می‌شود (onNavigate).
+ *  • «پنل همکاری» حالت نمایشی مستقل است (setPanelMode) — نقش واقعی حساب
+ *    (فروشنده/خریدار روی بک‌اند) تغییر نمی‌کند؛ انتخاب فروش/خرید مثل قبل
+ *    از setRole می‌گذرد تا بک‌اند همگام بماند.
+ *  سوییچ = بازگشت به آیمچ من (فروش/خرید) یا خانهٔ پنل همکاری (همکاری).
  */
 
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/mock/auth';
+import type { PanelMode } from '@/lib/mock/auth';
 
-export const ROLE_SWITCH_OPTIONS = [
-  { key: 'seller', label: 'پنل فروش' },
-  { key: 'buyer', label: 'پنل خرید' },
-] as const;
+export const ROLE_SWITCH_OPTIONS: { key: PanelMode; label: string; short: string }[] = [
+  { key: 'seller', label: 'پنل فروش', short: 'ف' },
+  { key: 'buyer', label: 'پنل خرید', short: 'خ' },
+  { key: 'partner', label: 'پنل همکاری', short: 'ه' },
+];
 
 export function RoleSwitcher({
   className,
@@ -28,8 +32,8 @@ export function RoleSwitcher({
   onNavigate?: () => void;
   size?: 'md' | 'sm';
 }) {
-  const { user, setRole } = useAuth();
-  const role = user?.role ?? 'seller';
+  const { panelMode, setPanelMode } = useAuth();
+  const mode = panelMode ?? 'seller';
 
   return (
     <div
@@ -38,7 +42,7 @@ export function RoleSwitcher({
       aria-label="انتخاب پنل"
     >
       {ROLE_SWITCH_OPTIONS.map(({ key, label }) => {
-        const active = role === key;
+        const active = mode === key;
         return (
           <button
             key={key}
@@ -46,12 +50,14 @@ export function RoleSwitcher({
             role="radio"
             aria-checked={active}
             onClick={() => {
-              setRole(key);
+              setPanelMode(key);
               onNavigate?.();
             }}
             className={cn(
-              'flex flex-1 items-center justify-center gap-2 rounded-md font-extrabold transition-all',
+              'flex flex-1 items-center justify-center gap-1.5 rounded-md font-extrabold transition-all',
               size === 'md' ? 'h-10 text-[13px]' : 'h-9 text-xs',
+              // پنل همکاری — دکمهٔ سوم کمی جمع‌وجورتر تا سه‌تایی جا شوند
+              key === 'partner' && size === 'md' && 'text-xs',
               active
                 ? 'bg-primary text-primary-foreground shadow-sm'
                 : 'text-muted-foreground hover:bg-card hover:text-foreground',

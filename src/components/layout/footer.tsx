@@ -38,6 +38,8 @@ const footerCols = [
       { label: 'بسته های اشتراک ویژه و نردبان', href: '/help/charge-package' },
       { label: 'احراز هویت حقیقی و حقوقی', href: '/help/verify-account' },
       { label: 'چگونه بفروشیم', href: '/help/become-seller' },
+      // همکاران فروش (خواستهٔ مالک ۲۷-۱۲) — ویترین و مسیر ثبت‌نام همکاری
+      { label: 'همکاران فروش (ویزیتور آنلاین)', href: '/sales-partners' },
     ],
   },
   {

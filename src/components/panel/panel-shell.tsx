@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Crown, Home, LogIn, Loader2 } from 'lucide-react';
-import { PanelSidebar, BUYER_NAV, SELLER_NAV } from '@/components/panel/panel-sidebar';
+import { PanelSidebar, BUYER_NAV, SELLER_NAV, PARTNER_NAV } from '@/components/panel/panel-sidebar';
 import { PasswordBanner } from '@/components/panel/password-banner';
 import { TasksBell } from '@/components/shared/tasks-bell';
 import { usePanelProfile, useMyPackage, useChatSocketEvents } from '@/lib/mock/hooks';
@@ -49,6 +49,8 @@ function LoginGate({ onOpen, buyersLock }: { onOpen: () => void; buyersLock?: bo
 const PAGE_TITLES: Array<{ href: string; label: string; exact?: boolean }> = [
   ...SELLER_NAV,
   ...BUYER_NAV,
+  ...PARTNER_NAV,
+  { href: '/panel/partner', label: 'پنل همکاری', exact: true },
   { href: '/panel/profile', label: 'پروفایل' },
   { href: '/panel/profile/edit', label: 'ویرایش پروفایل' },
   { href: '/panel/wallet', label: 'کیف پول' },
@@ -85,7 +87,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
   // شمارنده‌ها و گفتگوها را همان لحظه تازه می‌کنند — بج «پشتیبانی» در
   // «آیمچ من» و بج «پیام ها» سایدبار بدون انتظار برای polling ۳۰s.
   useChatSocketEvents();
-  const { user, requireAuth } = useAuth();
+  const { user, requireAuth, panelMode } = useAuth();
   const { data: profile } = usePanelProfile();
   const { data: myPackage } = useMyPackage();
   const pathname = usePathname() ?? '';
@@ -179,7 +181,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
           <div className="hidden h-[59px] shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-6 shadow-[0_1px_5px_rgba(0,0,0,0.06)] lg:flex">
             <div className="flex min-w-0 items-center gap-3">
               <h1 className="truncate text-[15px] font-extrabold leading-none">{panelPageTitle(pathname)}</h1>
-              {user.role !== 'buyer' && !myPackage?.isActive && (
+              {panelMode !== 'partner' && user.role !== 'buyer' && !myPackage?.isActive && (
                 <Link
                   href="/panel/pricing"
                   className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-amber-400 px-3.5 text-xs font-bold text-white shadow-[0_1px_5px_rgba(254,239,154,0.45)] ring-1 ring-amber-500/50 transition-colors hover:bg-amber-300"

@@ -19,6 +19,7 @@ import { useLoginSession, useProvinces, useCities, useUpdatePanelProfile } from 
 import { useAuth } from '@/lib/mock/auth';
 import { getTokens } from '@/lib/api/client';
 import { resolveAfterAuthDest } from '@/lib/pending-rfq';
+import { recordReferralCustomer } from '@/lib/sales-partner';
 import { toFa } from '@/lib/format';
 
 /**
@@ -171,6 +172,17 @@ export default function RegisterPage() {
       });
       // نشست فرانت با نام/مکان جدید به‌روز شود (هدر، منوها)
       await refreshUser();
+      // عضویت خودکار در شبکهٔ همکار فروش (خواستهٔ مالک ۲۷-۱۲): ثبت‌نام با
+      // لینک دعوت همکار = ذخیرهٔ خودکار پروفایل او = مشتری او. فاز ماک؛
+      // فاز اتصال: بک‌اند referredById → ذخیرهٔ خودکار.
+      const refCode = readReferralCookie();
+      if (refCode) {
+        void recordReferralCustomer(refCode, {
+          name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+          phone,
+          cityName: (cities ?? []).find((c) => c.id === Number(cityId))?.name ?? null,
+        }).catch(() => undefined);
+      }
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ذخیره اطلاعات ناموفق بود — دوباره تلاش کنید.');

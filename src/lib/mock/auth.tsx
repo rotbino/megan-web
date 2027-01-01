@@ -50,9 +50,21 @@ interface AuthContextValue {
    *  نقش قبلی (مثل محصولات من/درخواست‌ها) برای نقش تازه بی‌معنی‌اند؛ مگر
    *  فرمی صریحاً بماند (رادیوی نقش در ویرایش پروفایل: keepPage) */
   setRole: (role: 'seller' | 'buyer', opts?: { keepPage?: boolean }) => void;
+  /** سوییچ به «پنل همکاری» (یا بازگشت به فروش/خرید) — فقط سمت کلاینت؛
+   *  نقش حساب روی بک‌اند دست‌نخورده می‌ماند */
+  setPanelMode: (mode: PanelMode, opts?: { keepPage?: boolean }) => void;
+  /** حالت نمایش پنل جاری */
+  panelMode: PanelMode;
   /** دریافت دوباره پروفایل از بک‌اند — بعد از ویرایش پروفایل/ثبت‌نام */
   refreshUser: () => Promise<SessionUser | null>;
 }
+
+/** حالت نمایش پنل — «پنل همکاری» (خواستهٔ مالک ۲۷-۱۲) سومین گزینهٔ سویچر
+ *  است؛ صرفاً حالت نمایشی کلاینت است و به نقش واقعی حساب (فروشنده/خریدار
+ *  روی بک‌اند) دست نمی‌زند. seller/buyer هم‌پوشان نقش حساب‌اند. */
+export type PanelMode = 'seller' | 'buyer' | 'partner';
+
+const PANEL_MODE_KEY = 'imach:panel-mode';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -76,6 +88,7 @@ function normalizeCachedUser(raw: unknown): SessionUser | null {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [panelMode, setPanelModeState] = useState<PanelMode>('seller');
   const [open, setOpen] = useState(false);
   const [intent, setIntent] = useState<AuthIntent>('login');
   /** اعلان + شمارهٔ پیش‌پر برای ورودِ دوباره بعد از تغییر رمز */
@@ -91,6 +104,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       else localStorage.removeItem(STORAGE_KEY);
     } catch {
       /* حافظه پر است — فقط در state */
+    }
+  }, []);
+
+  // بازیابی حالت پنل پس از هیدریشن — پیش‌فرض = نقش حساب کاربر
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PANEL_MODE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- خواندن حافظه مرورگر فقط بعد از مونت ممکن است (الگوی استاندارد هیدریشن)
+      if (raw === 'seller' || raw === 'buyer' || raw === 'partner') setPanelModeState(raw);
+    } catch {
+      /* noop */
     }
   }, []);
 
@@ -154,6 +178,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (u: SessionUser) => {
       setUser(u);
       persist(u);
+      // حالت پنل = نقش کاربرِ تازه وارد (نه حالت کاربر قبلی)
+      setPanelModeState(u.role);
+      try {
+        localStorage.setItem(PANEL_MODE_KEY, u.role);
+      } catch {
+        /* noop */
+      }
       // دیتای پنل نباید از نشست کاربر قبلی باقی بماند: ریسِس خروج (
       // queryClient.clear) درخواست‌های در حال پرواز را لغو نمی‌کند و نتیجه‌شان
       // بعداً به کش برمی‌گردد → با ورود کاربر جدید، کش را دوباره تخلیه می‌کنیم
@@ -170,6 +201,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const clearSessionClient = useCallback(() => {
     setUser(null);
     persist(null);
+    setPanelModeState('seller');
+    try {
+      localStorage.removeItem(PANEL_MODE_KEY);
+    } catch {
+      /* noop */
+    }
     // خروج واقعی — ابطال همه نشست‌ها در بک‌اند + پاک‌سازی توکن‌ها
     void logoutRemote().catch(() => undefined);
     // داده کش‌شدهٔ پنل/چت‌ها نباید بعد از خروج قابل مشاهده باشد
@@ -216,9 +253,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       // سوییچ پنل = بازگشت به آیمچ من (خواسته مالک دور ۱۵) — صفحات نقش
       // قبلی برای نقش تازه معنی ندارند؛ فرم‌ها با keepPage می‌مانند
+      // سوییچ پنل = بازگشت به آیمچ من — صفحات نقش قبلی برای نقش تازه
+      // بی‌معنی‌اند (خواستهٔ مالک دور ۱۵)
+      setPanelModeState(role);
+      try {
+        localStorage.setItem(PANEL_MODE_KEY, role);
+      } catch {
+        /* noop */
+      }
       if (!opts?.keepPage && pathname !== '/panel') router.push('/panel');
     },
     [pathname, router],
+  );
+
+  /** سوییچ «پنل همکاری» — حالت نمایشی مستقل؛ نقش حساب تغییر نمی‌کند.
+   *  انتخاب فروش/خرید از مسیر setRole می‌گذرد تا بک‌اند هم همگام بماند. */
+  const setPanelMode = useCallback(
+    (mode: PanelMode, opts?: { keepPage?: boolean }) => {
+      if (mode === 'partner') {
+        setPanelModeState('partner');
+        try {
+          localStorage.setItem(PANEL_MODE_KEY, 'partner');
+        } catch {
+          /* noop */
+        }
+        // ورود به پنل همکاری = خانهٔ همکاری (آنبوردینگ/داشبورد)
+        if (!opts?.keepPage && pathname !== '/panel/partner') router.push('/panel/partner');
+      } else {
+        setRole(mode, opts);
+      }
+    },
+    [pathname, router, setRole],
   );
 
   const refreshUser = useCallback(async (): Promise<SessionUser | null> => {
@@ -240,8 +305,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const value = useMemo(
-    () => ({ user, requireAuth, login, logout, forceRelogin, setRole, refreshUser }),
-    [user, requireAuth, login, logout, forceRelogin, setRole, refreshUser],
+    () => ({ user, requireAuth, login, logout, forceRelogin, setRole, setPanelMode, panelMode, refreshUser }),
+    [user, requireAuth, login, logout, forceRelogin, setRole, setPanelMode, panelMode, refreshUser],
   );
 
   return (
