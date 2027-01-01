@@ -531,6 +531,23 @@ export async function getCities(provinceId: number): Promise<City[]> {
   return raw.map((c) => ({ id: c.id, name: c.city_name, provinceId: c.province_id }));
 }
 
+/**
+ * همهٔ شهرهای ایران با استانشان — یک فراخوانی، یک‌بار در نشست (staleTime ∞).
+ * (۰۲-۰۱ خواستهٔ مالک) جستجوی شهر در ثبت‌نام باید یک‌کادره باشد: کاربر نام شهر
+ * را تایپ می‌کند، لیست هم‌نام‌ها فوری می‌آید و استان خودکار انتخاب می‌شود.
+ * endpoint بدون province_id کل لیست را می‌دهد (الگوی city-resolver سمت سرور).
+ */
+export async function getAllCities(): Promise<City[]> {
+  const raw = await apiFetch<Array<{ id: number; province_id: number | null; city_name: string }>>(
+    '/locations/getCitiesByProvince',
+    {},
+    { auth: false },
+  );
+  return raw
+    .filter((c) => c && c.id && c.province_id != null)
+    .map((c) => ({ id: c.id, name: c.city_name, provinceId: c.province_id! }));
+}
+
 // ─── درخواست‌های خرید (B7 — واقعی) ─────────────────────────────────────────
 
 /** RawBuyRequest بک‌اند — هم‌شکل تایپ فرانت با استثنای myuserId (رشته ObjectId) */
